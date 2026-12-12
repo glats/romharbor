@@ -15,6 +15,7 @@ import (
 type platformListings struct {
 	pages    map[string]rom.GamePage
 	failures map[string]error
+	searched rom.GamePage
 }
 
 func (p platformListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
@@ -29,7 +30,7 @@ func (p platformListings) ObtainPlatformListing(_ context.Context, platform stri
 }
 
 func (p platformListings) SearchSources(context.Context, string, string) (rom.GamePage, error) {
-	return rom.GamePage{}, nil
+	return p.searched, nil
 }
 
 func (p platformListings) Game(context.Context, string) (rom.Game, bool, error) {
@@ -139,4 +140,36 @@ func TestSearchAllGamesLimitsTheGamesOfEveryPlatform(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.Platforms, 1)
 	assert.Len(t, result.Platforms[0].Games, 1)
+}
+
+func TestSearchAllGamesIncludesTheGamesTheSearchSourcesFound(t *testing.T) {
+	listings := platformListings{
+		pages: map[string]rom.GamePage{"psx": {Games: []rom.Game{{ID: "listed", Platform: "psx", Title: "Jackie Chan Listed"}}}},
+		searched: rom.GamePage{Games: []rom.Game{
+			{ID: "found-1", Platform: "psx", Title: "Jackie Chan Stuntmaster (USA)"},
+			{ID: "found-2", Platform: "psx", Title: "Jackie Chan Two"},
+			{ID: "unknown", Platform: "../neighbor", Title: "Jackie Chan Neighbor"},
+		}},
+	}
+
+	result, err := NewSearchAllGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchAllGames{Text: "jackie chan", Limit: 2})
+
+	require.NoError(t, err)
+	require.Len(t, result.Platforms, 1)
+	group := result.Platforms[0]
+	assert.Equal(t, "psx", group.Platform.Slug)
+	assert.Equal(t, 3, group.Total)
+	assert.Len(t, group.Games, 2)
+}
+
+func TestSearchAllGamesReportsTheSearchSourcesThatFailed(t *testing.T) {
+	listings := platformListings{
+		pages:    map[string]rom.GamePage{"psx": {Games: []rom.Game{{ID: "1", Platform: "psx", Title: "Crash"}}}},
+		searched: rom.GamePage{FailedSources: []string{"lolroms"}},
+	}
+
+	result, err := NewSearchAllGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchAllGames{Text: "crash"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"lolroms"}, result.FailedSources)
 }

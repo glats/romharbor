@@ -74,3 +74,17 @@ func TestRegistryAsksASearchOnlyListerForItsPlatformsWithoutText(t *testing.T) {
 		t.Fatalf("search = %+v, %v", searched, err)
 	}
 }
+
+func TestRegistryAsksSearchSourcesForTextWithoutAPlatform(t *testing.T) {
+	searcher := &listerSource{fakeSource: fakeSource{name: "searcher", platforms: []string{"psx"}, games: []rom.Game{{ID: "x", Source: "searcher"}}}}
+	r := newRegistry([]adapter.RomSource{searcher}, DefaultSourceTimeout, slog.Default())
+
+	searched, err := r.search(context.Background(), rom.Query{Text: "crash"})
+	if err != nil || len(searched.Games) != 1 {
+		t.Fatalf("global search = %+v, %v", searched, err)
+	}
+	listed, err := r.search(context.Background(), rom.Query{})
+	if err != nil || len(listed.Games) != 0 {
+		t.Fatalf("global listing = %+v, %v", listed, err)
+	}
+}
