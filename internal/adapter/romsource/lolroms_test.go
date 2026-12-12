@@ -225,3 +225,26 @@ func TestLolRomsKeepsThePlainStatusForAForbiddenWithoutAChallenge(t *testing.T) 
 	assert.NotErrorIs(t, err, errLolRomsChallenge)
 	assert.Equal(t, "lolroms: 403 Forbidden", err.Error())
 }
+
+func TestLolRomsFindsGamesOfTheConsolesPublishedAtTheTopLevel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<a href="/Sony%20-%20PlayStation/Jackie%20Chan%20Stuntmaster%20%28USA%29.7z">x</a>
+<a href="/Sony%20-%20PlayStation%202/Jackie%20Chan%20Adventures%20%28USA%29.7z">y</a>
+<a href="/Arcade/Jackie%20Chan.7z">z</a>`))
+	}))
+	defer server.Close()
+	source := NewLolRoms(server.Client())
+	source.BaseURL = server.URL
+
+	games, err := source.Search(context.Background(), rom.Query{Text: "jackie chan"})
+
+	require.NoError(t, err)
+	require.Len(t, games, 2)
+	assert.Equal(t, "psx", games[0].Platform)
+	assert.Equal(t, "Jackie Chan Stuntmaster (USA)", games[0].Title)
+	assert.Equal(t, "ps2", games[1].Platform)
+	resolved, ok := source.ResolveGame(games[0].ID)
+	require.True(t, ok)
+	assert.Equal(t, "psx", resolved.Platform)
+}

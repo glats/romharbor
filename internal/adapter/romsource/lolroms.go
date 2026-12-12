@@ -74,9 +74,9 @@ var lolRomsConsoles = map[string][]string{
 	"genesis":   {"Mega Drive - Genesis", "Sega Mega Drive - Genesis", "Sega Mega Drive", "Genesis"},
 	"n64":       {"Nintendo 64"},
 	"nds":       {"DS", "Nintendo DS"},
-	"psx":       {"PlayStation", "Sony PlayStation"},
-	"ps2":       {"PlayStation 2", "Sony PlayStation 2"},
-	"psp":       {"PlayStation Portable", "Sony PlayStation Portable"},
+	"psx":       {"PlayStation", "Sony PlayStation", "Sony - PlayStation"},
+	"ps2":       {"PlayStation 2", "Sony PlayStation 2", "Sony - PlayStation 2"},
+	"psp":       {"PlayStation Portable", "Sony PlayStation Portable", "Sony - PlayStation Portable"},
 	"n3ds":      {"3DS"},
 	"lynx":      {"Lynx"},
 	"saturn":    {"Saturn", "Sega Saturn"},
@@ -164,7 +164,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 			continue
 		}
 		segments := strings.Split(strings.Trim(href, "/"), "/")
-		if len(segments) < 3 {
+		if len(segments) < 2 {
 			continue
 		}
 		entries++
@@ -229,7 +229,7 @@ func (l *LolRoms) ResolveGame(id string) (rom.Game, bool) {
 		return rom.Game{}, false
 	}
 	segments := strings.Split(strings.Trim(href, "/"), "/")
-	if len(segments) < 3 {
+	if len(segments) < 2 {
 		return rom.Game{}, false
 	}
 	for _, segment := range segments {
