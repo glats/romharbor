@@ -3,8 +3,10 @@ package romsource
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"path"
 	"regexp"
@@ -17,6 +19,8 @@ import (
 	"app.ddd/internal/adapter/romsource/lolromsapi"
 	"app.ddd/internal/domain/rom"
 )
+
+var errLolRomsChallenge = errors.New("lolroms: blocked by a Cloudflare challenge")
 
 // LolRoms serves games from the lolroms listing, which publishes No-Intro
 // style archives per vendor and console. The search is a plain HTML query
@@ -126,7 +130,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 		if err != nil {
 			return nil, err
 		}
-		body, err = readLolRomsPage(resp.StatusCode, resp.Status, resp.Body)
+		body, err = readLolRomsPage(resp.StatusCode, resp.Status, resp.Header, resp.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -135,7 +139,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 		if err != nil {
 			return nil, err
 		}
-		body, err = readLolRomsPage(resp.StatusCode, resp.Status, resp.Body)
+		body, err = readLolRomsPage(resp.StatusCode, resp.Status, resp.Header, resp.Body)
 		if err != nil {
 			return nil, err
 		}
@@ -248,8 +252,11 @@ func hasControl(s string) bool {
 }
 
 // readLolRomsPage closes the response body and returns the bounded page.
-func readLolRomsPage(status int, statusText string, body io.ReadCloser) ([]byte, error) {
+func readLolRomsPage(status int, statusText string, header http.Header, body io.ReadCloser) ([]byte, error) {
 	defer func() { _ = body.Close() }()
+	if (status == http.StatusForbidden || status == http.StatusServiceUnavailable) && strings.EqualFold(header.Get("Cf-Mitigated"), "challenge") {
+		return nil, fmt.Errorf("%w (%s)", errLolRomsChallenge, statusText)
+	}
 	if status != 200 {
 		return nil, fmt.Errorf("lolroms: %s", statusText)
 	}

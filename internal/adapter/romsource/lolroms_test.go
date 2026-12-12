@@ -195,3 +195,33 @@ func TestLolRomsFindsAPlayStationGameUnderTheSonyFolder(t *testing.T) {
 	assert.Equal(t, "psx", games[0].Platform)
 	assert.Equal(t, "Driver 2 (USA) (Disc 1)", games[0].Title)
 }
+
+func TestLolRomsNamesACloudflareChallenge(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+	source := NewLolRoms(server.Client())
+	source.BaseURL = server.URL
+
+	_, err := source.Search(context.Background(), rom.Query{Platform: "snes", Text: "mario"})
+
+	require.ErrorIs(t, err, errLolRomsChallenge)
+	assert.Contains(t, err.Error(), "403")
+}
+
+func TestLolRomsKeepsThePlainStatusForAForbiddenWithoutAChallenge(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+	source := NewLolRoms(server.Client())
+	source.BaseURL = server.URL
+
+	_, err := source.Search(context.Background(), rom.Query{Platform: "snes", Text: "mario"})
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, errLolRomsChallenge)
+	assert.Equal(t, "lolroms: 403 Forbidden", err.Error())
+}
