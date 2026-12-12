@@ -78,7 +78,7 @@ func (r *registry) search(ctx context.Context, q rom.Query) (rom.GamePage, error
 func (r *registry) queried(q rom.Query) []adapter.RomSource {
 	var out []adapter.RomSource
 	for _, s := range r.sources {
-		if !(q.Platform == "" && q.Text != "") && !serves(s, q.Platform) {
+		if (q.Platform != "" || q.Text == "") && !serves(s, q.Platform) {
 			continue
 		}
 		if !asked(s, q) {

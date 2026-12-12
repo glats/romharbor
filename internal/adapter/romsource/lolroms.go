@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -251,10 +251,16 @@ func hasControl(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) }) >= 0
 }
 
+func cloudflareChallenge(header map[string][]string) bool {
+	return slices.ContainsFunc(header["Cf-Mitigated"], func(value string) bool {
+		return strings.EqualFold(value, "challenge")
+	})
+}
+
 // readLolRomsPage closes the response body and returns the bounded page.
-func readLolRomsPage(status int, statusText string, header http.Header, body io.ReadCloser) ([]byte, error) {
+func readLolRomsPage(status int, statusText string, header map[string][]string, body io.ReadCloser) ([]byte, error) {
 	defer func() { _ = body.Close() }()
-	if (status == http.StatusForbidden || status == http.StatusServiceUnavailable) && strings.EqualFold(header.Get("Cf-Mitigated"), "challenge") {
+	if (status == 403 || status == 503) && cloudflareChallenge(header) {
 		return nil, fmt.Errorf("%w (%s)", errLolRomsChallenge, statusText)
 	}
 	if status != 200 {
