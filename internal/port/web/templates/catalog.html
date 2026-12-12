@@ -86,7 +86,11 @@
 <main id="main">
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 {{- if .FailedSources}}
-<p class="notice" role="status">Some sources did not respond: {{join .FailedSources ", "}}. Showing results from the others.</p>
+{{- if or .Games .Groups}}
+<p class="notice" role="status">Some sources did not respond: {{join .FailedSources ", "}}. Showing results from the others. <a class="notice-retry" href="{{.RetryURL}}">Try again</a></p>
+{{- else}}
+<p class="notice" role="status">No results because these sources did not respond: {{join .FailedSources ", "}}. <a class="notice-retry" href="{{.RetryURL}}">Try again</a></p>
+{{- end}}
 {{- end}}
 
 {{if .Platforms}}
@@ -129,7 +133,7 @@
       </select>
       <button class="button" type="submit">Apply</button>
     </form>
-    <p class="result-count">{{.Total}} results on this page</p>
+    {{if .Total}}<p class="result-count">Showing {{.First}}–{{.Last}} of {{.Total}}</p>{{end}}
   </div>
 
   {{if .Games}}
@@ -137,7 +141,7 @@
   {{range .Games}}{{template "game-card" .}}
   {{end}}
   </div>
-  {{else}}
+  {{else if not .FailedSources}}
   <p class="empty">No games found for this platform.</p>
   {{end}}
 
@@ -153,15 +157,16 @@
 {{if .Searching}}
 <section class="section">
   <h1>{{if .Query}}Results for &ldquo;{{.Query}}&rdquo;{{else}}Search every platform{{end}}</h1>
-  <p class="sub">Searches the listing of every platform. The first search after the server starts can take a while.</p>
+  <p class="sub">Searches every platform listing and the search sources.</p>
   {{range .Groups}}
-  <h2 class="group-title"><a href="/platform/{{.Platform.Slug}}?q={{$.Query}}">{{.Platform.Name}}</a></h2>
+  <h2 class="group-title"><a href="/platform/{{.Platform.Slug}}?q={{$.Query}}">{{.Platform.Name}} <span class="group-count">({{.Total}})</span></a></h2>
   <div class="grid">
   {{range .Games}}{{template "game-card" .}}
   {{end}}
   </div>
+  {{if gt .Total (len .Games)}}<a class="button see-all" href="/platform/{{.Platform.Slug}}?q={{$.Query}}">See all {{.Total}} results in {{.Platform.Name}}</a>{{end}}
   {{else}}
-  {{if .Query}}<p class="empty">No games matched.</p>{{end}}
+  {{if and .Query (not .FailedSources)}}<p class="empty">No games matched.</p>{{end}}
   {{end}}
 </section>
 {{end}}
@@ -173,7 +178,7 @@
   </div>
   <div class="detail-body">
     <h1>{{.Game.Title}}</h1>
-    <p class="sub">{{.Game.Platform}}{{if .Game.Region}} &middot; {{.Game.Region}}{{end}}{{if .Game.Size}} &middot; {{size .Game.Size}}{{end}} &middot; source: {{.Game.Source}}</p>
+    <p class="sub">{{.Game.Platform}}{{if .Game.Region}} &middot; {{.Game.Region}}{{end}}{{if .Game.Size}} &middot; {{size .Game.Size}}{{end}} &middot; source: {{.Game.Source}}{{if .Game.Mirrors}} (also on {{join .Game.Mirrors ", "}}){{end}}</p>
     {{template "compatibility" .Game}}
     <p class="destination">Installed in the <code>{{.Destination}}</code> library folder</p>
     <table class="files">

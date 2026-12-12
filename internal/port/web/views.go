@@ -42,6 +42,7 @@ type gameView struct {
 	Size       int64
 	Cover      string
 	Source     string
+	Mirrors    []string
 	Platform   string
 	PageURL    string
 	Files      []rom.File

@@ -63,6 +63,6 @@ func TestGlobalSearchNamesThePlatformsThatFailed(t *testing.T) {
 	rec := uiGet(t, h, "/search?q=Game")
 
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), "Some sources did not respond: nes")
+	assert.Contains(t, rec.Body.String(), "Some sources did not respond: Nintendo Entertainment System listing")
 	assert.Contains(t, rec.Body.String(), "Game (USA)")
 }

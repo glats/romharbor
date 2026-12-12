@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -90,4 +91,75 @@ func TestCatalogAPIGamesOmitsTheFailedSourcesWhenEverySourceAnswers(t *testing.T
 	require.Len(t, body, 1)
 	require.Len(t, body["games"], 1)
 	assert.NotContains(t, body, "failedSources")
+}
+
+type platformGamesSource struct {
+	name  string
+	slug  string
+	count int
+}
+
+func (s platformGamesSource) Name() string        { return s.name }
+func (s platformGamesSource) Platforms() []string { return nil }
+
+func (s platformGamesSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error) {
+	if q.Platform != s.slug {
+		return nil, nil
+	}
+	games := make([]rom.Game, 0, s.count)
+	for i := range s.count {
+		games = append(games, rom.Game{
+			ID:       fmt.Sprintf("%s:%d", s.name, i),
+			Source:   s.name,
+			Platform: s.slug,
+			Title:    fmt.Sprintf("Mario Land %03d", i),
+		})
+	}
+	return games, nil
+}
+
+func TestGlobalSearchLinksToTheFullResultsOfAGroupBeyondTheLimit(t *testing.T) {
+	handler := newPartialCatalogHandler(t, platformGamesSource{name: "bulk", slug: "snes", count: 30})
+
+	rec := do(t, handler, http.MethodGet, "/search?q=mario")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "See all 30 results in Super Nintendo Entertainment System")
+	assert.Contains(t, rec.Body.String(), `href="/platform/snes?q=mario"`)
+}
+
+func TestPlatformPageShowsTheRangeAndTheTotalOfTheResults(t *testing.T) {
+	handler := newPartialCatalogHandler(t, platformGamesSource{name: "bulk", slug: "snes", count: 120})
+
+	rec := do(t, handler, http.MethodGet, "/platform/snes?limit=50")
+	last := do(t, handler, http.MethodGet, "/platform/snes?limit=50&offset=100")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "Showing 1–50 of 120")
+	assert.Contains(t, rec.Body.String(), `rel="next"`)
+	assert.Contains(t, last.Body.String(), "Showing 101–120 of 120")
+	assert.NotContains(t, last.Body.String(), `rel="next"`)
+}
+
+func TestSearchWithoutResultsNamesTheSourcesThatDidNotRespond(t *testing.T) {
+	handler := newPartialCatalogHandler(t, brokenSource(), answeredGame())
+
+	rec := do(t, handler, http.MethodGet, "/search?q=zzzz")
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "No results because these sources did not respond: broken.")
+	assert.Contains(t, rec.Body.String(), `href="/search?q=zzzz"`)
+	assert.NotContains(t, rec.Body.String(), "No games matched.")
+}
+
+func TestGameDetailNamesTheMirrorsOfTheGame(t *testing.T) {
+	game := rom.Game{ID: "fixture:1", Source: "archive.org", Mirrors: []string{"lolroms"}, Platform: "snes", Title: "Answered"}
+	handler := newPartialCatalogHandler(t, partialSource{name: "archive.org", games: []rom.Game{game}})
+
+	do(t, handler, http.MethodGet, "/platform/snes")
+
+	rec := do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID))
+
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Contains(t, rec.Body.String(), "source: archive.org (also on lolroms)")
 }

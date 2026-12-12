@@ -61,6 +61,9 @@ type catalogPageData struct {
 	HasNext       bool
 	PrevOffset    int
 	NextOffset    int
+	RetryURL      string
+	First         int
+	Last          int
 }
 
 type catalogPlatformCount struct {
@@ -110,6 +113,29 @@ func (h *Handler) catalogHome(w http.ResponseWriter, r *http.Request) {
 type searchGroupView struct {
 	Platform rom.Platform
 	Games    []gameView
+	Total    int
+}
+
+func failureNames(sources, platforms []string) []string {
+	names := make([]string, 0, len(sources)+len(platforms))
+	seen := map[string]bool{}
+	add := func(name string) {
+		if !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	for _, source := range sources {
+		add(source)
+	}
+	for _, slug := range platforms {
+		if platform, ok := rom.PlatformBySlug(slug); ok {
+			add(platform.Name + " listing")
+		} else {
+			add(slug)
+		}
+	}
+	return names
 }
 
 const searchGroupLimit = 24
@@ -121,18 +147,22 @@ func (h *Handler) catalogSearch(w http.ResponseWriter, r *http.Request) {
 		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: "Search"})
 		return
 	}
-	data := catalogPageData{Title: "Search", Searching: true, Query: text, Jobs: newJobViews(jobs), ActiveJobs: activeJobs(jobs)}
+	data := catalogPageData{Title: "Search", Searching: true, Query: text, Jobs: newJobViews(jobs), ActiveJobs: activeJobs(jobs), RetryURL: r.URL.RequestURI()}
 	if text != "" {
 		result, err := h.app.Query.SearchAllGames.Handle(r.Context(), query.SearchAllGames{Text: text, Limit: searchGroupLimit})
 		if err != nil {
 			h.catalogFail(w, r, err, http.StatusBadGateway, data)
 			return
 		}
-		data.FailedSources = append(data.FailedSources, result.FailedPlatforms...)
+		failed := append([]string(nil), result.FailedSources...)
 		for _, group := range result.Platforms {
-			data.Groups = append(data.Groups, searchGroupView{Platform: group.Platform, Games: newGameViews(group.Games)})
-			data.FailedSources = append(data.FailedSources, group.FailedSources...)
+			failed = append(failed, group.FailedSources...)
+			if len(group.Games) == 0 {
+				continue
+			}
+			data.Groups = append(data.Groups, searchGroupView{Platform: group.Platform, Games: newGameViews(group.Games), Total: group.Total})
 		}
+		data.FailedSources = failureNames(failed, result.FailedPlatforms)
 	}
 	h.catalogRender(w, http.StatusOK, data)
 }
@@ -144,7 +174,7 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		h.catalogRender(w, http.StatusNotFound, catalogPageData{Title: "Unknown platform", Error: "unknown platform " + slug})
 		return
 	}
-	text := r.URL.Query().Get("q")
+	text := strings.TrimSpace(r.URL.Query().Get("q"))
 	offset, _ := catalogPagingInt(r.URL.Query().Get("offset"), 0)
 	limit, ok := catalogPagingInt(r.URL.Query().Get("limit"), defaultCatalogLimit)
 	if !ok {
@@ -158,14 +188,10 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name})
 		return
 	}
-	games, err := h.catalogGames(r.Context(), platform.Slug, text, offset, limit+1)
+	games, err := h.catalogGames(r.Context(), platform.Slug, text, offset, limit)
 	if err != nil {
 		h.catalogFail(w, r, err, http.StatusBadGateway, catalogPageData{Title: platform.Name, Platform: &platform})
 		return
-	}
-	hasNext := len(games.Games) > limit
-	if hasNext {
-		games.Games = games.Games[:limit]
 	}
 	jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
 	if err != nil {
@@ -177,16 +203,19 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		Platform:      &platform,
 		Listing:       true,
 		Games:         newGameViews(games.Games),
-		FailedSources: games.FailedSources,
+		FailedSources: failureNames(games.FailedSources, nil),
 		Query:         text,
-		Total:         len(games.Games),
+		Total:         games.Total,
+		First:         offset + 1,
+		Last:          offset + len(games.Games),
+		RetryURL:      r.URL.RequestURI(),
 		Jobs:          newJobViews(jobs),
 		ActiveJobs:    activeJobs(jobs),
 		Destination:   destination,
 		Limit:         limit,
 		Offset:        offset,
 		HasPrev:       offset > 0,
-		HasNext:       hasNext,
+		HasNext:       offset+len(games.Games) < games.Total,
 		PrevOffset:    max(0, offset-limit),
 		NextOffset:    offset + limit,
 	})
@@ -504,6 +533,7 @@ func newGameView(g rom.Game) gameView {
 		Size:       g.Size,
 		Cover:      coverURL(g),
 		Source:     g.Source,
+		Mirrors:    g.Mirrors,
 		Platform:   g.Platform,
 		PageURL:    g.PageURL,
 		Files:      g.Files,
