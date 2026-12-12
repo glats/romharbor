@@ -59,13 +59,13 @@
   <div class="header-bar">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">RH</span>ROMHarbor</a>
     {{if .Platform}}
-    <form class="search" role="search" method="get" action="/platform/{{.Platform.Slug}}">
+    <form class="search" role="search" method="get" action="/platform/{{.Platform.Slug}}" data-loading="Searching {{.Platform.Name}} for “%q”…">
       <label class="visually-hidden" for="catalog-search">Search in {{.Platform.Name}}</label>
       <input id="catalog-search" class="search-input" type="search" name="q" value="{{.Query}}" placeholder="Search in {{.Platform.Name}}" autocomplete="off">
       <button class="button button-primary" type="submit">Search</button>
     </form>
     {{else}}
-    <form class="search" role="search" method="get" action="/search">
+    <form class="search" role="search" method="get" action="/search" data-loading="Searching every platform for “%q”…">
       <label class="visually-hidden" for="catalog-search">Search every platform</label>
       <input id="catalog-search" class="search-input" type="search" name="q" value="{{.Query}}" placeholder="Search every platform" autocomplete="off">
       <button class="button button-primary" type="submit">Search</button>
@@ -84,6 +84,7 @@
   </div>
 </header>
 <main id="main">
+<div id="page-loading" class="page-loading" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span class="page-loading-text"></span><span class="page-loading-hint">The first search after a restart can take up to a minute.</span></div>
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 {{- if .FailedSources}}
 {{- if or .Games .Groups}}
@@ -121,7 +122,7 @@
   </div>
   <p class="destination">Downloads are installed in the <code>{{.Destination}}</code> library folder</p>
   <div class="toolbar">
-    <form class="filters" method="get" action="/platform/{{.Platform.Slug}}">
+    <form class="filters" method="get" action="/platform/{{.Platform.Slug}}" data-loading="Loading {{.Platform.Name}}…">
       <input type="hidden" name="q" value="{{.Query}}">
       <input type="hidden" name="offset" value="0">
       <label class="field-label" for="catalog-limit">Results per page</label>

@@ -4,6 +4,7 @@
   var THEME_KEY = 'romharbor-theme';
   var JOBS_INTERVAL = 5000;
   var JOB_INTERVAL = 2000;
+  var POLL_MISSES = 3;
 
   function storedTheme() {
     try {
@@ -392,27 +393,61 @@
     window.setInterval(refreshJobs, JOBS_INTERVAL);
   }
 
+  function setDownloadError(button, message) {
+    var next = button.nextElementSibling;
+    var current = next && next.classList.contains('dl-error') ? next : null;
+    if (!message) {
+      if (current) {
+        current.remove();
+      }
+      return;
+    }
+    if (!current) {
+      current = element('span', 'dl-error', '');
+      current.setAttribute('role', 'alert');
+      button.insertAdjacentElement('afterend', current);
+    }
+    current.textContent = message;
+    button.setAttribute('data-state', 'failed');
+  }
+
   function watch(button, job) {
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     button.setAttribute('data-state', 'running');
+    var misses = 0;
+    var miss = function () {
+      misses += 1;
+      if (misses >= POLL_MISSES) {
+        setDownloadError(button, 'Lost contact with the server. Still retrying\u2026');
+      }
+    };
     var timer = window.setInterval(function () {
       fetch('/api/job?id=' + encodeURIComponent(job.id), { cache: 'no-store' })
         .then(function (response) {
+          if (!response.ok) {
+            throw new Error('poll failed');
+          }
           return response.json();
         })
         .then(function (state) {
+          if (misses >= POLL_MISSES) {
+            setDownloadError(button, '');
+            button.setAttribute('data-state', 'running');
+          }
+          misses = 0;
           if (state.status === 'done' || state.status === 'failed') {
             window.clearInterval(timer);
             button.disabled = false;
             button.removeAttribute('aria-busy');
             button.setAttribute('data-state', state.status);
+            if (state.status === 'failed') {
+              setDownloadError(button, state.error || 'The download failed.');
+            }
           }
           refreshJobs();
         })
-        .catch(function () {
-          return;
-        });
+        .catch(miss);
     }, JOB_INTERVAL);
   }
 
@@ -422,27 +457,92 @@
       button.addEventListener('click', function () {
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
+        setDownloadError(button, '');
+        var accepted = false;
         fetch('/api/download', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: button.dataset.id })
         })
           .then(function (response) {
-            return response.json();
+            accepted = response.ok;
+            return response.json().catch(function () {
+              return null;
+            });
           })
           .then(function (job) {
-            if (job && job.id) {
+            if (accepted && job && job.id) {
               watch(button, job);
             } else {
               button.disabled = false;
               button.removeAttribute('aria-busy');
+              setDownloadError(button, (job && job.error) || 'The download could not start.');
             }
             refreshJobs();
           })
           .catch(function () {
             button.disabled = false;
             button.removeAttribute('aria-busy');
+            setDownloadError(button, 'Network error. Try again.');
           });
+      });
+    });
+  }
+
+  function wireNavigationLoading() {
+    var banner = document.getElementById('page-loading');
+    var main = document.getElementById('main');
+    if (!banner || !main) {
+      return;
+    }
+    var text = banner.querySelector('.page-loading-text');
+    var show = function (message) {
+      text.textContent = message;
+      banner.hidden = false;
+      document.documentElement.classList.add('is-navigating');
+      main.setAttribute('aria-busy', 'true');
+    };
+    var submitters = function (form) {
+      return form.querySelectorAll('button[type="submit"]');
+    };
+    var forms = document.querySelectorAll('form.search, form.filters');
+    Array.prototype.forEach.call(forms, function (form) {
+      form.addEventListener('submit', function () {
+        var field = form.querySelector('input[name="q"]');
+        var typed = field ? field.value.trim() : '';
+        if (form.classList.contains('search') && typed === '') {
+          return;
+        }
+        var message = (form.dataset.loading || 'Loading\u2026').replace('%q', typed);
+        Array.prototype.forEach.call(submitters(form), function (button) {
+          button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
+        });
+        show(message);
+      });
+    });
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      var link = event.target.closest ? event.target.closest('a.platform-link, .group-title a, a.see-all, .pagination a, a.notice-retry') : null;
+      if (!link || link.target === '_blank') {
+        return;
+      }
+      show('Loading\u2026');
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (!event.persisted) {
+        return;
+      }
+      banner.hidden = true;
+      document.documentElement.classList.remove('is-navigating');
+      main.removeAttribute('aria-busy');
+      Array.prototype.forEach.call(forms, function (form) {
+        Array.prototype.forEach.call(submitters(form), function (button) {
+          button.disabled = false;
+          button.removeAttribute('aria-busy');
+        });
       });
     });
   }
@@ -469,6 +569,7 @@
 
   wireTheme();
   wireCovers();
+  wireNavigationLoading();
   wireDownloads();
   wireDownloadsButtons();
 })();

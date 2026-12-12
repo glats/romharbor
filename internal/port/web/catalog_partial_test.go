@@ -163,3 +163,16 @@ func TestGameDetailNamesTheMirrorsOfTheGame(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Body.String(), "source: archive.org (also on lolroms)")
 }
+
+func TestCatalogPageCarriesTheNavigationLoader(t *testing.T) {
+	handler := newPartialCatalogHandler(t, answeredGame())
+
+	home := do(t, handler, http.MethodGet, "/")
+	platform := do(t, handler, http.MethodGet, "/platform/snes")
+
+	require.Equal(t, http.StatusOK, home.Code)
+	assert.Contains(t, home.Body.String(), `id="page-loading"`)
+	assert.Contains(t, home.Body.String(), `data-loading="Searching every platform for “%q”…"`)
+	assert.Contains(t, platform.Body.String(), `data-loading="Searching Super Nintendo Entertainment System for “%q”…"`)
+	assert.Contains(t, platform.Body.String(), `data-loading="Loading Super Nintendo Entertainment System…"`)
+}
