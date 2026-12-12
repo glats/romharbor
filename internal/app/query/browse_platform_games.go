@@ -29,7 +29,8 @@ func (q browsePlatformGamesQuery) Handle(ctx context.Context, query BrowsePlatfo
 	if err != nil {
 		return rom.GamePage{}, err
 	}
-	return rom.GamePage{Games: rom.Page(preferCompatible(listing.Games, query.Platform), query.Offset, query.Limit), FailedSources: listing.FailedSources}, nil
+	games := preferCompatible(rom.CollapseMirrors(listing.Games), query.Platform)
+	return rom.GamePage{Games: rom.Page(games, query.Offset, query.Limit), FailedSources: listing.FailedSources, Total: len(games)}, nil
 }
 
 func preferCompatible(games []rom.Game, slug string) []rom.Game {

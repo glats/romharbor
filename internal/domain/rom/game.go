@@ -26,6 +26,8 @@ type Game struct {
 	ID string
 	// Source is the name of the source that produced the game.
 	Source string
+	// Mirrors names the other sources that publish the same game.
+	Mirrors []string `json:",omitempty"`
 	// Platform is the RomM platform slug.
 	Platform string
 	// Title is the display title.
@@ -76,6 +78,8 @@ type Listing struct {
 type GamePage struct {
 	Games         []Game
 	FailedSources []string
+	// Total counts the games before paging; zero when the producer does not page.
+	Total int
 }
 
 // Job statuses.

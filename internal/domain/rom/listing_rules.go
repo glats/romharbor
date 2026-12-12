@@ -1,25 +1,6 @@
 package rom
 
-import (
-	"sort"
-	"strings"
-)
-
-// FilterByTitle returns the games whose title contains text, ignoring case.
-// An empty text keeps every game. The input is not modified.
-func FilterByTitle(games []Game, text string) []Game {
-	if text == "" {
-		return games
-	}
-	needle := strings.ToLower(text)
-	out := make([]Game, 0, len(games))
-	for _, g := range games {
-		if strings.Contains(strings.ToLower(g.Title), needle) {
-			out = append(out, g)
-		}
-	}
-	return out
-}
+import "sort"
 
 // SortByTitle orders games by title, keeping games with equal titles in their
 // current order.

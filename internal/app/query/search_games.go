@@ -42,6 +42,8 @@ func (q searchGamesQuery) Handle(ctx context.Context, query SearchGames) (rom.Ga
 		return rom.GamePage{}, searchErr
 	}
 	games := rom.FilterByTitle(rom.MergeGames(listing.Games, found.Games), query.Text)
+	games = preferCompatible(rom.CollapseMirrors(games), query.Platform)
+	rom.RankByRelevance(games, query.Text)
 	failed := append(append([]string(nil), listing.FailedSources...), found.FailedSources...)
-	return rom.GamePage{Games: rom.Page(preferCompatible(games, query.Platform), query.Offset, query.Limit), FailedSources: failed}, nil
+	return rom.GamePage{Games: rom.Page(games, query.Offset, query.Limit), FailedSources: failed, Total: len(games)}, nil
 }

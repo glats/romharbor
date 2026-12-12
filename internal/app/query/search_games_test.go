@@ -129,3 +129,19 @@ func TestSearchGamesFailsWhenNothingWasFoundAndASideFailed(t *testing.T) {
 	_, err = NewSearchGamesHandler(scriptedListings{foundErr: searchDown}, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "x"})
 	assert.ErrorIs(t, err, searchDown)
 }
+
+func TestSearchGamesRanksClosestTitlesFirstAndCountsTheTotalBeforePaging(t *testing.T) {
+	handler := NewSearchGamesHandler(newListings(
+		rom.Game{ID: "1", Platform: "snes", Title: "Felony Driver (USA)"},
+		rom.Game{ID: "2", Platform: "snes", Title: "Driver 2 (USA)"},
+		rom.Game{ID: "3", Platform: "snes", Title: "Driver (USA)"},
+	), metric.NoOp{})
+
+	page, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "driver", Limit: 2})
+
+	require.NoError(t, err)
+	require.Len(t, page.Games, 2)
+	assert.Equal(t, "3", page.Games[0].ID)
+	assert.Equal(t, "2", page.Games[1].ID)
+	assert.Equal(t, 3, page.Total)
+}

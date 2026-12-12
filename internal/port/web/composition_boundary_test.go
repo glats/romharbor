@@ -47,7 +47,7 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 		Platform: "snes", Limit: 1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, rom.GamePage{Games: []rom.Game{game}}, games)
+	require.Equal(t, rom.GamePage{Games: []rom.Game{game}, Total: 1}, games)
 	job, err := application.Command.StartDownload.Handle(ctx, command.StartDownload{
 		GameID: "warm",
 	})
