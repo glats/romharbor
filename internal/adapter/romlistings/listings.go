@@ -115,7 +115,7 @@ func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) 
 	if game, ok := l.knownGame(id); ok {
 		return game, true, nil
 	}
-	return rom.Game{}, false, nil
+	return l.sources.fetchGame(ctx, id)
 }
 
 func (l *Listings) knownGame(id string) (rom.Game, bool) {

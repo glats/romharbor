@@ -43,6 +43,12 @@ type RomGameResolver interface {
 	ResolveGame(id string) (rom.Game, bool)
 }
 
+// RomGameFetcher finds one game by its ID with a request to the provider, for
+// games a search returned that no cached listing holds.
+type RomGameFetcher interface {
+	FetchGame(ctx context.Context, id string) (rom.Game, bool, error)
+}
+
 type RomListingCache interface {
 	Load(platform string) (rom.Listing, error)
 	Store(platform string, listing rom.Listing) error

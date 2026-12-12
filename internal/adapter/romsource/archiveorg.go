@@ -211,10 +211,14 @@ func (a *ArchiveOrg) ResolvePlatform(_ context.Context, id string) (string, bool
 }
 
 func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.Game, error) {
-	meta, err := a.metadata(ctx, item)
+	meta, err := fetchItemMetadata(ctx, a.HTTPClient, a.BaseURL, item)
 	if err != nil {
 		return nil, err
 	}
+	return archiveGames(a.BaseURL, "archive.org", slug, item, meta, a.logger)
+}
+
+func archiveGames(baseURL, source, slug, item string, meta *archiveorgapi.ItemMetadata, logger *slog.Logger) ([]rom.Game, error) {
 	if accessRestricted(meta.Metadata) {
 		return nil, fmt.Errorf("metadata %s: %w", item, errAccessRestricted)
 	}
@@ -228,7 +232,7 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 		var size sizeValue
 		if err := size.UnmarshalJSON(f.Size); err != nil {
 			if errors.Is(err, errUnparsableSize) {
-				a.logger.Error("archive.org file skipped", "item", item, "file", f.Name, "error", err)
+				logger.Error("archive.org file skipped", "item", item, "file", f.Name, "error", err)
 				continue
 			}
 			return nil, fmt.Errorf("metadata %s: size of %s: %w", item, f.Name, err)
@@ -243,18 +247,18 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 		title := rom.CleanTitle(name)
 		games = append(games, rom.Game{
 			ID:       "archive.org:" + item + "/" + f.Name,
-			Source:   "archive.org",
+			Source:   source,
 			Platform: slug,
 			Title:    title,
 			Region:   rom.RegionOf(title),
 			Size:     int64(size),
-			PageURL:  a.BaseURL + "/details/" + item,
+			PageURL:  baseURL + "/details/" + item,
 			Files: []rom.File{{
 				Name:    f.Name,
 				Size:    int64(size),
 				MD5:     f.Md5,
 				SHA1:    f.Sha1,
-				URL:     a.BaseURL + "/download/" + item + "/" + url.PathEscape(f.Name),
+				URL:     baseURL + "/download/" + item + "/" + url.PathEscape(f.Name),
 				Archive: rom.IsArchive(name),
 			}},
 		})
@@ -262,11 +266,11 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 	return games, nil
 }
 
-func (a *ArchiveOrg) metadata(ctx context.Context, item string) (*archiveorgapi.ItemMetadata, error) {
-	if a.HTTPClient == nil {
+func fetchItemMetadata(ctx context.Context, httpClient archiveorgapi.HttpRequestDoer, baseURL, item string) (*archiveorgapi.ItemMetadata, error) {
+	if httpClient == nil {
 		return nil, errors.New("no HTTP client is configured")
 	}
-	client, err := archiveorgapi.NewClient(a.BaseURL, archiveorgapi.WithHTTPClient(a.HTTPClient))
+	client, err := archiveorgapi.NewClient(baseURL, archiveorgapi.WithHTTPClient(httpClient))
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +299,18 @@ func (a *ArchiveOrg) metadata(ctx context.Context, item string) (*archiveorgapi.
 		return nil, fmt.Errorf("metadata %s: %w", item, err)
 	}
 	return &meta, nil
+}
+
+func firstText(raw json.RawMessage) string {
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		return text
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err == nil && len(list) > 0 {
+		return list[0]
+	}
+	return ""
 }
 
 func accessRestricted(raw json.RawMessage) bool {

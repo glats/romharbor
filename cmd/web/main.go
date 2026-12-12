@@ -80,7 +80,7 @@ func parseFlags(args []string, cfg config.Config, out io.Writer) (config.Config,
 	listen := fs.String("listen", cfg.HTTP.Addr, "HTTP listen address; overrides HTTP_ADDR")
 	library := fs.String("library", cfg.ROM.Library, "ROM library root the downloads are written to; overrides ROM_LIBRARY_PATH")
 	cache := fs.String("cache", cfg.ROM.Cache, "directory holding the cached ROM listings; overrides ROM_CACHE_PATH")
-	sources := fs.String("sources", cfg.ROM.Sources, "comma separated ROM sources: archive.org, dlarchive, lolroms; overrides ROM_SOURCES")
+	sources := fs.String("sources", cfg.ROM.Sources, "comma separated ROM sources: archive.org, archive.org-search, dlarchive, lolroms; overrides ROM_SOURCES")
 	ttl := fs.Duration("ttl", cfg.ROM.CacheTTL, "how long a ROM listing stays fresh; overrides ROM_CACHE_TTL")
 	if err := fs.Parse(args); err != nil {
 		return config.Config{}, err
@@ -198,6 +198,8 @@ func buildSources(list string) ([]adapter.RomSource, error) {
 			continue
 		case "archive.org", "archiveorg":
 			sources = append(sources, romsource.NewArchiveOrg(client))
+		case "archive.org-search":
+			sources = append(sources, romsource.NewArchiveOrgSearch(client))
 		case "dlarchive":
 			sources = append(sources, romsource.NewDlArchive(client))
 		case "lolroms":

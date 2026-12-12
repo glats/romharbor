@@ -46,11 +46,15 @@ in
       type = types.listOf (
         types.enum [
           "archive.org"
+          "archive.org-search"
           "dlarchive"
           "lolroms"
         ]
       );
-      default = [ "archive.org" ];
+      default = [
+        "archive.org"
+        "archive.org-search"
+      ];
       description = "Enabled catalog sources; supplemental sources are opt-in.";
     };
     cacheTtl = mkOption {

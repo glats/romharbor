@@ -26,7 +26,7 @@ func TestParseUsesPortableROMDefaults(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "./data/roms", cfg.ROM.Library)
 	assert.Equal(t, "./data/romcache", cfg.ROM.Cache)
-	assert.Equal(t, "archive.org", cfg.ROM.Sources)
+	assert.Equal(t, "archive.org,archive.org-search", cfg.ROM.Sources)
 	assert.Equal(t, 24*time.Hour, cfg.ROM.CacheTTL)
 }
 

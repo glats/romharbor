@@ -69,6 +69,28 @@ func (s *sourceListings) resolve(id string) (rom.Game, bool) {
 	return rom.Game{}, false
 }
 
+func (s *sourceListings) fetchGame(ctx context.Context, id string) (rom.Game, bool, error) {
+	var firstErr error
+	for _, source := range s.registry.sources {
+		fetcher, ok := source.(adapter.RomGameFetcher)
+		if !ok {
+			continue
+		}
+		game, found, err := fetcher.FetchGame(ctx, id)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		if found {
+			withCover(&game)
+			return game, true, nil
+		}
+	}
+	return rom.Game{}, false, firstErr
+}
+
 func withCover(game *rom.Game) {
 	if p, ok := rom.PlatformBySlug(game.Platform); ok {
 		game.Cover = p.CoverURL(game.Title)

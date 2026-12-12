@@ -145,7 +145,7 @@ stops both. For a standalone executable, run `go build -o romharbor ./cmd/web` a
 | `HTTP_ADDR` | `:8080` | Listen address |
 | `ROM_LIBRARY_PATH` | `./data/roms` | Downloaded games, grouped by platform |
 | `ROM_CACHE_PATH` | `./data/romcache` | Cached source listings |
-| `ROM_SOURCES` | `archive.org` | Comma-separated enabled sources, in priority order |
+| `ROM_SOURCES` | `archive.org,archive.org-search` | Comma-separated enabled sources, in priority order |
 | `ROM_CACHE_TTL` | `24h` | Listing cache freshness |
 | `DATABASE_PATH` | `./data/app.db` | SQLite database |
 | `JOBS_MAX_ATTEMPTS` | `3` | Attempts per download before it fails (worker) |

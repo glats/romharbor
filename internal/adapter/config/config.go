@@ -37,7 +37,7 @@ type SeedConfig struct {
 type ROMConfig struct {
 	Library  string        `env:"LIBRARY_PATH" envDefault:"./data/roms"`
 	Cache    string        `env:"CACHE_PATH" envDefault:"./data/romcache"`
-	Sources  string        `env:"SOURCES" envDefault:"archive.org"`
+	Sources  string        `env:"SOURCES" envDefault:"archive.org,archive.org-search"`
 	CacheTTL time.Duration `env:"CACHE_TTL" envDefault:"24h"`
 }
 

@@ -142,3 +142,46 @@ func TestGameFindsAGameOfTheStoredListing(t *testing.T) {
 		t.Fatalf("the sources were asked for %v, want no fetch for a stored game", queried)
 	}
 }
+
+type fetchingSource struct {
+	gameSource
+	game rom.Game
+	err  error
+}
+
+func (fetchingSource) SearchOnly() bool { return true }
+
+func (f fetchingSource) FetchGame(_ context.Context, id string) (rom.Game, bool, error) {
+	if f.err != nil {
+		return rom.Game{}, false, f.err
+	}
+	return f.game, id == f.game.ID, nil
+}
+
+func TestGameFallsBackToASourceThatFetchesItByID(t *testing.T) {
+	game := rom.Game{ID: "found:1", Platform: "psx", Title: "Found Game"}
+	listings := NewListings([]adapter.RomSource{fetchingSource{game: game}}, &memoryCache{}, time.Hour)
+
+	got, ok, err := listings.Game(context.Background(), game.ID)
+
+	if err != nil || !ok || got.ID != game.ID {
+		t.Fatalf("Game() = %+v, %v, %v", got, ok, err)
+	}
+	if got.Cover == "" {
+		t.Errorf("Game() has no cover: %+v", got)
+	}
+	if _, ok, err := listings.Game(context.Background(), "found:other"); ok || err != nil {
+		t.Errorf("an ID no source fetches gave %v, %v", ok, err)
+	}
+}
+
+func TestGameReportsTheFetchErrorWhenNothingWasFound(t *testing.T) {
+	failing := errors.New("provider down")
+	listings := NewListings([]adapter.RomSource{fetchingSource{err: failing}}, &memoryCache{}, time.Hour)
+
+	_, ok, err := listings.Game(context.Background(), "found:1")
+
+	if ok || !errors.Is(err, failing) {
+		t.Fatalf("Game() = %v, %v, want not found with %v", ok, err, failing)
+	}
+}

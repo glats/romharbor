@@ -40,6 +40,57 @@ paths:
                   - $ref: '#/components/schemas/ItemNotFound'
         default:
           description: Any other status. The adapter reports the HTTP status only.
+  /advancedsearch.php:
+    get:
+      operationId: advancedSearch
+      summary: Search items with the Lucene query syntax
+      description: |
+        Consumer-maintained subset of the Internet Archive advanced search. ROMHarbor
+        sends a Lucene query over the item mediatype, emulator and title fields and
+        asks for the identifier, title and emulator fields of the first page.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Lucene query.
+          schema:
+            type: string
+        - name: fl[]
+          in: query
+          required: true
+          description: Fields to return for every document.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+        - name: rows
+          in: query
+          description: Number of documents per page.
+          schema:
+            type: integer
+        - name: page
+          in: query
+          description: One-based page number.
+          schema:
+            type: integer
+        - name: output
+          in: query
+          required: true
+          description: Response format.
+          schema:
+            type: string
+            enum: [json]
+      responses:
+        '200':
+          description: Search result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdvancedSearchResult'
+        default:
+          description: Any other status. The adapter reports the HTTP status only.
 components:
   schemas:
     ItemNotFound:
@@ -90,4 +141,41 @@ components:
           x-go-type-skip-optional-pointer: true
         sha1:
           type: string
+          x-go-type-skip-optional-pointer: true
+    AdvancedSearchResult:
+      type: object
+      description: Advanced search result envelope.
+      properties:
+        response:
+          type: object
+          properties:
+            numFound:
+              type: integer
+              format: int64
+            docs:
+              type: array
+              items:
+                $ref: '#/components/schemas/AdvancedSearchDoc'
+              x-go-type-skip-optional-pointer: true
+    AdvancedSearchDoc:
+      type: object
+      description: One matching item. The descriptive fields are a string or an array of strings.
+      properties:
+        identifier:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        title:
+          x-go-type: json.RawMessage
+          x-go-type-import:
+            path: encoding/json
+          x-go-type-skip-optional-pointer: true
+        emulator:
+          x-go-type: json.RawMessage
+          x-go-type-import:
+            path: encoding/json
+          x-go-type-skip-optional-pointer: true
+        emulator_ext:
+          x-go-type: json.RawMessage
+          x-go-type-import:
+            path: encoding/json
           x-go-type-skip-optional-pointer: true

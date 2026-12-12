@@ -15,6 +15,37 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AdvancedSearchParamsOutput.
+const (
+	Json AdvancedSearchParamsOutput = "json"
+)
+
+// Valid indicates whether the value is a known member of the AdvancedSearchParamsOutput enum.
+func (e AdvancedSearchParamsOutput) Valid() bool {
+	switch e {
+	case Json:
+		return true
+	default:
+		return false
+	}
+}
+
+// AdvancedSearchDoc One matching item. The descriptive fields are a string or an array of strings.
+type AdvancedSearchDoc struct {
+	Emulator    json.RawMessage `json:"emulator,omitempty"`
+	EmulatorExt json.RawMessage `json:"emulator_ext,omitempty"`
+	Identifier  string          `json:"identifier,omitempty"`
+	Title       json.RawMessage `json:"title,omitempty"`
+}
+
+// AdvancedSearchResult Advanced search result envelope.
+type AdvancedSearchResult struct {
+	Response *struct {
+		Docs     []AdvancedSearchDoc `json:"docs,omitempty"`
+		NumFound *int64              `json:"numFound,omitempty"`
+	} `json:"response,omitempty"`
+}
+
 // ItemFile One file of an item. Every property is optional.
 type ItemFile struct {
 	Format string `json:"format,omitempty"`
@@ -38,6 +69,27 @@ type ItemMetadata struct {
 
 // ItemNotFound Empty array the API answers for an unknown identifier.
 type ItemNotFound = []interface{}
+
+// AdvancedSearchParams defines parameters for AdvancedSearch.
+type AdvancedSearchParams struct {
+	// Q Lucene query.
+	Q string `form:"q" json:"q"`
+
+	// Fl Fields to return for every document.
+	Fl []string `form:"fl[]" json:"fl[]"`
+
+	// Rows Number of documents per page.
+	Rows *int `form:"rows,omitempty" json:"rows,omitempty"`
+
+	// Page One-based page number.
+	Page *int `form:"page,omitempty" json:"page,omitempty"`
+
+	// Output Response format.
+	Output AdvancedSearchParamsOutput `form:"output" json:"output"`
+}
+
+// AdvancedSearchParamsOutput defines parameters for AdvancedSearch.
+type AdvancedSearchParamsOutput string
 
 // GetItemMetadata200JSONResponseBody defines parameters for GetItemMetadata.
 type GetItemMetadata200JSONResponseBody struct {
@@ -179,6 +231,15 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// AdvancedSearch Search items with the Lucene query syntax
+	//
+	// Consumer-maintained subset of the Internet Archive advanced search. ROMHarbor
+	// sends a Lucene query over the item mediatype, emulator and title fields and
+	// asks for the identifier, title and emulator fields of the first page.
+	//
+	// Corresponds with GET /advancedsearch.php (the `AdvancedSearch` operationId).
+	AdvancedSearch(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetItemMetadata Read an item metadata record
 	//
 	// The identifier is the exact item identifier. The official read documentation
@@ -190,6 +251,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /metadata/{identifier} (the `GetItemMetadata` operationId).
 	GetItemMetadata(ctx context.Context, identifier string, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// AdvancedSearch Search items with the Lucene query syntax
+//
+// Consumer-maintained subset of the Internet Archive advanced search. ROMHarbor
+// sends a Lucene query over the item mediatype, emulator and title fields and
+// asks for the identifier, title and emulator fields of the first page.
+//
+// Corresponds with GET /advancedsearch.php (the `AdvancedSearch` operationId).
+func (c *Client) AdvancedSearch(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdvancedSearchRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetItemMetadata Read an item metadata record
@@ -212,6 +292,94 @@ func (c *Client) GetItemMetadata(ctx context.Context, identifier string, reqEdit
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewAdvancedSearchRequest constructs an http.Request for the AdvancedSearch method
+func NewAdvancedSearchRequest(server string, params *AdvancedSearchParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/advancedsearch.php")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Fl != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fl[]", params.Fl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+		}
+
+		if params.Rows != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "rows", *params.Rows, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+		}
+
+		if params.Page != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "output", params.Output, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetItemMetadataRequest constructs an http.Request for the GetItemMetadata method
@@ -291,6 +459,17 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// AdvancedSearchWithResponse Search items with the Lucene query syntax
+	//
+	// Consumer-maintained subset of the Internet Archive advanced search. ROMHarbor
+	// sends a Lucene query over the item mediatype, emulator and title fields and
+	// asks for the identifier, title and emulator fields of the first page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /advancedsearch.php (the `AdvancedSearch` operationId).
+	AdvancedSearchWithResponse(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*AdvancedSearchResponse, error)
+
 	// GetItemMetadataWithResponse Read an item metadata record
 	//
 	// The identifier is the exact item identifier. The official read documentation
@@ -304,6 +483,47 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /metadata/{identifier} (the `GetItemMetadata` operationId).
 	GetItemMetadataWithResponse(ctx context.Context, identifier string, reqEditors ...RequestEditorFn) (*GetItemMetadataResponse, error)
+}
+
+type AdvancedSearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AdvancedSearchResult
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AdvancedSearchResponse) GetJSON200() *AdvancedSearchResult {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r AdvancedSearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AdvancedSearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AdvancedSearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AdvancedSearchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetItemMetadataResponse struct {
@@ -347,6 +567,23 @@ func (r GetItemMetadataResponse) ContentType() string {
 	return ""
 }
 
+// AdvancedSearchWithResponse Search items with the Lucene query syntax
+//
+// Consumer-maintained subset of the Internet Archive advanced search. ROMHarbor
+// sends a Lucene query over the item mediatype, emulator and title fields and
+// asks for the identifier, title and emulator fields of the first page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /advancedsearch.php (the `AdvancedSearch` operationId).
+func (c *ClientWithResponses) AdvancedSearchWithResponse(ctx context.Context, params *AdvancedSearchParams, reqEditors ...RequestEditorFn) (*AdvancedSearchResponse, error) {
+	rsp, err := c.AdvancedSearch(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdvancedSearchResponse(rsp)
+}
+
 // GetItemMetadataWithResponse Read an item metadata record
 //
 // The identifier is the exact item identifier. The official read documentation
@@ -365,6 +602,31 @@ func (c *ClientWithResponses) GetItemMetadataWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParseGetItemMetadataResponse(rsp)
+}
+
+// ParseAdvancedSearchResponse parses an HTTP response from a AdvancedSearchWithResponse call
+func ParseAdvancedSearchResponse(rsp *http.Response) (*AdvancedSearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AdvancedSearchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AdvancedSearchResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+	}
+
+	return response, nil
 }
 
 // ParseGetItemMetadataResponse parses an HTTP response from a GetItemMetadataWithResponse call
