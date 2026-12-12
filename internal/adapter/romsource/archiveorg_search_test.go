@@ -44,7 +44,7 @@ func newArchiveSearchServer(t *testing.T, docs []map[string]any, items map[strin
 
 func jackieChanItem() map[string]any {
 	return map[string]any{
-		"metadata": map[string]any{"emulator": "psx", "title": "Jackie Chan Stuntmaster (USA)"},
+		"metadata": map[string]any{"emulator": "psx", "title": "Jackie Chan Stuntmaster (USA)", "access-restricted-item": "true"},
 		"files": []map[string]any{
 			{"name": "playstationdisc.chd", "size": "413466521", "format": "CHD", "md5": "abc"},
 			{"name": "history/files/playstationdisc.chd.~1~", "size": "10"},

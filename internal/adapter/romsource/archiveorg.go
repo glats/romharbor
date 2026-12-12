@@ -215,13 +215,13 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 	if err != nil {
 		return nil, err
 	}
+	if accessRestricted(meta.Metadata) {
+		return nil, fmt.Errorf("metadata %s: %w", item, errAccessRestricted)
+	}
 	return archiveGames(a.BaseURL, "archive.org", slug, item, meta, a.logger)
 }
 
 func archiveGames(baseURL, source, slug, item string, meta *archiveorgapi.ItemMetadata, logger *slog.Logger) ([]rom.Game, error) {
-	if accessRestricted(meta.Metadata) {
-		return nil, fmt.Errorf("metadata %s: %w", item, errAccessRestricted)
-	}
 	base, ok := rom.PlatformBySlug(slug)
 	if !ok {
 		return nil, fmt.Errorf("unknown platform %q", slug)
