@@ -9,14 +9,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
 )
 
 func TestLeaseGuardedWritesRejectAnUnparsableJobID(t *testing.T) {
 	store, _, _ := newJobStore(t)
 	ctx := context.Background()
-	lease := adapter.RomJobLease{JobID: "abc", Until: time.Now()}
+	lease := rom.JobLease{JobID: "abc", Until: time.Now()}
 
 	_, err := store.Heartbeat(ctx, lease, 1, 1, time.Minute)
 	assert.ErrorIs(t, err, rom.ErrJobNotFound)

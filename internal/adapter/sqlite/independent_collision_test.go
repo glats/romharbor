@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -81,30 +80,30 @@ func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
 func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 	writes := []struct {
 		name  string
-		write func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error
+		write func(ctx context.Context, store *JobStore, lease rom.JobLease) error
 	}{
-		{"heartbeat", func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error {
+		{"heartbeat", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
 			_, err := store.Heartbeat(ctx, lease, 1, 10, time.Minute)
 			return err
 		}},
-		{"complete", func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error {
+		{"complete", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
 			return store.Complete(ctx, lease, rom.InstallResult{})
 		}},
-		{"retry", func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error {
+		{"retry", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
 			return store.Retry(ctx, lease, errors.New("late"), time.Now())
 		}},
-		{"fail", func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error {
+		{"fail", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
 			return store.Fail(ctx, lease, errors.New("late"))
 		}},
-		{"release", func(ctx context.Context, store *JobStore, lease adapter.RomJobLease) error {
+		{"release", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
 			return store.Release(ctx, lease)
 		}},
 	}
 	scenarios := []struct {
 		name  string
-		issue func(ctx context.Context, t *testing.T, store *JobStore) adapter.RomJobLease
+		issue func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease
 	}{
-		{"after a heartbeat", func(ctx context.Context, t *testing.T, store *JobStore) adapter.RomJobLease {
+		{"after a heartbeat", func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)
@@ -113,7 +112,7 @@ func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 			require.True(t, renewed.Until.After(claim.Lease.Until))
 			return claim.Lease
 		}},
-		{"after a release and a new claim", func(ctx context.Context, t *testing.T, store *JobStore) adapter.RomJobLease {
+		{"after a release and a new claim", func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)

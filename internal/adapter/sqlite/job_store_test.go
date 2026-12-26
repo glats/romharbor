@@ -229,7 +229,7 @@ func TestOutcomesCloseTheJob(t *testing.T) {
 	for _, id := range []string{"done", "failed", "retry", "release"} {
 		mustEnqueue(t, store, id)
 	}
-	claims := map[string]adapter.RomJobClaim{}
+	claims := map[string]rom.JobClaim{}
 	for range 4 {
 		claim, ok, err := store.Claim(ctx, time.Minute)
 		require.NoError(t, err)
@@ -342,7 +342,7 @@ func TestPruneDropsOldFinishedJobsOnly(t *testing.T) {
 	for _, id := range []string{"old-done", "old-failed", "recent", "queued"} {
 		mustEnqueue(t, store, id)
 	}
-	claim := func() adapter.RomJobClaim {
+	claim := func() rom.JobClaim {
 		c, ok, err := store.Claim(ctx, time.Hour)
 		require.NoError(t, err)
 		require.True(t, ok)
