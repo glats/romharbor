@@ -58,7 +58,7 @@ for a library gallery such as RomM.
 | [Container image](#container-image) | Running a released version with Docker | Linux AMD64 |
 | [Docker Compose](#docker-compose) | Persistent, repeatable container setup | Linux AMD64 with the released image |
 | [Nix / NixOS](#nix--nixos) | Reproducible package or declarative system service | Linux x86_64 and ARM64 |
-| [From source](#from-source) | Development or a custom build | Go 1.25+, CGO, and a C compiler |
+| [From source](#from-source) | Development or a custom build | Go 1.27.4+, CGO, and a C compiler |
 
 ### Container image
 
@@ -123,7 +123,7 @@ See the [module example and option reference](docs/distribution.md#nixos-module)
 
 ### From source
 
-Install Go 1.25 or newer, and a C compiler. SQLite requires CGO;
+Install Go 1.27.4 or newer, and a C compiler. SQLite requires CGO;
 templates and static assets are embedded, so no Node.js build or external database is needed.
 
 ```sh
