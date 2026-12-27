@@ -51,7 +51,10 @@ type Store struct {
 	bytes   int64
 }
 
-var _ adapter.RomCovers = (*Store)(nil)
+var (
+	_ adapter.RomCovers           = (*Store)(nil)
+	_ adapter.RomCoverURLResolver = (*Store)(nil)
+)
 
 type fetch struct {
 	done  chan struct{}
@@ -96,7 +99,7 @@ func (s *Store) Cover(ctx context.Context, platformSlug, title string) (rom.Cove
 	if !ok {
 		return rom.Cover{}, rom.ErrUnknownPlatform
 	}
-	upstream := platform.CoverURL(title)
+	upstream := CoverURL(platform, title)
 	if upstream == "" {
 		return rom.Cover{}, rom.ErrCoverNotFound
 	}

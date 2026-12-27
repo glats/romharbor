@@ -195,9 +195,15 @@ func (resolvingSource) SearchOnly() bool { return true }
 
 func (r resolvingSource) ResolveGame(id string) (rom.Game, bool) { return r.game, id == r.game.ID }
 
+type stubCoverURL struct{}
+
+func (stubCoverURL) CoverURL(platform rom.Platform, title string) string {
+	return "https://covers.example/" + platform.Slug + "/" + title + ".png"
+}
+
 func TestGameIsResolvedByItsSourceWithoutAPriorSearch(t *testing.T) {
 	game := rom.Game{ID: "found:1", Platform: "snes", Title: "Found Game"}
-	listings := NewListings([]adapter.RomSource{resolvingSource{game: game}}, &memoryCache{}, time.Hour)
+	listings := NewListings([]adapter.RomSource{resolvingSource{game: game}}, &memoryCache{}, time.Hour, WithCoverURLResolver(stubCoverURL{}))
 
 	got, ok, err := listings.Game(context.Background(), game.ID)
 

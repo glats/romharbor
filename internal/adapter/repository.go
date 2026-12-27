@@ -94,6 +94,10 @@ type RomCovers interface {
 	Cover(ctx context.Context, platform, title string) (rom.Cover, error)
 }
 
+type RomCoverURLResolver interface {
+	CoverURL(platform rom.Platform, title string) string
+}
+
 type RomGameBundle interface {
 	Name() string
 	WriteZIP(ctx context.Context, dst io.Writer) error
