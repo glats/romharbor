@@ -42,6 +42,8 @@ type Runner struct {
 	resumed bool
 }
 
+var _ adapter.RomDownloadRunner = (*Runner)(nil)
+
 // Option changes how the download runner is built.
 type Option func(*Runner)
 

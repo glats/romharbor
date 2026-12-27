@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"app.ddd/internal/domain/rom"
@@ -93,7 +94,29 @@ type RomCovers interface {
 	Cover(ctx context.Context, platform, title string) (rom.Cover, error)
 }
 
+type RomGameBundle interface {
+	Name() string
+	WriteZIP(ctx context.Context, dst io.Writer) error
+}
+
 type RomGameInspector interface {
 	InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness
-	PrepareGameBundle(ctx context.Context, job rom.Job) (rom.GameBundle, error)
+	PrepareGameBundle(ctx context.Context, job rom.Job) (RomGameBundle, error)
+}
+
+type RomDownloadRunner interface {
+	Resume(ctx context.Context) error
+	Shutdown(ctx context.Context) error
+}
+
+type RomFetchStream interface {
+	io.ReadCloser
+	IsPartial() bool
+	ContentLength() int64
+	RangeHeader() string
+	EntityValidator() string
+}
+
+type RomFetcher interface {
+	Fetch(ctx context.Context, rawURL string, offset int64, ifRange string) (RomFetchStream, error)
 }

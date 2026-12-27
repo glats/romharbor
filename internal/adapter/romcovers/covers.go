@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 )
@@ -36,7 +37,7 @@ var ErrUnavailable = errors.New("cover source unavailable")
 
 type Store struct {
 	dir     string
-	fetcher *romfetch.Fetcher
+	fetcher adapter.RomFetcher
 	rewrite func(string) string
 	now     func() time.Time
 	slots   chan struct{}
@@ -50,6 +51,8 @@ type Store struct {
 	sized   bool
 	bytes   int64
 }
+
+var _ adapter.RomCovers = (*Store)(nil)
 
 type fetch struct {
 	done  chan struct{}
@@ -185,7 +188,7 @@ func (s *Store) run(key, upstream string, call *fetch) {
 }
 
 func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, error) {
-	stream, err := s.fetcher.Open(ctx, upstream, 0)
+	stream, err := s.fetcher.Fetch(ctx, upstream, 0, "")
 	if err != nil {
 		var status *romfetch.StatusError
 		if errors.As(err, &status) && status.Code == notFoundStatus {
@@ -195,8 +198,8 @@ func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, 
 		s.remember(key, markerUnavailable)
 		return rom.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	defer func() { _ = stream.Body.Close() }()
-	data, err := io.ReadAll(io.LimitReader(stream.Body, maxImageBytes+1))
+	defer func() { _ = stream.Close() }()
+	data, err := io.ReadAll(io.LimitReader(stream, maxImageBytes+1))
 	if err != nil {
 		s.remember(key, markerUnavailable)
 		return rom.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)

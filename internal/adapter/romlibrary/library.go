@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 )
@@ -33,11 +34,16 @@ var errRestart = errors.New("restart the download")
 type Library struct {
 	installOnce sync.Once
 	installGate chan struct{}
-	fetcher     *romfetch.Fetcher
+	fetcher     adapter.RomFetcher
 	limits      extractLimits
 	Root        string
 	HTTPClient  romfetch.Doer
 }
+
+var (
+	_ adapter.RomLibrary       = (*Library)(nil)
+	_ adapter.RomGameInspector = (*Library)(nil)
+)
 
 // Install downloads the file into the library and reports where it landed as a
 // slash-separated path relative to the library root.
@@ -292,11 +298,11 @@ func (l *Library) fetch(ctx context.Context, file rom.File, part string, progres
 // honors it, and returns the digests of the whole file.
 func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, offset int64, progress func(downloaded, total int64)) (*checksums, error) {
 	sums := newChecksums(file)
-	var opts []romfetch.OpenOption
+	ifRange := ""
 	if offset > 0 {
-		opts = append(opts, romfetch.WithIfRange(readValidator(part)))
+		ifRange = readValidator(part)
 	}
-	stream, err := l.fetcher.Open(ctx, file.URL, offset, opts...)
+	stream, err := l.fetcher.Fetch(ctx, file.URL, offset, ifRange)
 	if err != nil {
 		var urlErr *romfetch.URLError
 		var statusErr *romfetch.StatusError
@@ -315,22 +321,22 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 			return nil, fmt.Errorf("romcatalog: download %s: %w", file.Name, err)
 		}
 	}
-	defer func() { _ = stream.Body.Close() }()
+	defer func() { _ = stream.Close() }()
 
 	var done int64
-	if stream.Partial {
+	if stream.IsPartial() {
 		if err := sums.hashFile(ctx, part); err != nil {
 			return nil, err
 		}
-		if err := checkContentRange(stream.ContentRange, offset, file.Size, stream.Length); err != nil {
+		if err := checkContentRange(stream.RangeHeader(), offset, file.Size, stream.ContentLength()); err != nil {
 			return nil, fmt.Errorf("%w: %w", errRestart, err)
 		}
 		done = offset
 	}
 	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-	if stream.Partial {
+	if stream.IsPartial() {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
-	} else if err := writeValidator(part, stream.Validator); err != nil {
+	} else if err := writeValidator(part, stream.EntityValidator()); err != nil {
 		return nil, err
 	}
 	out, err := os.OpenFile(part, flags, 0o644)
@@ -338,14 +344,14 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 		return nil, fmt.Errorf("romcatalog: open %s: %w", part, err)
 	}
 	total := file.Size
-	if stream.Length >= 0 {
-		total = done + stream.Length
+	if stream.ContentLength() >= 0 {
+		total = done + stream.ContentLength()
 	}
 	if total < 0 {
 		total = 0
 	}
 	w := io.MultiWriter(&progressWriter{w: out, downloaded: done, total: total, report: progress}, sums)
-	_, copyErr := io.Copy(w, stream.Body)
+	_, copyErr := io.Copy(w, stream)
 	if copyErr == nil {
 		copyErr = out.Sync()
 	}

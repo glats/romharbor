@@ -13,9 +13,17 @@ import (
 
 	"github.com/PuerkitoBio/goquery"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romsource/lolromsapi"
 	"app.ddd/internal/domain/rom"
+)
+
+var (
+	_ adapter.RomSource           = (*LolRoms)(nil)
+	_ adapter.RomSearchOnlySource = (*LolRoms)(nil)
+	_ adapter.RomPlatformLister   = (*LolRoms)(nil)
+	_ adapter.RomGameResolver     = (*LolRoms)(nil)
 )
 
 // LolRoms serves games from the lolroms listing, which publishes No-Intro

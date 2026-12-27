@@ -10,10 +10,13 @@ import (
 	"sync"
 	"time"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romsource/dlarchiveapi"
 	"app.ddd/internal/domain/rom"
 )
+
+var _ adapter.RomSource = (*DlArchive)(nil)
 
 type dlArchiveFlight[T any] struct {
 	done  chan struct{}

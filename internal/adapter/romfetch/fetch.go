@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"app.ddd/internal/adapter"
 )
 
 const (
@@ -62,6 +64,43 @@ type Stream struct {
 	// Last-Modified, else empty. Pass it to WithIfRange to resume the same
 	// representation later.
 	Validator string
+}
+
+var (
+	_ adapter.RomFetcher     = (*Fetcher)(nil)
+	_ adapter.RomFetchStream = (*Stream)(nil)
+)
+
+func (s *Stream) Read(p []byte) (int, error) {
+	return s.Body.Read(p)
+}
+
+func (s *Stream) Close() error {
+	return s.Body.Close()
+}
+
+func (s *Stream) IsPartial() bool {
+	return s.Partial
+}
+
+func (s *Stream) ContentLength() int64 {
+	return s.Length
+}
+
+func (s *Stream) RangeHeader() string {
+	return s.ContentRange
+}
+
+func (s *Stream) EntityValidator() string {
+	return s.Validator
+}
+
+func (f *Fetcher) Fetch(ctx context.Context, rawURL string, offset int64, ifRange string) (adapter.RomFetchStream, error) {
+	var opts []OpenOption
+	if ifRange != "" {
+		opts = append(opts, WithIfRange(ifRange))
+	}
+	return f.Open(ctx, rawURL, offset, opts...)
 }
 
 // OpenOption adjusts a single Open call.

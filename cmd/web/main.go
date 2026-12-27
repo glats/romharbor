@@ -174,7 +174,7 @@ func newHTTPServer(application *app.Application) *http.Server {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	if application.Query.ListPlatforms != nil {
+	if web.HasCatalog(application) {
 		server.WriteTimeout = 0
 	}
 	return server

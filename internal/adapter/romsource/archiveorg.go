@@ -15,9 +15,12 @@ import (
 	"strconv"
 	"strings"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romsource/archiveorgapi"
 	"app.ddd/internal/domain/rom"
 )
+
+var _ adapter.RomSource = (*ArchiveOrg)(nil)
 
 const archiveOrgMaxMetadataBytes = 64 << 20
 

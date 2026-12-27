@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -17,6 +18,8 @@ var ErrCorrupt = errors.New("corrupt listing cache entry")
 type Cache struct {
 	dir string
 }
+
+var _ adapter.RomListingCache = (*Cache)(nil)
 
 type listingFile struct {
 	Fetched time.Time  `json:"fetched"`

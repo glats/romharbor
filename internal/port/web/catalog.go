@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"app.ddd/internal/app/command"
 	"app.ddd/internal/app/query"
@@ -71,6 +72,87 @@ type catalogPlatformCount struct {
 type catalogGamesResponse struct {
 	Games         []rom.Game `json:"games"`
 	FailedSources []string   `json:"failedSources,omitempty"`
+}
+
+type jobResponse struct {
+	ID         string    `json:"id"`
+	GameID     string    `json:"game_id"`
+	Title      string    `json:"title"`
+	Status     string    `json:"status"`
+	Downloaded int64     `json:"downloaded"`
+	Total      int64     `json:"total"`
+	Error      string    `json:"error,omitempty"`
+	Path       string    `json:"path,omitempty"`
+	Started    time.Time `json:"started"`
+	Finished   time.Time `json:"finished,omitempty"`
+}
+
+type destinationCompatibilityResponse struct {
+	Destination      string `json:"destination"`
+	Status           string `json:"status"`
+	Reason           string `json:"reason"`
+	Evidence         string `json:"evidence"`
+	GameplayVerified bool   `json:"gameplay_verified"`
+}
+
+type gameReadinessResponse struct {
+	Status        string                             `json:"status"`
+	EntryPoint    string                             `json:"entry_point,omitempty"`
+	Files         []string                           `json:"files,omitempty"`
+	MissingFiles  []string                           `json:"missing_files,omitempty"`
+	MissingDiscs  []int                              `json:"missing_discs,omitempty"`
+	Reason        string                             `json:"reason,omitempty"`
+	BundleReady   bool                               `json:"bundle_ready"`
+	Compatibility []destinationCompatibilityResponse `json:"compatibility,omitempty"`
+}
+
+func newJobResponse(j rom.Job) jobResponse {
+	return jobResponse{
+		ID:         j.ID,
+		GameID:     j.GameID,
+		Title:      j.Title,
+		Status:     j.Status,
+		Downloaded: j.Downloaded,
+		Total:      j.Total,
+		Error:      j.Error,
+		Path:       j.Path,
+		Started:    j.Started,
+		Finished:   j.Finished,
+	}
+}
+
+func newJobResponses(jobs []rom.Job) []jobResponse {
+	out := make([]jobResponse, 0, len(jobs))
+	for _, j := range jobs {
+		out = append(out, newJobResponse(j))
+	}
+	return out
+}
+
+func newGameReadinessResponse(r rom.GameReadiness) gameReadinessResponse {
+	var compatibility []destinationCompatibilityResponse
+	if len(r.Compatibility) > 0 {
+		compatibility = make([]destinationCompatibilityResponse, 0, len(r.Compatibility))
+		for _, c := range r.Compatibility {
+			compatibility = append(compatibility, destinationCompatibilityResponse{
+				Destination:      c.Destination,
+				Status:           c.Status,
+				Reason:           c.Reason,
+				Evidence:         c.Evidence,
+				GameplayVerified: c.GameplayVerified,
+			})
+		}
+	}
+	return gameReadinessResponse{
+		Status:        r.Status,
+		EntryPoint:    r.EntryPoint,
+		Files:         r.Files,
+		MissingFiles:  r.MissingFiles,
+		MissingDiscs:  r.MissingDiscs,
+		Reason:        r.Reason,
+		BundleReady:   r.BundleReady,
+		Compatibility: compatibility,
+	}
 }
 
 func (h *Handler) mountCatalog(mux *http.ServeMux) {
@@ -307,7 +389,7 @@ func (h *Handler) catalogAPIJobs(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	writeConditionalJSON(w, r, map[string]any{"jobs": jobs})
+	writeConditionalJSON(w, r, map[string]any{"jobs": newJobResponses(jobs)})
 }
 
 func (h *Handler) catalogAPIJob(w http.ResponseWriter, r *http.Request) {
@@ -320,7 +402,7 @@ func (h *Handler) catalogAPIJob(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	writeConditionalJSON(w, r, job)
+	writeConditionalJSON(w, r, newJobResponse(job))
 }
 
 func (h *Handler) catalogAPIJobReadiness(w http.ResponseWriter, r *http.Request) {
@@ -333,7 +415,7 @@ func (h *Handler) catalogAPIJobReadiness(w http.ResponseWriter, r *http.Request)
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	writeConditionalJSON(w, r, report)
+	writeConditionalJSON(w, r, newGameReadinessResponse(report))
 }
 
 func (h *Handler) catalogAPIJobBundle(w http.ResponseWriter, r *http.Request) {
@@ -383,7 +465,7 @@ func (h *Handler) catalogAPIDownload(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 	default:
-		writeJSON(w, http.StatusAccepted, job)
+		writeJSON(w, http.StatusAccepted, newJobResponse(job))
 	}
 }
 
