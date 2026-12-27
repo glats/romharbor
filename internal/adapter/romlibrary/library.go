@@ -15,7 +15,6 @@ import (
 	"sync"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -34,10 +33,9 @@ var errRestart = errors.New("restart the download")
 type Library struct {
 	installOnce sync.Once
 	installGate chan struct{}
-	fetcher     adapter.RomFetcher
 	limits      extractLimits
 	Root        string
-	HTTPClient  romfetch.Doer
+	Fetcher     adapter.RomFetcher
 }
 
 var (
@@ -66,7 +64,6 @@ func (l *Library) Install(ctx context.Context, req rom.InstallRequest, progress 
 func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
 	l.installOnce.Do(func() {
 		l.installGate = make(chan struct{}, 1)
-		l.fetcher = romfetch.New(l.HTTPClient)
 		if l.limits == (extractLimits{}) {
 			l.limits = defaultExtractLimits
 		}
@@ -297,23 +294,27 @@ func (l *Library) fetch(ctx context.Context, file rom.File, part string, progres
 // fetchFrom downloads the file into part, resuming at offset when the server
 // honors it, and returns the digests of the whole file.
 func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, offset int64, progress func(downloaded, total int64)) (*checksums, error) {
+	if l.Fetcher == nil {
+		return nil, errors.New("romcatalog: download fetcher is not configured")
+	}
 	sums := newChecksums(file)
 	ifRange := ""
 	if offset > 0 {
 		ifRange = readValidator(part)
 	}
-	stream, err := l.fetcher.Fetch(ctx, file.URL, offset, ifRange)
+	stream, err := l.Fetcher.Fetch(ctx, file.URL, offset, ifRange)
 	if err != nil {
-		var urlErr *romfetch.URLError
-		var statusErr *romfetch.StatusError
+		var urlErr adapter.InvalidURLError
+		var statusErr adapter.HTTPStatusError
+		var rangeErr adapter.RangeNotSatisfiableError
 		switch {
-		case errors.As(err, &urlErr):
+		case errors.As(err, &urlErr) && urlErr.IsInvalidURL():
 			return nil, notRetryable(fmt.Errorf("romcatalog: build request for %s: %w", file.Name, err))
-		case errors.Is(err, romfetch.ErrRangeNotSatisfiable):
+		case errors.As(err, &rangeErr) && rangeErr.IsRangeNotSatisfiable():
 			return completePart(ctx, file, part)
 		case errors.As(err, &statusErr):
 			wrapped := fmt.Errorf("romcatalog: download %s: %w", file.Name, err)
-			if permanentStatus(statusErr.Code) {
+			if permanentStatus(statusErr.HTTPStatusCode()) {
 				return nil, notRetryable(wrapped)
 			}
 			return nil, wrapped

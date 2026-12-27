@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -62,8 +61,8 @@ type fetch struct {
 
 type Option func(*Store)
 
-func WithDoer(doer romfetch.Doer) Option {
-	return func(s *Store) { s.fetcher = romfetch.New(doer) }
+func WithFetcher(fetcher adapter.RomFetcher) Option {
+	return func(s *Store) { s.fetcher = fetcher }
 }
 
 func WithURLRewrite(rewrite func(string) string) Option {
@@ -81,7 +80,6 @@ func WithClock(now func() time.Time) Option {
 func New(dir string, options ...Option) *Store {
 	s := &Store{
 		dir:      dir,
-		fetcher:  romfetch.New(romfetch.NewClient(0)),
 		now:      time.Now,
 		maxBytes: defaultMaxBytes,
 		slots:    make(chan struct{}, upstreamSlots),
@@ -188,10 +186,13 @@ func (s *Store) run(key, upstream string, call *fetch) {
 }
 
 func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, error) {
+	if s.fetcher == nil {
+		return rom.Cover{}, fmt.Errorf("%w: fetcher is not configured", ErrUnavailable)
+	}
 	stream, err := s.fetcher.Fetch(ctx, upstream, 0, "")
 	if err != nil {
-		var status *romfetch.StatusError
-		if errors.As(err, &status) && status.Code == notFoundStatus {
+		var status adapter.HTTPStatusError
+		if errors.As(err, &status) && status.HTTPStatusCode() == notFoundStatus {
 			s.remember(key, markerMissing)
 			return rom.Cover{}, rom.ErrCoverNotFound
 		}

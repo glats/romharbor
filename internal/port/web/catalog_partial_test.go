@@ -14,6 +14,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romcache"
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
 	appmock "app.ddd/internal/app/mock"
@@ -43,7 +44,7 @@ func newPartialCatalogHandler(t *testing.T, sources ...adapter.RomSource) http.H
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := newJobs(t)
 	listings := romlistings.NewListings(sources, romcache.New(t.TempDir()), time.Hour)
-	library := &romlibrary.Library{Root: t.TempDir()}
+	library := &romlibrary.Library{Root: t.TempDir(), Fetcher: romfetch.New(nil)}
 	downloads := newDownloads(t, library, jobs, quiet)
 	application := service.NewApp(appmock.NewUserRepository(t), listings, downloads, jobs)
 	t.Cleanup(func() { _ = downloads.Shutdown(context.Background()) })

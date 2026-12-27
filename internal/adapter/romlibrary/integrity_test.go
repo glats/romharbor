@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -390,7 +391,7 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 						_ = conn.Close()
 					}
 				})
-				l.HTTPClient = srv.Client()
+				l.Fetcher = romfetch.New(srv.Client())
 				_, err := l.Install(context.Background(), rom.InstallRequest{
 					Platform: snesPlatform,
 					File:     rom.File{Name: "Game.sfc", Size: int64(len(body)), URL: srv.URL},

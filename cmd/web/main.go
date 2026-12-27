@@ -120,7 +120,7 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 	listings := romlistings.NewListings(sources, cache, cfg.ROM.CacheTTL)
 	downloads := romdownloads.NewEnqueuer(jobs)
 	application := service.NewApp(sqlite.NewUserRepository(db), listings, downloads, jobs,
-		service.WithCovers(romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"))),
+		service.WithCovers(romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"), romcovers.WithFetcher(romfetch.New(romfetch.NewClient(0))))),
 		service.WithGameInspector(jobs, &romlibrary.Library{Root: cfg.ROM.Library}),
 	)
 	stopDownloads := func() error {

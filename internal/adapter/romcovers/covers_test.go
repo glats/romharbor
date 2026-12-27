@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/domain/rom"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +25,7 @@ func upstream(t *testing.T, handler http.HandlerFunc) (*httptest.Server, Option)
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return server, func(s *Store) {
-		WithDoer(server.Client())(s)
+		WithFetcher(romfetch.New(server.Client()))(s)
 		WithURLRewrite(func(string) string { return server.URL + "/cover.png" })(s)
 	}
 }
