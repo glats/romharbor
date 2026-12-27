@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/domain/rom"
@@ -63,7 +64,7 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	platform, _ := rom.PlatformBySlug("snes")
 	request := rom.InstallRequest{Game: game, File: file, Platform: platform}
 
-	library := &romlibrary.Library{Root: t.TempDir(), HTTPClient: upstream.Client()}
+	library := &romlibrary.Library{Root: t.TempDir(), Fetcher: romfetch.New(upstream.Client())}
 	store, path := openStore(t)
 	enqueuer := NewEnqueuer(store)
 	first := newTestRunner(t, &fakeLibrary{install: library.Install}, storePorts(store))

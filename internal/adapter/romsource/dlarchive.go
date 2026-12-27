@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romsource/dlarchiveapi"
 	"app.ddd/internal/domain/rom"
 )
@@ -292,7 +291,7 @@ func (d *DlArchive) filesAPI(ctx context.Context, params *dlarchiveapi.FilesApiP
 	client, err := dlarchiveapi.NewClient(
 		d.BaseURL,
 		dlarchiveapi.WithHTTPClient(d.HTTPClient),
-		dlarchiveapi.WithRequestEditorFn(romfetch.Headers(map[string]string{"Accept": "application/json"})),
+		dlarchiveapi.WithHeaders(map[string]string{"Accept": "application/json"}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("dlarchive: %s: %w", params.Action, err)

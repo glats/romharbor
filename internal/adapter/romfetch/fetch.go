@@ -20,12 +20,18 @@ const (
 	defaultIdleTime = 60 * time.Second
 )
 
+type rangeNotSatisfiableError struct{}
+
+func (rangeNotSatisfiableError) Error() string { return "requested range not satisfiable" }
+
+func (rangeNotSatisfiableError) IsRangeNotSatisfiable() bool { return true }
+
 var (
-	ErrUnsupportedScheme   = errors.New("unsupported URL scheme")
-	ErrMissingHost         = errors.New("URL has no host")
-	ErrTooManyRedirects    = errors.New("too many redirects")
-	ErrRangeNotSatisfiable = errors.New("requested range not satisfiable")
-	ErrIdleTimeout         = errors.New("no data received within the idle timeout")
+	ErrUnsupportedScheme         = errors.New("unsupported URL scheme")
+	ErrMissingHost               = errors.New("URL has no host")
+	ErrTooManyRedirects          = errors.New("too many redirects")
+	ErrRangeNotSatisfiable error = rangeNotSatisfiableError{}
+	ErrIdleTimeout               = errors.New("no data received within the idle timeout")
 )
 
 // URLError reports a download URL that was rejected before any network call.
@@ -37,6 +43,8 @@ func (e *URLError) Error() string { return e.Err.Error() }
 
 func (e *URLError) Unwrap() error { return e.Err }
 
+func (e *URLError) IsInvalidURL() bool { return true }
+
 // StatusError reports a response whose status the download cannot use.
 type StatusError struct {
 	Code   int
@@ -44,6 +52,8 @@ type StatusError struct {
 }
 
 func (e *StatusError) Error() string { return "unexpected HTTP status " + e.Status }
+
+func (e *StatusError) HTTPStatusCode() int { return e.Code }
 
 // Doer is the part of *http.Client the fetcher needs.
 type Doer interface {
@@ -67,8 +77,11 @@ type Stream struct {
 }
 
 var (
-	_ adapter.RomFetcher     = (*Fetcher)(nil)
-	_ adapter.RomFetchStream = (*Stream)(nil)
+	_ adapter.RomFetcher               = (*Fetcher)(nil)
+	_ adapter.RomFetchStream           = (*Stream)(nil)
+	_ adapter.HTTPStatusError          = (*StatusError)(nil)
+	_ adapter.InvalidURLError          = (*URLError)(nil)
+	_ adapter.RangeNotSatisfiableError = rangeNotSatisfiableError{}
 )
 
 func (s *Stream) Read(p []byte) (int, error) {

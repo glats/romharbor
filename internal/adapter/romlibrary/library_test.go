@@ -81,7 +81,7 @@ type zipEntry struct {
 func newLibrary(t *testing.T) (*Library, string) {
 	t.Helper()
 	root := t.TempDir()
-	return &Library{Root: root}, root
+	return &Library{Root: root, Fetcher: romfetch.New(nil)}, root
 }
 
 func serve(t *testing.T, handler http.HandlerFunc) *httptest.Server {
@@ -472,10 +472,10 @@ func TestInstallRejectsNonHTTPURLsBeforeAnyRequest(t *testing.T) {
 		t.Run(target, func(t *testing.T) {
 			l, root := newLibrary(t)
 			var calls atomic.Int32
-			l.HTTPClient = doerFunc(func(*http.Request) (*http.Response, error) {
+			l.Fetcher = romfetch.New(doerFunc(func(*http.Request) (*http.Response, error) {
 				calls.Add(1)
 				return nil, errors.New("must not be reached")
-			})
+			}))
 
 			_, err := l.Install(context.Background(), rom.InstallRequest{
 				Platform: snesPlatform,
@@ -499,7 +499,7 @@ func TestInstallUsesTheDefaultFetcherWhenNoClientIsSet(t *testing.T) {
 	body := []byte("default-client-rom")
 	srv := serve(t, servedBody(body))
 	root := t.TempDir()
-	l := &Library{Root: root}
+	l := &Library{Root: root, Fetcher: romfetch.New(nil)}
 
 	res, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: snesPlatform,
@@ -515,7 +515,7 @@ func TestInstallUsesTheDefaultFetcherWhenNoClientIsSet(t *testing.T) {
 
 func TestInstallAcceptsAStandardHTTPClient(t *testing.T) {
 	srv := serve(t, servedBody([]byte("std-client-rom")))
-	l := &Library{Root: t.TempDir(), HTTPClient: srv.Client()}
+	l := &Library{Root: t.TempDir(), Fetcher: romfetch.New(srv.Client())}
 
 	if _, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: snesPlatform,

@@ -14,7 +14,6 @@ import (
 	"github.com/PuerkitoBio/goquery"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romsource/lolromsapi"
 	"app.ddd/internal/domain/rom"
 )
@@ -122,7 +121,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 	client, err := lolromsapi.NewClient(
 		strings.TrimRight(l.BaseURL, "/")+"/",
 		lolromsapi.WithHTTPClient(l.HTTPClient),
-		lolromsapi.WithRequestEditorFn(romfetch.Headers(map[string]string{"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) ROMHarbor/1.0", "Accept": "text/html"})),
+		lolromsapi.WithHeaders(map[string]string{"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) ROMHarbor/1.0", "Accept": "text/html"}),
 	)
 	if err != nil {
 		return nil, err

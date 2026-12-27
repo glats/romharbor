@@ -1,10 +1,3 @@
-allow_adapter_deps:
-  romcovers:
-    - romfetch
-  romlibrary:
-    - romfetch
-  romsource:
-    - romfetch
 deny_imports:
   - pkg: os/exec
     message: "Do not run external programs. Use a Go library behind an adapter port so the call is bounded, cancellable and portable."

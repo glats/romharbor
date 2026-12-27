@@ -15,6 +15,7 @@ import (
 
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/romdownloads"
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/common/logger"
@@ -100,7 +101,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	}
 
 	jobs := sqlite.NewJobStore(db)
-	library := &romlibrary.Library{Root: cfg.ROM.Library}
+	library := &romlibrary.Library{Root: cfg.ROM.Library, Fetcher: romfetch.New(nil)}
 	runner := romdownloads.NewRunner(library, romdownloads.JobPorts{
 		Producer:    jobs,
 		Worker:      jobs,

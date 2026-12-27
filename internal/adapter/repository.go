@@ -120,3 +120,18 @@ type RomFetchStream interface {
 type RomFetcher interface {
 	Fetch(ctx context.Context, rawURL string, offset int64, ifRange string) (RomFetchStream, error)
 }
+
+type HTTPStatusError interface {
+	error
+	HTTPStatusCode() int
+}
+
+type InvalidURLError interface {
+	error
+	IsInvalidURL() bool
+}
+
+type RangeNotSatisfiableError interface {
+	error
+	IsRangeNotSatisfiable() bool
+}

@@ -23,6 +23,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romcache"
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
 	appmock "app.ddd/internal/app/mock"
@@ -64,7 +65,7 @@ func newCatalogHandler(t *testing.T, library string, games ...rom.Game) http.Han
 
 func newCatalogHandlerWithCache(t *testing.T, cache, library string, games ...rom.Game) http.Handler {
 	t.Helper()
-	return newCatalogHandlerWithLibrary(t, cache, &romlibrary.Library{Root: library}, games...)
+	return newCatalogHandlerWithLibrary(t, cache, &romlibrary.Library{Root: library, Fetcher: romfetch.New(nil)}, games...)
 }
 
 func newCatalogHandlerWithLibrary(t *testing.T, cache string, library adapter.RomLibrary, games ...rom.Game) http.Handler {

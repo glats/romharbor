@@ -15,6 +15,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romcache"
+	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/domain/rom"
@@ -47,7 +48,7 @@ func TestIndependentRequestCancellationInstall(t *testing.T) {
 	defer upstream.Close()
 	jobs := newJobs(t)
 	root := t.TempDir()
-	library := &romlibrary.Library{Root: root + "/roms"}
+	library := &romlibrary.Library{Root: root + "/roms", Fetcher: romfetch.New(nil)}
 	listings := romlistings.NewListings([]adapter.RomSource{payloadSource{upstream.URL}}, romcache.New(root+"/cache"), 0)
 	downloads := newDownloads(t, library, jobs, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	a := service.NewApp(nil, listings, downloads, jobs)
