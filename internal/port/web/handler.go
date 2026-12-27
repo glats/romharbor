@@ -42,6 +42,10 @@ func WithIDGenerator(newID func() string) Option {
 	return func(h *Handler) { h.newID = newID }
 }
 
+func HasCatalog(application *app.Application) bool {
+	return application != nil && application.Query != nil && application.Query.ListPlatforms != nil
+}
+
 func NewHandler(application *app.Application, opts ...Option) http.Handler {
 	funcs := template.FuncMap{"pathEscape": url.PathEscape}
 
@@ -65,7 +69,7 @@ func NewHandler(application *app.Application, opts ...Option) http.Handler {
 	}
 
 	mux := http.NewServeMux()
-	if application.Query.ListPlatforms != nil {
+	if HasCatalog(application) {
 		h.mountCatalog(mux)
 	} else {
 		mux.HandleFunc("GET /{$}", h.root)

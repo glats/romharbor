@@ -29,6 +29,8 @@ type Listings struct {
 	flights singleflight[rom.GamePage]
 }
 
+var _ adapter.RomListings = (*Listings)(nil)
+
 // Option changes how Listings is built.
 type Option func(*Listings)
 

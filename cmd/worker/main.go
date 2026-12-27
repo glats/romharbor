@@ -18,6 +18,7 @@ import (
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/common/logger"
+	"app.ddd/internal/service"
 )
 
 const shutdownTimeout = 30 * time.Second
@@ -105,16 +106,10 @@ func run(ctx context.Context, cfg config.Config) error {
 		Worker:      jobs,
 		Maintenance: jobs,
 	}, policyFrom(cfg.Jobs))
-	if err := runner.Resume(ctx); err != nil {
-		return stopped(ctx, err)
-	}
-	log.Info().Str("library", cfg.ROM.Library).Msg("download worker ready")
-
-	<-ctx.Done()
-
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-	defer cancel()
-	return runner.Shutdown(shutdownCtx)
+	worker := service.NewWorker(runner, shutdownTimeout, func() {
+		log.Info().Str("library", cfg.ROM.Library).Msg("download worker ready")
+	})
+	return worker.Start(ctx)
 }
 
 // stopped reports a startup step that the shutdown interrupted: a cancelled

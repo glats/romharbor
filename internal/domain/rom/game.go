@@ -88,16 +88,16 @@ const (
 
 // Job is one running or finished download.
 type Job struct {
-	ID         string    `json:"id"`
-	GameID     string    `json:"game_id"`
-	Title      string    `json:"title"`
-	Status     string    `json:"status"`
-	Downloaded int64     `json:"downloaded"`
-	Total      int64     `json:"total"`
-	Error      string    `json:"error,omitempty"`
-	Path       string    `json:"path,omitempty"`
-	Started    time.Time `json:"started"`
-	Finished   time.Time `json:"finished,omitempty"`
+	ID         string
+	GameID     string
+	Title      string
+	Status     string
+	Downloaded int64
+	Total      int64
+	Error      string
+	Path       string
+	Started    time.Time
+	Finished   time.Time
 }
 
 // InstallRequest describes one download into the library.

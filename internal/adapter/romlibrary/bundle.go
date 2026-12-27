@@ -11,8 +11,24 @@ import (
 	"path"
 	"strings"
 
+	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
 )
+
+type gameBundle struct {
+	name    string
+	root    string
+	dir     string
+	members []bundleMember
+}
+
+func (b gameBundle) Name() string {
+	return b.name
+}
+
+func (b gameBundle) WriteZIP(ctx context.Context, dst io.Writer) error {
+	return writeBundleZIP(ctx, dst, b.root, b.dir, b.members)
+}
 
 type bundleMember struct {
 	name   string
@@ -20,25 +36,25 @@ type bundleMember struct {
 	index  bool
 }
 
-func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (rom.GameBundle, error) {
+func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.RomGameBundle, error) {
 	if !installedPlayStationJob(job) {
-		return rom.GameBundle{}, rom.ErrBundleUnavailable
+		return nil, rom.ErrBundleUnavailable
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return rom.GameBundle{}, err
+		return nil, err
 	}
 	defer func() { _ = root.Close() }()
 	indexes := make(map[string][sha256.Size]byte)
 	report := inspectInstalledGame(ctx, root, job, indexes)
 	if !strings.EqualFold(path.Ext(report.EntryPoint), ".m3u") ||
 		(report.Status != rom.ReadinessComplete && (report.Status != rom.ReadinessUnknown || report.Reason != undeclaredDiscCount)) {
-		return rom.GameBundle{}, rom.ErrBundleUnavailable
+		return nil, rom.ErrBundleUnavailable
 	}
 	dir := path.Dir(report.EntryPoint)
 	bundleRoot, err := root.OpenRoot(dir)
 	if err != nil {
-		return rom.GameBundle{}, rom.ErrBundleUnavailable
+		return nil, rom.ErrBundleUnavailable
 	}
 	defer func() { _ = bundleRoot.Close() }()
 	members := make([]bundleMember, 0, len(report.Files))
@@ -46,22 +62,22 @@ func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (rom.GameB
 	for _, file := range report.Files {
 		name, ok := relativeTo(dir, file)
 		if !ok || !portableBundleName(name) || names[strings.ToLower(name)] {
-			return rom.GameBundle{}, rom.ErrBundleUnavailable
+			return nil, rom.ErrBundleUnavailable
 		}
 		info, err := bundleRoot.Stat(name)
 		if err != nil || !info.Mode().IsRegular() {
-			return rom.GameBundle{}, rom.ErrBundleUnavailable
+			return nil, rom.ErrBundleUnavailable
 		}
 		names[strings.ToLower(name)] = true
 		digest, index := indexes[file]
 		members = append(members, bundleMember{name: name, digest: digest, index: index})
 	}
 	base := path.Base(report.EntryPoint)
-	return rom.GameBundle{
-		Name: strings.TrimSuffix(base, path.Ext(base)) + ".zip",
-		WriteZIP: func(ctx context.Context, dst io.Writer) error {
-			return writeBundleZIP(ctx, dst, l.Root, dir, members)
-		},
+	return gameBundle{
+		name:    strings.TrimSuffix(base, path.Ext(base)) + ".zip",
+		root:    l.Root,
+		dir:     dir,
+		members: members,
 	}, nil
 }
 

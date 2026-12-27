@@ -32,5 +32,5 @@ type Query struct {
 	ObtainJob           decorator.QueryHandler[query.ObtainJob, rom.Job]
 	ObtainCover         decorator.QueryHandler[query.ObtainCover, rom.Cover]
 	ObtainGameReadiness decorator.QueryHandler[query.ObtainGameReadiness, rom.GameReadiness]
-	ObtainGameBundle    decorator.QueryHandler[query.ObtainGameBundle, rom.GameBundle]
+	ObtainGameBundle    decorator.QueryHandler[query.ObtainGameBundle, query.GameBundle]
 }

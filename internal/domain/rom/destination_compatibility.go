@@ -7,11 +7,11 @@ import (
 )
 
 type DestinationCompatibility struct {
-	Destination      string `json:"destination"`
-	Status           string `json:"status"`
-	Reason           string `json:"reason"`
-	Evidence         string `json:"evidence"`
-	GameplayVerified bool   `json:"gameplay_verified"`
+	Destination      string
+	Status           string
+	Reason           string
+	Evidence         string
+	GameplayVerified bool
 }
 
 var playstationDestinations = []struct {

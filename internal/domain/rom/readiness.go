@@ -7,12 +7,12 @@ const (
 )
 
 type GameReadiness struct {
-	Status        string                     `json:"status"`
-	EntryPoint    string                     `json:"entry_point,omitempty"`
-	Files         []string                   `json:"files,omitempty"`
-	MissingFiles  []string                   `json:"missing_files,omitempty"`
-	MissingDiscs  []int                      `json:"missing_discs,omitempty"`
-	Reason        string                     `json:"reason,omitempty"`
-	BundleReady   bool                       `json:"bundle_ready"`
-	Compatibility []DestinationCompatibility `json:"compatibility,omitempty"`
+	Status        string
+	EntryPoint    string
+	Files         []string
+	MissingFiles  []string
+	MissingDiscs  []int
+	Reason        string
+	BundleReady   bool
+	Compatibility []DestinationCompatibility
 }
