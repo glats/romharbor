@@ -89,7 +89,7 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 	return rom.Job{}, errors.New("enqueue job: the active job kept changing")
 }
 
-func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (adapter.RomJobClaim, bool, error) {
+func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim, bool, error) {
 	for {
 		now := s.Now()
 		until := now.Add(lease).UnixMilli()
@@ -109,27 +109,29 @@ func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (adapter.RomJ
 			until, now.UnixMilli(),
 		)
 		if errors.Is(err, sql.ErrNoRows) {
-			return adapter.RomJobClaim{}, false, nil
+			return rom.JobClaim{}, false, nil
 		}
 		if err != nil {
-			return adapter.RomJobClaim{}, false, fmt.Errorf("claim job: %w", err)
+			return rom.JobClaim{}, false, fmt.Errorf("claim job: %w", err)
 		}
 
 		job, err := s.mustGet(ctx, id)
 		if err != nil {
-			return adapter.RomJobClaim{}, false, err
+			return rom.JobClaim{}, false, err
 		}
-		hold := adapter.RomJobLease{JobID: job.ID, Until: time.UnixMilli(granted)}
+		hold := rom.JobLease{JobID: job.ID, Until: time.UnixMilli(granted)}
 		install, err := decodeRequest(request)
 		if err != nil {
 			if failErr := s.Fail(ctx, hold, err); failErr != nil {
-				return adapter.RomJobClaim{}, false, failErr
+				return rom.JobClaim{}, false, failErr
 			}
 			continue
 		}
-		return adapter.RomJobClaim{
-			JobClaim: rom.JobClaim{Job: job, Request: install, Attempt: attempts},
-			Lease:    hold,
+		return rom.JobClaim{
+			Job:     job,
+			Request: install,
+			Attempt: attempts,
+			Lease:   hold,
 		}, true, nil
 	}
 }
@@ -164,10 +166,10 @@ func decodeRequest(payload string) (rom.InstallRequest, error) {
 	return rom.InstallRequest{Game: stored.Game, File: stored.File, Platform: platform}, nil
 }
 
-func (s *JobStore) Heartbeat(ctx context.Context, lease adapter.RomJobLease, downloaded, total int64, duration time.Duration) (adapter.RomJobLease, error) {
+func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
 	number, err := jobNumber(lease.JobID)
 	if err != nil {
-		return adapter.RomJobLease{}, err
+		return rom.JobLease{}, err
 	}
 	now := s.Now()
 	until := now.Add(duration).UnixMilli()
@@ -179,36 +181,36 @@ func (s *JobStore) Heartbeat(ctx context.Context, lease adapter.RomJobLease, dow
 		 RETURNING lease_until`,
 		downloaded, total, total, until, number, lease.Until.UnixMilli(), now.UnixMilli())
 	if errors.Is(err, sql.ErrNoRows) {
-		return adapter.RomJobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, rom.ErrLeaseLost)
+		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, rom.ErrLeaseLost)
 	}
 	if err != nil {
-		return adapter.RomJobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, err)
+		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, err)
 	}
-	return adapter.RomJobLease{JobID: lease.JobID, Until: time.UnixMilli(granted)}, nil
+	return rom.JobLease{JobID: lease.JobID, Until: time.UnixMilli(granted)}, nil
 }
 
-func (s *JobStore) Complete(ctx context.Context, lease adapter.RomJobLease, result rom.InstallResult) error {
+func (s *JobStore) Complete(ctx context.Context, lease rom.JobLease, result rom.InstallResult) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'done', path = ?, total = ?, error = '', lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		result.Path, result.Size, s.Now().UnixNano())
 }
 
-func (s *JobStore) Retry(ctx context.Context, lease adapter.RomJobLease, cause error, runAt time.Time) error {
+func (s *JobStore) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'queued', error = ?, run_at = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		cause.Error(), runAt.UnixMilli())
 }
 
-func (s *JobStore) Fail(ctx context.Context, lease adapter.RomJobLease, cause error) error {
+func (s *JobStore) Fail(ctx context.Context, lease rom.JobLease, cause error) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'failed', error = ?, lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		cause.Error(), s.Now().UnixNano())
 }
 
-func (s *JobStore) Release(ctx context.Context, lease adapter.RomJobLease) error {
+func (s *JobStore) Release(ctx context.Context, lease rom.JobLease) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'queued', attempts = MAX(attempts - 1, 0), run_at = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
@@ -275,7 +277,7 @@ func jobNumber(id string) (int64, error) {
 	return number, nil
 }
 
-func (s *JobStore) updateLeased(ctx context.Context, lease adapter.RomJobLease, statement string, args ...any) error {
+func (s *JobStore) updateLeased(ctx context.Context, lease rom.JobLease, statement string, args ...any) error {
 	number, err := jobNumber(lease.JobID)
 	if err != nil {
 		return err

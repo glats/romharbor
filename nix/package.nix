@@ -1,8 +1,8 @@
 {
   lib,
-  buildGo125Module,
+  buildGo127Module,
 }:
-buildGo125Module {
+buildGo127Module {
   pname = "romharbor";
   version = "0-unstable";
   src = lib.cleanSource ../.;

@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
 	"app.ddd/internal/domain/user"
 )
@@ -48,7 +47,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		other.Add(1)
 		t.Logf("unexpected error: %v", err)
 	}
-	held := adapter.RomJobLease{JobID: "1", Until: time.Now()}
+	held := rom.JobLease{JobID: "1", Until: time.Now()}
 	deadline := time.Now().Add(1500 * time.Millisecond)
 	var wg sync.WaitGroup
 	run := func(workers int, work func(i int)) {

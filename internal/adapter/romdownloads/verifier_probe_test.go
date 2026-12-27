@@ -17,39 +17,40 @@ type verifierQueue struct {
 	lost                                  bool
 }
 
-func (q *verifierQueue) Heartbeat(context.Context, adapter.RomJobLease, int64, int64, time.Duration) (adapter.RomJobLease, error) {
+func (q *verifierQueue) Heartbeat(context.Context, rom.JobLease, int64, int64, time.Duration) (rom.JobLease, error) {
 	q.beats++
 	if q.lost {
-		return adapter.RomJobLease{}, rom.ErrLeaseLost
+		return rom.JobLease{}, rom.ErrLeaseLost
 	}
-	return adapter.RomJobLease{}, nil
+	return rom.JobLease{}, nil
 }
 
-func (q *verifierQueue) Complete(context.Context, adapter.RomJobLease, rom.InstallResult) error {
+func (q *verifierQueue) Complete(context.Context, rom.JobLease, rom.InstallResult) error {
 	q.complete++
 	return nil
 }
 
-func (q *verifierQueue) Fail(context.Context, adapter.RomJobLease, error) error {
+func (q *verifierQueue) Fail(context.Context, rom.JobLease, error) error {
 	q.fail++
 	return nil
 }
 
-func (q *verifierQueue) Retry(_ context.Context, _ adapter.RomJobLease, _ error, at time.Time) error {
+func (q *verifierQueue) Retry(_ context.Context, _ rom.JobLease, _ error, at time.Time) error {
 	q.retry++
 	q.at = at
 	return nil
 }
 
-func (q *verifierQueue) Release(context.Context, adapter.RomJobLease) error {
+func (q *verifierQueue) Release(context.Context, rom.JobLease) error {
 	q.release++
 	return nil
 }
 
-func verifierClaim() adapter.RomJobClaim {
-	return adapter.RomJobClaim{
-		JobClaim: rom.JobClaim{Job: rom.Job{ID: "1"}, Attempt: 1},
-		Lease:    adapter.RomJobLease{JobID: "1"},
+func verifierClaim() rom.JobClaim {
+	return rom.JobClaim{
+		Job:     rom.Job{ID: "1"},
+		Attempt: 1,
+		Lease:   rom.JobLease{JobID: "1"},
 	}
 }
 

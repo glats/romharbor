@@ -130,10 +130,20 @@ func Page(games []Game, offset, limit int) []Game {
 	return games
 }
 
-// JobClaim is a queued job a worker took ownership of.
+// JobLease is the proof that a worker still owns a running job: it carries
+// the deadline of the lease the worker holds, so a write from a worker whose
+// lease was recovered, expired or claimed by somebody else is rejected.
+type JobLease struct {
+	JobID string
+	Until time.Time
+}
+
+// JobClaim is a queued job a worker took ownership of, with the lease that
+// proves the ownership.
 type JobClaim struct {
 	Job     Job
 	Request InstallRequest
 	// Attempt counts the claims of the job, this one included.
 	Attempt int
+	Lease   JobLease
 }

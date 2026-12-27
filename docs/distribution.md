@@ -49,7 +49,7 @@ claimed. Nix provides separate Linux architecture outputs below.
 
 ## Nix package
 
-The flake locks nixpkgs to the `nixos-26.05` channel. Its Go 1.25 builder supports the application's
+The flake locks nixpkgs to the `nixos-26.05` channel. Its Go 1.27 builder supports the application's
 declared Go version; `.7z` archives are read in-process, so the package needs no external extractor. No global profile install is required.
 
 ```sh

@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/domain/rom"
 )
@@ -29,18 +28,18 @@ type fakeQueue struct {
 	releases     int
 }
 
-func (q *fakeQueue) Heartbeat(ctx context.Context, lease adapter.RomJobLease, downloaded, total int64, duration time.Duration) (adapter.RomJobLease, error) {
+func (q *fakeQueue) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
 	q.mu.Lock()
 	q.heartbeats++
 	err := q.heartbeatErr
 	q.mu.Unlock()
 	if err != nil {
-		return adapter.RomJobLease{}, err
+		return rom.JobLease{}, err
 	}
 	return q.JobStore.Heartbeat(ctx, lease, downloaded, total, duration)
 }
 
-func (q *fakeQueue) Complete(ctx context.Context, lease adapter.RomJobLease, result rom.InstallResult) error {
+func (q *fakeQueue) Complete(ctx context.Context, lease rom.JobLease, result rom.InstallResult) error {
 	q.mu.Lock()
 	q.completes++
 	err := q.completeErr
@@ -51,21 +50,21 @@ func (q *fakeQueue) Complete(ctx context.Context, lease adapter.RomJobLease, res
 	return q.JobStore.Complete(ctx, lease, result)
 }
 
-func (q *fakeQueue) Retry(ctx context.Context, lease adapter.RomJobLease, cause error, runAt time.Time) error {
+func (q *fakeQueue) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
 	q.mu.Lock()
 	q.retries++
 	q.mu.Unlock()
 	return q.JobStore.Retry(ctx, lease, cause, runAt)
 }
 
-func (q *fakeQueue) Fail(ctx context.Context, lease adapter.RomJobLease, cause error) error {
+func (q *fakeQueue) Fail(ctx context.Context, lease rom.JobLease, cause error) error {
 	q.mu.Lock()
 	q.fails++
 	q.mu.Unlock()
 	return q.JobStore.Fail(ctx, lease, cause)
 }
 
-func (q *fakeQueue) Release(ctx context.Context, lease adapter.RomJobLease) error {
+func (q *fakeQueue) Release(ctx context.Context, lease rom.JobLease) error {
 	q.mu.Lock()
 	q.releases++
 	q.mu.Unlock()

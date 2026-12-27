@@ -171,7 +171,7 @@ func (r *Runner) idle() {
 	}
 }
 
-func (r *Runner) run(claim adapter.RomJobClaim) {
+func (r *Runner) run(claim rom.JobClaim) {
 	ctx, cancel := context.WithTimeout(r.lifetime, r.policy.Timeout)
 	defer cancel()
 
@@ -217,7 +217,7 @@ func (r *Runner) run(claim adapter.RomJobClaim) {
 	r.finish(persist, claim, lease.get(), result, err)
 }
 
-func (r *Runner) finish(ctx context.Context, claim adapter.RomJobClaim, lease adapter.RomJobLease, result rom.InstallResult, err error) {
+func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLease, result rom.InstallResult, err error) {
 	id := claim.Job.ID
 	var persistErr error
 	switch {
@@ -273,16 +273,16 @@ func (r *Runner) heartbeat(lease *heldLease, downloaded, total *atomic.Int64, st
 // heldLease is the lease a worker currently holds: every renewal replaces it.
 type heldLease struct {
 	mu      sync.Mutex
-	current adapter.RomJobLease
+	current rom.JobLease
 }
 
-func (l *heldLease) get() adapter.RomJobLease {
+func (l *heldLease) get() rom.JobLease {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.current
 }
 
-func (l *heldLease) set(lease adapter.RomJobLease) {
+func (l *heldLease) set(lease rom.JobLease) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.current = lease

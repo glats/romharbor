@@ -1,0 +1,19 @@
+allow_adapter_deps:
+  romcovers:
+    - romfetch
+  romlibrary:
+    - romfetch
+  romsource:
+    - romfetch
+deny_imports:
+  - pkg: os/exec
+    message: "Do not run external programs. Use a Go library behind an adapter port so the call is bounded, cancellable and portable."
+  - pkg: net/http
+    only_layers:
+      - adapter-impl
+    except_packages:
+      - internal/adapter/romfetch
+      - internal/adapter/romsource/archiveorgapi
+      - internal/adapter/romsource/dlarchiveapi
+      - internal/adapter/romsource/lolromsapi
+    message: "Outbound HTTP belongs to a generated client built from a contract in contract/openapi, or to internal/adapter/romfetch."
