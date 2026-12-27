@@ -1,6 +1,10 @@
-package rom
+package romcovers
 
-import "testing"
+import (
+	"testing"
+
+	"app.ddd/internal/domain/rom"
+)
 
 func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
 	tests := []struct {
@@ -15,11 +19,11 @@ func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			platform, ok := PlatformBySlug(tt.slug)
+			platform, ok := rom.PlatformBySlug(tt.slug)
 			if !ok {
 				t.Fatalf("unknown platform %q", tt.slug)
 			}
-			if got := platform.CoverURL(tt.title); got != tt.want {
+			if got := CoverURL(platform, tt.title); got != tt.want {
 				t.Fatalf("CoverURL = %q, want %q", got, tt.want)
 			}
 		})
@@ -27,11 +31,11 @@ func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
 }
 
 func TestCoverURLIsEmptyWithoutAThumbnailSetOrATitle(t *testing.T) {
-	platform, _ := PlatformBySlug("n64")
-	if got := platform.CoverURL(""); got != "" {
+	platform, _ := rom.PlatformBySlug("n64")
+	if got := CoverURL(platform, ""); got != "" {
 		t.Fatalf("empty title = %q", got)
 	}
-	if got := (Platform{}).CoverURL("Game"); got != "" {
+	if got := CoverURL(rom.Platform{}, "Game"); got != "" {
 		t.Fatalf("no thumbnail set = %q", got)
 	}
 }

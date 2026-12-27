@@ -10,6 +10,7 @@ import (
 // sourceListings answers from the configured sources and keeps nothing.
 type sourceListings struct {
 	registry *registry
+	covers   adapter.RomCoverURLResolver
 }
 
 type gamePlatformResolver interface {
@@ -22,7 +23,7 @@ func (s *sourceListings) fetch(ctx context.Context, platform string) (rom.GamePa
 		return page, err
 	}
 	for i := range page.Games {
-		withCover(&page.Games[i])
+		s.withCover(&page.Games[i])
 	}
 	return page, nil
 }
@@ -50,7 +51,7 @@ func (s *sourceListings) search(ctx context.Context, text, platform string) (rom
 	}
 	found, err := s.registry.search(ctx, rom.Query{Platform: platform, Text: text})
 	for i := range found.Games {
-		withCover(&found.Games[i])
+		s.withCover(&found.Games[i])
 	}
 	return found, err
 }
@@ -62,15 +63,18 @@ func (s *sourceListings) resolve(id string) (rom.Game, bool) {
 			continue
 		}
 		if game, found := resolver.ResolveGame(id); found {
-			withCover(&game)
+			s.withCover(&game)
 			return game, true
 		}
 	}
 	return rom.Game{}, false
 }
 
-func withCover(game *rom.Game) {
+func (s *sourceListings) withCover(game *rom.Game) {
+	if s.covers == nil {
+		return
+	}
 	if p, ok := rom.PlatformBySlug(game.Platform); ok {
-		game.Cover = p.CoverURL(game.Title)
+		game.Cover = s.covers.CoverURL(p, game.Title)
 	}
 }

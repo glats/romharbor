@@ -39,6 +39,10 @@ func WithClock(now func() time.Time) Option {
 	return func(l *Listings) { l.now = now }
 }
 
+func WithCoverURLResolver(resolver adapter.RomCoverURLResolver) Option {
+	return func(l *Listings) { l.sources.covers = resolver }
+}
+
 func NewListings(sources []adapter.RomSource, cache adapter.RomListingCache, ttl time.Duration, options ...Option) *Listings {
 	logger := slog.Default()
 	l := &Listings{

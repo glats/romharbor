@@ -117,10 +117,11 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 	}
 	cache := romcache.New(cfg.ROM.Cache)
 	jobs := sqlite.NewJobStore(db)
-	listings := romlistings.NewListings(sources, cache, cfg.ROM.CacheTTL)
+	covers := romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"), romcovers.WithFetcher(romfetch.New(romfetch.NewClient(0))))
+	listings := romlistings.NewListings(sources, cache, cfg.ROM.CacheTTL, romlistings.WithCoverURLResolver(covers))
 	downloads := romdownloads.NewEnqueuer(jobs)
 	application := service.NewApp(sqlite.NewUserRepository(db), listings, downloads, jobs,
-		service.WithCovers(romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"), romcovers.WithFetcher(romfetch.New(romfetch.NewClient(0))))),
+		service.WithCovers(covers),
 		service.WithGameInspector(jobs, &romlibrary.Library{Root: cfg.ROM.Library}),
 	)
 	stopDownloads := func() error {

@@ -64,14 +64,101 @@ type catalogPageData struct {
 	NextOffset    int
 }
 
-type catalogPlatformCount struct {
-	rom.Platform
-	Count int `json:"count"`
+type catalogPlatformResponse struct {
+	Slug       string
+	Dir        string
+	Name       string
+	Cores      []string
+	Extensions []string
+	Queries    []string
+	Thumbnails string
+	Count      int `json:"count"`
+}
+
+type catalogFileResponse struct {
+	Name    string
+	Size    int64
+	MD5     string
+	SHA1    string
+	SHA256  string
+	URL     string
+	Archive bool
+}
+
+type catalogGameResponse struct {
+	ID          string
+	Source      string
+	Platform    string
+	Title       string
+	Region      string
+	Size        int64
+	Cover       string
+	Screenshots []string
+	PageURL     string
+	Files       []catalogFileResponse
 }
 
 type catalogGamesResponse struct {
-	Games         []rom.Game `json:"games"`
-	FailedSources []string   `json:"failedSources,omitempty"`
+	Games         []catalogGameResponse `json:"games"`
+	FailedSources []string              `json:"failedSources,omitempty"`
+}
+
+func newCatalogPlatformResponse(p rom.PlatformCount) catalogPlatformResponse {
+	return catalogPlatformResponse{
+		Slug:       p.Slug,
+		Dir:        p.Dir,
+		Name:       p.Name,
+		Cores:      p.Cores,
+		Extensions: p.Extensions,
+		Queries:    p.Queries,
+		Thumbnails: p.Thumbnails,
+		Count:      p.Count,
+	}
+}
+
+func newCatalogFileResponses(files []rom.File) []catalogFileResponse {
+	if files == nil {
+		return nil
+	}
+	out := make([]catalogFileResponse, 0, len(files))
+	for _, f := range files {
+		out = append(out, catalogFileResponse{
+			Name:    f.Name,
+			Size:    f.Size,
+			MD5:     f.MD5,
+			SHA1:    f.SHA1,
+			SHA256:  f.SHA256,
+			URL:     f.URL,
+			Archive: f.Archive,
+		})
+	}
+	return out
+}
+
+func newCatalogGameResponse(g rom.Game) catalogGameResponse {
+	return catalogGameResponse{
+		ID:          g.ID,
+		Source:      g.Source,
+		Platform:    g.Platform,
+		Title:       g.Title,
+		Region:      g.Region,
+		Size:        g.Size,
+		Cover:       g.Cover,
+		Screenshots: g.Screenshots,
+		PageURL:     g.PageURL,
+		Files:       newCatalogFileResponses(g.Files),
+	}
+}
+
+func newCatalogGameResponses(games []rom.Game) []catalogGameResponse {
+	if games == nil {
+		return nil
+	}
+	out := make([]catalogGameResponse, 0, len(games))
+	for _, g := range games {
+		out = append(out, newCatalogGameResponse(g))
+	}
+	return out
 }
 
 type jobResponse struct {
@@ -329,9 +416,9 @@ func (h *Handler) catalogAPIPlatforms(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	out := []catalogPlatformCount{}
+	out := []catalogPlatformResponse{}
 	for _, p := range counts {
-		out = append(out, catalogPlatformCount{Platform: p.Platform, Count: p.Count})
+		out = append(out, newCatalogPlatformResponse(p))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"platforms": out})
 }
@@ -367,7 +454,7 @@ func (h *Handler) catalogAPIGames(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusBadGateway, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: games.Games, FailedSources: games.FailedSources})
+	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: newCatalogGameResponses(games.Games), FailedSources: games.FailedSources})
 }
 
 func (h *Handler) catalogAPIGame(w http.ResponseWriter, r *http.Request) {
@@ -380,7 +467,7 @@ func (h *Handler) catalogAPIGame(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"game": game})
+	writeJSON(w, http.StatusOK, map[string]any{"game": newCatalogGameResponse(game)})
 }
 
 func (h *Handler) catalogAPIJobs(w http.ResponseWriter, r *http.Request) {
