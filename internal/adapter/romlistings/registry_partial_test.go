@@ -3,7 +3,6 @@ package romlistings
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"testing"
 	"time"
 
@@ -42,7 +41,7 @@ func TestSearchKeepsTheGamesOfTheSourcesThatAnsweredAndNamesTheFailedOnes(t *tes
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "broken", err: errors.New("upstream unavailable")},
 		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}},
-	}, time.Second, slog.Default())
+	}, time.Second)
 
 	page, err := r.search(context.Background(), rom.Query{})
 	if err != nil {
@@ -61,7 +60,7 @@ func TestSearchBoundsEverySourceWithItsOwnTimeout(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "slow", delay: time.Minute},
 		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"))}},
-	}, 20*time.Millisecond, slog.Default())
+	}, 20*time.Millisecond)
 
 	started := time.Now()
 	page, err := r.search(context.Background(), rom.Query{})
@@ -85,7 +84,7 @@ func TestSearchResolvesADuplicateByConfigurationOrderEvenWhenTheLaterSourceAnswe
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "first", games: []rom.Game{rom.NewGame(rom.WithGameID("dup"), rom.WithGameTitle("From first"), rom.WithGameSource("first"))}, delay: 50 * time.Millisecond},
 		scriptedSource{name: "second", games: []rom.Game{rom.NewGame(rom.WithGameID("dup"), rom.WithGameTitle("From second"), rom.WithGameSource("second")), rom.NewGame(rom.WithGameID("other"), rom.WithGameTitle("Other"), rom.WithGameSource("second"))}},
-	}, time.Second, slog.Default())
+	}, time.Second)
 
 	page, err := r.search(context.Background(), rom.Query{})
 	if err != nil {
@@ -109,7 +108,7 @@ func TestSearchFailsOnlyWhenEveryQueriedSourceFailed(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "first", err: firstFailure},
 		scriptedSource{name: "second", err: secondFailure},
-	}, time.Second, slog.Default())
+	}, time.Second)
 
 	page, err := r.search(context.Background(), rom.Query{})
 
@@ -129,7 +128,7 @@ func TestSearchLogsEverySourceErrorWithItsSourceName(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "broken", err: errors.New("upstream unavailable")},
 		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"))}},
-	}, time.Second, slog.Default())
+	}, time.Second)
 
 	if _, err := r.search(context.Background(), rom.Query{}); err != nil {
 		t.Fatalf("search: %v", err)

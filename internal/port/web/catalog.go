@@ -408,7 +408,7 @@ func (h *Handler) catalogRender(w http.ResponseWriter, status int, data catalogP
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := h.catalogPages.ExecuteTemplate(w, "catalog.html", data); err != nil {
-		h.logger.Error("render", "error", err)
+		slog.Error("render", "error", err)
 	}
 }
 
@@ -830,7 +830,7 @@ func (h *Handler) catalogCover(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	case err != nil:
-		h.logger.Warn("cover unavailable", "platform", platform, "title", title, "error", err)
+		slog.Warn("cover unavailable", "platform", platform, "title", title, "error", err)
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "cover unavailable", http.StatusBadGateway)
 		return

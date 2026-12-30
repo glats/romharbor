@@ -84,8 +84,11 @@ func (d brokenDownloads) Start(context.Context, rom.InstallRequest) (rom.Job, er
 func newBrokenCatalogHandler(t *testing.T, listings *brokenListings, jobs brokenJobs, library brokenLibrary, downloads brokenDownloads) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
 	application := service.NewApp(listings, downloads, jobs)
-	return web.NewHandler(application, web.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))), logs
+	return web.NewHandler(application), logs
 }
 
 func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {

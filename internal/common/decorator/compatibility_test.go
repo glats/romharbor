@@ -5,11 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -37,16 +36,15 @@ func (m *metricProbe) Inc(key string, value int) {
 }
 
 func TestDecoratorObservableContract(t *testing.T) {
-	previous, level := log.Logger, zerolog.GlobalLevel()
-	t.Cleanup(func() { log.Logger = previous; zerolog.SetGlobalLevel(level) })
-	zerolog.SetGlobalLevel(zerolog.DebugLevel)
+	previous := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	boom := errors.New("handler failure")
 	ctx := context.WithValue(context.Background(), trace.TraceIDKey, "trace-contract")
 	for _, kind := range []string{"command", "query"} {
 		for _, handlerErr := range []error{nil, boom} {
 			t.Run(kind+"/"+map[bool]string{true: "success", false: "failure"}[handlerErr == nil], func(t *testing.T) {
 				var output bytes.Buffer
-				log.Logger = zerolog.New(&output)
+				slog.SetDefault(slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug})))
 				metrics := &metricProbe{}
 				var got error
 				namespace, action, body := "commands", "doThing", `decorator.doThing{ID:"sample"}`
@@ -57,7 +55,7 @@ func TestDecoratorObservableContract(t *testing.T) {
 						return handlerErr
 					}), metrics).Handle(ctx, doThing{ID: "sample"})
 				} else {
-					namespace, action, body = "querys", "askThing", `decorator.askThing{ID:"sample"}`
+					namespace, action, body = "queries", "askThing", `decorator.askThing{ID:"sample"}`
 					var result string
 					result, got = ApplyQueryDecorators[askThing, string](queryProbe(func(received context.Context, value askThing) (string, error) {
 						assert.Same(t, ctx, received)
@@ -81,7 +79,11 @@ func TestDecoratorObservableContract(t *testing.T) {
 					if index == 1 {
 						message = strings.ToUpper(kind[:1]) + kind[1:] + " executed successfully"
 					}
-					assert.Equal(t, map[string]any{"level": "debug", "traceId": "trace-contract", kind: action, kind + "_body": body, "message": message}, event)
+					assert.Equal(t, "DEBUG", event["level"])
+					assert.Equal(t, "trace-contract", event["traceId"])
+					assert.Equal(t, action, event[kind])
+					assert.Equal(t, body, event[kind+"_body"])
+					assert.Equal(t, message, event["msg"])
 				}
 			})
 		}

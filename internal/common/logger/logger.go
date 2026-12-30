@@ -4,29 +4,45 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
+	"strings"
 )
 
+const levelTrace = slog.LevelDebug - 4
+
 func Configure(levelName string, pretty bool, output io.Writer) error {
-	level, err := zerolog.ParseLevel(levelName)
+	level, disabled, err := parseLevel(levelName)
 	if err != nil {
-		return fmt.Errorf("parse LOG_LEVEL: %w", err)
+		return err
+	}
+	if disabled {
+		slog.SetDefault(slog.New(slog.DiscardHandler))
+		return nil
 	}
 
-	zerolog.SetGlobalLevel(level)
-	options := &slog.HandlerOptions{Level: slog.Level((int(level) - 1) * 4)}
-	if level == zerolog.Disabled {
-		options.Level = slog.Level(100)
-	}
+	options := &slog.HandlerOptions{Level: level}
 	if pretty {
-		log.Logger = zerolog.New(zerolog.ConsoleWriter{Out: output, NoColor: true}).With().Timestamp().Logger()
 		slog.SetDefault(slog.New(slog.NewTextHandler(output, options)))
-	} else {
-		log.Logger = zerolog.New(output).With().Timestamp().Logger()
-		slog.SetDefault(slog.New(slog.NewJSONHandler(output, options)))
+		return nil
 	}
-
+	slog.SetDefault(slog.New(slog.NewJSONHandler(output, options)))
 	return nil
+}
+
+func parseLevel(levelName string) (slog.Level, bool, error) {
+	switch strings.ToLower(strings.TrimSpace(levelName)) {
+	case "trace":
+		return levelTrace, false, nil
+	case "debug":
+		return slog.LevelDebug, false, nil
+	case "info":
+		return slog.LevelInfo, false, nil
+	case "warn", "warning":
+		return slog.LevelWarn, false, nil
+	case "error":
+		return slog.LevelError, false, nil
+	case "disabled":
+		return 0, true, nil
+	default:
+		return 0, false, fmt.Errorf("parse LOG_LEVEL: unknown level %q", levelName)
+	}
 }

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"github.com/joho/godotenv"
-	"github.com/rs/zerolog/log"
 
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/sqlite"
@@ -20,7 +20,8 @@ import (
 
 func main() {
 	if err := godotenv.Load(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Fatal().Err(err).Msg("load .env")
+		slog.Error("load .env", "error", err)
+		os.Exit(1)
 	}
 
 	cfg, rollback, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
@@ -31,14 +32,16 @@ func main() {
 		os.Exit(2)
 	}
 	if err := logger.Configure(cfg.Log.Level, cfg.Log.Pretty, os.Stderr); err != nil {
-		log.Fatal().Err(err).Str("level", cfg.Log.Level).Msg("parse LOG_LEVEL")
+		slog.Error("parse LOG_LEVEL", "level", cfg.Log.Level, "error", err)
+		os.Exit(1)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	err = run(ctx, cfg, rollback)
 	stop()
 	if err != nil {
-		log.Fatal().Err(err).Msg("migrate failed")
+		slog.Error("migrate failed", "error", err)
+		os.Exit(1)
 	}
 }
 

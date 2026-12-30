@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -12,20 +13,34 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/sqlite"
+	"app.ddd/internal/common/trace"
 	"app.ddd/internal/domain/rom"
 	"app.ddd/internal/service"
 )
 
 func TestMain(m *testing.M) {
-	log.Logger = zerolog.Nop()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 	os.Exit(m.Run())
+}
+
+func TestWithTraceIDAttachesUniqueIDPerRequest(t *testing.T) {
+	var ids []string
+	handler := withTraceID(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		ids = append(ids, trace.GetTraceID(r.Context()))
+	}))
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	require.Len(t, ids, 2)
+	assert.NotEmpty(t, ids[0])
+	assert.NotEmpty(t, ids[1])
+	assert.NotEqual(t, ids[0], ids[1])
 }
 
 func TestCatalogServerLeavesResponsesUncapped(t *testing.T) {

@@ -25,13 +25,13 @@ func newJobs(t *testing.T) *sqlite.JobStore {
 	return sqlite.NewJobStore(db)
 }
 
-func newDownloads(t *testing.T, library adapter.RomLibrary, jobs *sqlite.JobStore, logger *slog.Logger) *romdownloads.Enqueuer {
+func newDownloads(t *testing.T, library adapter.RomLibrary, jobs *sqlite.JobStore, _ *slog.Logger) *romdownloads.Enqueuer {
 	t.Helper()
-	downloads, _ := newDownloadsWithRunner(t, library, jobs, logger)
+	downloads, _ := newDownloadsWithRunner(t, library, jobs, nil)
 	return downloads
 }
 
-func newDownloadsWithRunner(t *testing.T, library adapter.RomLibrary, jobs *sqlite.JobStore, logger *slog.Logger) (*romdownloads.Enqueuer, *romdownloads.Runner) {
+func newDownloadsWithRunner(t *testing.T, library adapter.RomLibrary, jobs *sqlite.JobStore, _ *slog.Logger) (*romdownloads.Enqueuer, *romdownloads.Runner) {
 	t.Helper()
 	policy := romdownloads.DefaultPolicy()
 	policy.Poll = 5 * time.Millisecond
@@ -40,7 +40,7 @@ func newDownloadsWithRunner(t *testing.T, library adapter.RomLibrary, jobs *sqli
 		Producer:    jobs,
 		Worker:      jobs,
 		Maintenance: jobs,
-	}, policy, romdownloads.WithLogger(logger))
+	}, policy)
 	require.NoError(t, runner.Resume(context.Background()))
 	t.Cleanup(func() { _ = runner.Shutdown(context.Background()) })
 	return romdownloads.NewEnqueuer(jobs), runner

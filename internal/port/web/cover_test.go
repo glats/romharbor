@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"html"
-	"io"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -28,12 +26,11 @@ func (c *coverStub) Cover(_ context.Context, platform, title string) (rom.Cover,
 }
 
 func newCoverHandler(covers *coverStub) http.Handler {
-	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	options := []service.Option{}
 	if covers != nil {
 		options = append(options, service.WithCovers(covers))
 	}
-	return NewHandler(service.NewApp(uiListings{games: []rom.Game{coverGame()}}, nil, uiJobs{}, options...), WithLogger(quiet))
+	return NewHandler(service.NewApp(uiListings{games: []rom.Game{coverGame()}}, nil, uiJobs{}, options...))
 }
 
 func coverGame() rom.Game {

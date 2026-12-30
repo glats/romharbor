@@ -74,8 +74,6 @@ type ArchiveOrg struct {
 	BaseURL    string
 	// Sets maps a platform slug to the Internet Archive items that hold it.
 	Sets map[string][]string
-
-	logger *slog.Logger
 }
 
 // NewArchiveOrg returns the Internet Archive source with the curated sets.
@@ -106,7 +104,6 @@ func NewArchiveOrg(client archiveorgapi.HttpRequestDoer) *ArchiveOrg {
 			"arcade":    {"mame-2003-plus-reference-set"},
 			"atari2600": {"nointro.atari-2600"},
 		},
-		logger: slog.Default(),
 	}
 }
 
@@ -181,7 +178,7 @@ func (a *ArchiveOrg) Search(ctx context.Context, q rom.Query) ([]rom.Game, error
 			return nil, failures[0]
 		}
 		for _, failure := range failures {
-			a.logger.Error("archive.org item skipped", "error", failure)
+			slog.Error("archive.org item skipped", "error", failure)
 		}
 	}
 
@@ -231,7 +228,7 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 		var size sizeValue
 		if err := size.UnmarshalJSON(f.Size); err != nil {
 			if errors.Is(err, errUnparsableSize) {
-				a.logger.Error("archive.org file skipped", "item", item, "file", f.Name, "error", err)
+				slog.Error("archive.org file skipped", "item", item, "file", f.Name, "error", err)
 				continue
 			}
 			return nil, fmt.Errorf("metadata %s: size of %s: %w", item, f.Name, err)

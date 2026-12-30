@@ -47,7 +47,7 @@ func newPartialCatalogHandler(t *testing.T, sources ...adapter.RomSource) http.H
 	downloads := newDownloads(t, library, jobs, quiet)
 	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { _ = downloads.Shutdown(context.Background()) })
-	return web.NewHandler(application, web.WithLogger(quiet))
+	return web.NewHandler(application)
 }
 
 func answeredGame() partialSource {

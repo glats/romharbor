@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -103,9 +101,8 @@ func uiJob(id, title, status string, downloaded, total int64, path, failure stri
 func newUIHandler(t *testing.T, jobs []rom.Job, games ...rom.Game) http.Handler {
 	t.Helper()
 
-	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	application := service.NewApp(uiListings{games: games}, nil, uiJobs{jobs: jobs})
-	return NewHandler(application, WithLogger(quiet))
+	return NewHandler(application)
 }
 
 func uiGet(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder {

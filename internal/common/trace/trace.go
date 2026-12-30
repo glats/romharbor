@@ -25,9 +25,9 @@ func makePrefix() string {
 	return hostname + "/" + rand.Text()[:10]
 }
 
-// GetTraceId returns a request ID from the given context if one is present.
+// GetTraceID returns a request ID from the given context if one is present.
 // Returns the empty string if a request ID cannot be found.
-func GetTraceId(ctx context.Context) string {
+func GetTraceID(ctx context.Context) string {
 	if ctx != nil {
 		value, _ := ctx.Value(TraceIDKey).(string)
 		return value
@@ -35,16 +35,16 @@ func GetTraceId(ctx context.Context) string {
 	return ""
 }
 
-// NextRequestId generates the next request ID in the sequence.
-func NextRequestId() uint64 {
+// NextRequestID generates the next request ID in the sequence.
+func NextRequestID() uint64 {
 	return sequence.Add(1)
 }
 
-func GenerateTraceId() string {
-	return fmt.Sprintf("%s-%06d", prefix, NextRequestId())
+func GenerateTraceID() string {
+	return fmt.Sprintf("%s-%06d", prefix, NextRequestID())
 }
 
-// AttachTraceIdToContext attach listener ID to the current context
-func AttachTraceIdToContext(ctx context.Context) context.Context {
-	return context.WithValue(ctx, TraceIDKey, GenerateTraceId())
+// AttachTraceIDToContext attaches a generated trace ID to the current context.
+func AttachTraceIDToContext(ctx context.Context) context.Context {
+	return context.WithValue(ctx, TraceIDKey, GenerateTraceID())
 }
