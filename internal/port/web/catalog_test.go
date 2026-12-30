@@ -89,7 +89,7 @@ func newCatalogHandlerWithLibrary(t *testing.T, cache string, library adapter.Ro
 	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { _ = downloads.Shutdown(context.Background()) })
 
-	return web.NewHandler(application, web.WithLogger(quiet))
+	return web.NewHandler(application)
 }
 
 func TestGamesRejectsUnknownPlatformsWithoutCacheAccess(t *testing.T) {
@@ -369,7 +369,6 @@ func (j contractJobs) List(context.Context) ([]rom.Job, error) {
 func newContractHandler(t *testing.T) http.Handler {
 	t.Helper()
 
-	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	listings := contractListings{
 		games: []rom.Game{rom.NewGame(
 			rom.WithGameID("fixture:one"),
@@ -406,7 +405,7 @@ func newContractHandler(t *testing.T) http.Handler {
 		rom.WithJobFinished(time.Date(2026, 1, 2, 3, 4, 6, 0, time.UTC)),
 	)}}
 	application := service.NewApp(listings, nil, jobs)
-	return web.NewHandler(application, web.WithLogger(quiet))
+	return web.NewHandler(application)
 }
 
 func TestCatalogJSONBodiesStayByteIdenticalToTheBase(t *testing.T) {

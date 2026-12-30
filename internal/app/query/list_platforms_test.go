@@ -41,31 +41,31 @@ func TestCatalogQueriesReportDecoratorMetrics(t *testing.T) {
 	metrics := &recordingMetrics{}
 
 	calls := map[string]func() error{
-		"querys.listplatforms.success": func() error {
+		"queries.listplatforms.success": func() error {
 			_, err := NewListPlatformsHandler(listings, metrics).Handle(ctx, ListPlatforms{})
 			return err
 		},
-		"querys.browseplatformgames.success": func() error {
+		"queries.browseplatformgames.success": func() error {
 			_, err := NewBrowsePlatformGamesHandler(listings, metrics).Handle(ctx, BrowsePlatformGames{Platform: "snes", Limit: 1})
 			return err
 		},
-		"querys.searchgames.success": func() error {
+		"queries.searchgames.success": func() error {
 			_, err := NewSearchGamesHandler(listings, metrics).Handle(ctx, SearchGames{Text: "zelda", Platform: "snes", Limit: 1})
 			return err
 		},
-		"querys.searchallgames.success": func() error {
+		"queries.searchallgames.success": func() error {
 			_, err := NewSearchAllGamesHandler(listings, metrics).Handle(ctx, SearchAllGames{Text: "zelda", Limit: 1})
 			return err
 		},
-		"querys.obtaingame.success": func() error {
+		"queries.obtaingame.success": func() error {
 			_, err := NewObtainGameHandler(listings, metrics).Handle(ctx, ObtainGame{ID: "1"})
 			return err
 		},
-		"querys.listjobs.success": func() error {
+		"queries.listjobs.success": func() error {
 			_, err := NewListJobsHandler(jobs, metrics).Handle(ctx, ListJobs{})
 			return err
 		},
-		"querys.obtainjob.success": func() error {
+		"queries.obtainjob.success": func() error {
 			_, err := NewObtainJobHandler(jobs, metrics).Handle(ctx, ObtainJob{ID: "1"})
 			return err
 		},

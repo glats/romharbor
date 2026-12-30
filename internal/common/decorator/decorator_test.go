@@ -3,11 +3,10 @@ package decorator
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"testing"
 
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/assert"
 
 	"app.ddd/internal/common/metric"
@@ -16,7 +15,7 @@ import (
 var _ MetricsClient = metric.NoOp{}
 
 func TestMain(m *testing.M) {
-	log.Logger = zerolog.Nop()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 	os.Exit(m.Run())
 }
 
@@ -77,8 +76,8 @@ func TestApplyQueryDecorators(t *testing.T) {
 		wantResult string
 		wantKeys   []string
 	}{
-		{name: "success", stub: queryStub{result: "ok"}, wantResult: "ok", wantKeys: []string{"querys.askthing.duration", "querys.askthing.success"}},
-		{name: "failure", stub: queryStub{err: boom}, wantResult: "", wantKeys: []string{"querys.askthing.duration", "querys.askthing.failure"}},
+		{name: "success", stub: queryStub{result: "ok"}, wantResult: "ok", wantKeys: []string{"queries.askthing.duration", "queries.askthing.success"}},
+		{name: "failure", stub: queryStub{err: boom}, wantResult: "", wantKeys: []string{"queries.askthing.duration", "queries.askthing.failure"}},
 	}
 
 	for _, tt := range tests {
@@ -97,4 +96,6 @@ func TestApplyQueryDecorators(t *testing.T) {
 
 func TestGenerateActionName(t *testing.T) {
 	assert.Equal(t, "doThing", generateActionName(doThing{}))
+	assert.Equal(t, "doThing", generateActionName(&doThing{}))
+	assert.Equal(t, "unknown", generateActionName(nil))
 }

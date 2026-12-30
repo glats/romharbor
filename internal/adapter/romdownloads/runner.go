@@ -31,7 +31,6 @@ type Runner struct {
 	library     adapter.RomLibrary
 	worker      adapter.RomJobWorker
 	maintenance adapter.RomJobMaintenance
-	logger      *slog.Logger
 	now         func() time.Time
 
 	lifetime context.Context
@@ -52,15 +51,6 @@ func WithClock(now func() time.Time) Option {
 	return func(r *Runner) { r.now = now }
 }
 
-// WithLogger sets the logger the runner reports with.
-func WithLogger(logger *slog.Logger) Option {
-	return func(r *Runner) {
-		if logger != nil {
-			r.logger = logger
-		}
-	}
-}
-
 // NewRunner builds the download runner.
 func NewRunner(library adapter.RomLibrary, jobs JobPorts, policy Policy, options ...Option) *Runner {
 	lifetime, cancel := context.WithCancel(context.Background())
@@ -69,7 +59,6 @@ func NewRunner(library adapter.RomLibrary, jobs JobPorts, policy Policy, options
 		library:     library,
 		worker:      jobs.Worker,
 		maintenance: jobs.Maintenance,
-		logger:      slog.Default(),
 		now:         time.Now,
 		lifetime:    lifetime,
 		cancel:      cancel,
@@ -101,7 +90,7 @@ func (r *Runner) Resume(ctx context.Context) error {
 		return fmt.Errorf("recover interrupted downloads: %w", err)
 	}
 	if recovered > 0 {
-		r.logger.Info("interrupted downloads queued again", "jobs", recovered)
+		slog.Info("interrupted downloads queued again", "jobs", recovered)
 	}
 	if _, err := r.maintenance.Prune(ctx, r.now().Add(-r.policy.Retention)); err != nil {
 		return fmt.Errorf("prune old downloads: %w", err)
@@ -138,7 +127,7 @@ func (r *Runner) work() {
 		claim, ok, err := r.worker.Claim(ctx, r.policy.Lease)
 		cancel()
 		if err != nil {
-			r.logger.Error("claim download", "error", err)
+			slog.Error("claim download", "error", err)
 			r.idle()
 			continue
 		}
@@ -156,11 +145,11 @@ func (r *Runner) recover() {
 	defer cancel()
 	recovered, err := r.maintenance.Recover(ctx)
 	if err != nil {
-		r.logger.Error("recover downloads", "error", err)
+		slog.Error("recover downloads", "error", err)
 		return
 	}
 	if recovered > 0 {
-		r.logger.Info("downloads with an expired lease queued again", "jobs", recovered)
+		slog.Info("downloads with an expired lease queued again", "jobs", recovered)
 	}
 }
 
@@ -208,10 +197,10 @@ func (r *Runner) run(claim rom.JobClaim) {
 		renewed, beatErr := r.worker.Heartbeat(persist, lease.get(), downloaded.Load(), total.Load(), r.policy.Lease)
 		if beatErr != nil {
 			if errors.Is(beatErr, rom.ErrLeaseLost) {
-				r.logger.Warn("download lease lost", "job", claim.Job().ID(), "error", beatErr)
+				slog.Warn("download lease lost", "job", claim.Job().ID(), "error", beatErr)
 				return
 			}
-			r.logger.Warn("record final download progress", "job", claim.Job().ID(), "error", beatErr)
+			slog.Warn("record final download progress", "job", claim.Job().ID(), "error", beatErr)
 		} else {
 			lease.set(renewed)
 		}
@@ -229,21 +218,21 @@ func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLe
 	case r.lifetime.Err() != nil:
 		persistErr = r.worker.Release(ctx, lease)
 	case errors.Is(err, rom.ErrNotRetryable):
-		r.logger.Error("download failed permanently", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
+		slog.Error("download failed permanently", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Fail(ctx, lease, err)
 	case claim.Attempt() < r.policy.MaxAttempts:
-		r.logger.Warn("download failed, retrying", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
+		slog.Warn("download failed, retrying", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Retry(ctx, lease, err, r.now().Add(r.policy.Backoff(claim.Attempt())))
 	default:
-		r.logger.Error("download failed", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
+		slog.Error("download failed", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Fail(ctx, lease, err)
 	}
 	if persistErr != nil {
 		if errors.Is(persistErr, rom.ErrLeaseLost) {
-			r.logger.Warn("download lease lost", "job", id, "error", persistErr)
+			slog.Warn("download lease lost", "job", id, "error", persistErr)
 			return
 		}
-		r.logger.Error("record download outcome", "job", id, "error", persistErr)
+		slog.Error("record download outcome", "job", id, "error", persistErr)
 	}
 }
 
@@ -264,11 +253,11 @@ func (r *Runner) heartbeat(lease *heldLease, downloaded, total *atomic.Int64, st
 			}
 			if errors.Is(err, rom.ErrLeaseLost) {
 				lost.Store(true)
-				r.logger.Warn("download lease lost", "job", lease.get().JobID(), "error", err)
+				slog.Warn("download lease lost", "job", lease.get().JobID(), "error", err)
 				cancel()
 				return
 			}
-			r.logger.Warn("record download progress", "job", lease.get().JobID(), "error", err)
+			slog.Warn("record download progress", "job", lease.get().JobID(), "error", err)
 		}
 	}
 }

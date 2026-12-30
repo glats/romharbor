@@ -21,7 +21,7 @@ func ApplyQueryDecorators[Q, R any](handler QueryHandler[Q, R], metrics MetricsC
 				emitAction(ctx, "query", action, value, true)
 			}
 		}()
-		err = measure(metrics, "querys", action, func() (callErr error) {
+		err = measure(metrics, "queries", action, func() (callErr error) {
 			result, callErr = handler.Handle(ctx, value)
 			return callErr
 		})

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestGetTraceId(t *testing.T) {
+func TestGetTraceID(t *testing.T) {
 	tests := []struct {
 		name string
 		ctx  context.Context
@@ -21,28 +21,28 @@ func TestGetTraceId(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, GetTraceId(tt.ctx))
+			assert.Equal(t, tt.want, GetTraceID(tt.ctx))
 		})
 	}
 }
 
-func TestAttachTraceIdToContext(t *testing.T) {
-	first := GetTraceId(AttachTraceIdToContext(context.Background()))
-	second := GetTraceId(AttachTraceIdToContext(context.Background()))
+func TestAttachTraceIDToContext(t *testing.T) {
+	first := GetTraceID(AttachTraceIDToContext(context.Background()))
+	second := GetTraceID(AttachTraceIDToContext(context.Background()))
 
 	assert.True(t, len(first) > len(prefix))
 	assert.Contains(t, first, prefix)
 	assert.NotEqual(t, first, second)
 }
 
-func TestGenerateTraceIdFormat(t *testing.T) {
-	next := NextRequestId()
+func TestGenerateTraceIDFormat(t *testing.T) {
+	next := NextRequestID()
 
-	assert.Equal(t, fmt.Sprintf("%s-%06d", prefix, next+1), GenerateTraceId())
+	assert.Equal(t, fmt.Sprintf("%s-%06d", prefix, next+1), GenerateTraceID())
 }
 
-func TestNextRequestIdIncrements(t *testing.T) {
-	first := NextRequestId()
+func TestNextRequestIDIncrements(t *testing.T) {
+	first := NextRequestID()
 
-	assert.Equal(t, first+1, NextRequestId())
+	assert.Equal(t, first+1, NextRequestID())
 }

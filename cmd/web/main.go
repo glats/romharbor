@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/rs/zerolog/log"
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/config"
@@ -31,6 +31,7 @@ import (
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/app"
 	"app.ddd/internal/common/logger"
+	"app.ddd/internal/common/trace"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -42,7 +43,8 @@ const (
 
 func main() {
 	if err := godotenv.Load(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Fatal().Err(err).Msg("load .env")
+		slog.Error("load .env", "error", err)
+		os.Exit(1)
 	}
 
 	cfg, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
@@ -52,25 +54,29 @@ func main() {
 	if err != nil {
 		os.Exit(2)
 	}
+	if err := logger.Configure(cfg.Log.Level, cfg.Log.Pretty, os.Stderr); err != nil {
+		slog.Error("parse LOG_LEVEL", "level", cfg.Log.Level, "error", err)
+		os.Exit(1)
+	}
 	sources, err := buildSources(cfg.ROM.Sources)
 	if err != nil {
-		log.Fatal().Err(err).Str("sources", cfg.ROM.Sources).Msg("parse ROM sources")
+		slog.Error("parse ROM sources", "sources", cfg.ROM.Sources, "error", err)
+		os.Exit(1)
 	}
 	if len(sources) == 0 {
-		log.Fatal().Str("sources", cfg.ROM.Sources).Msg("no ROM sources enabled")
-	}
-	if err := logger.Configure(cfg.Log.Level, cfg.Log.Pretty, os.Stderr); err != nil {
-		log.Fatal().Err(err).Str("level", cfg.Log.Level).Msg("parse LOG_LEVEL")
+		slog.Error("no ROM sources enabled", "sources", cfg.ROM.Sources)
+		os.Exit(1)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 
 	err = run(ctx, cfg, func(addr net.Addr) {
-		log.Info().Str("addr", addr.String()).Str("library", cfg.ROM.Library).Msg("listening")
+		slog.Info("listening", "addr", addr.String(), "library", cfg.ROM.Library)
 	})
 	stop()
 	if err != nil {
-		log.Fatal().Err(err).Msg("web server stopped")
+		slog.Error("web server stopped", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -129,10 +135,10 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 	}
 	defer func() {
 		if err := stopDownloads(); err != nil {
-			log.Error().Err(err).Msg("stop the download queue")
+			slog.Error("stop the download queue", "error", err)
 		}
 	}()
-	log.Info().Strs("sources", sourceNames(sources)).Msg("ROM sources ready")
+	slog.Info("ROM sources ready", "sources", sourceNames(sources))
 
 	listener, err := net.Listen("tcp", cfg.HTTP.Addr)
 	if err != nil {
@@ -167,12 +173,18 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 
 func newHTTPServer(application *app.Application) *http.Server {
 	return &http.Server{
-		Handler:           web.NewHandler(application),
+		Handler:           withTraceID(web.NewHandler(application)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      0,
 		IdleTimeout:       2 * time.Minute,
 	}
+}
+
+func withTraceID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(trace.AttachTraceIDToContext(r.Context())))
+	})
 }
 
 func sourceNames(sources []adapter.RomSource) []string {

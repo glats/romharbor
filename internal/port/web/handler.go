@@ -20,24 +20,13 @@ const genericErrorMessage = "Something went wrong. Please try again."
 
 type Handler struct {
 	app          *app.Application
-	logger       *slog.Logger
 	catalogPages *template.Template
 }
 
-type Option func(*Handler)
-
-func WithLogger(logger *slog.Logger) Option {
-	return func(h *Handler) { h.logger = logger }
-}
-
-func NewHandler(application *app.Application, opts ...Option) http.Handler {
+func NewHandler(application *app.Application) http.Handler {
 	h := &Handler{
 		app:          application,
-		logger:       slog.Default(),
 		catalogPages: parseCatalogPages(),
-	}
-	for _, opt := range opts {
-		opt(h)
 	}
 
 	static, err := fs.Sub(staticFiles, "static")
@@ -58,5 +47,5 @@ func (h *Handler) failJSON(w http.ResponseWriter, r *http.Request, status int, e
 }
 
 func (h *Handler) logFailure(r *http.Request, err error) {
-	h.logger.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 }

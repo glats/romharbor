@@ -2,7 +2,6 @@ package romlistings
 
 import (
 	"context"
-	"log/slog"
 	"testing"
 
 	"app.ddd/internal/adapter"
@@ -13,7 +12,7 @@ func TestRegistrySkipsSourcesWithoutPlatform(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
 		&fakeSource{name: "all", games: []rom.Game{rom.NewGame(rom.WithGameID("a"), rom.WithGameSource("all"))}},
 		&fakeSource{name: "snes-only", platforms: []string{"snes"}, games: []rom.Game{rom.NewGame(rom.WithGameID("b"), rom.WithGameSource("snes-only"))}},
-	}, DefaultSourceTimeout, slog.Default())
+	}, DefaultSourceTimeout)
 	games, err := r.search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("gb")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -27,7 +26,7 @@ func TestRegistryKeepsFirstOccurrenceOfEachGameID(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
 		&fakeSource{name: "first", games: []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGameSource("first"))}},
 		&fakeSource{name: "second", games: []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGameSource("second")), rom.NewGame(rom.WithGameID("other"), rom.WithGameSource("second"))}},
-	}, DefaultSourceTimeout, slog.Default())
+	}, DefaultSourceTimeout)
 	games, err := r.search(context.Background(), rom.Query{})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -59,7 +58,7 @@ func (l *listerSource) Lists(slug string) bool { return slug == l.lists }
 
 func TestRegistryAsksASearchOnlyListerForItsPlatformsWithoutText(t *testing.T) {
 	lister := &listerSource{fakeSource: fakeSource{name: "lister", games: []rom.Game{rom.NewGame(rom.WithGameID("x"), rom.WithGameSource("lister"))}}, lists: "lynx"}
-	r := newRegistry([]adapter.RomSource{lister}, DefaultSourceTimeout, slog.Default())
+	r := newRegistry([]adapter.RomSource{lister}, DefaultSourceTimeout)
 
 	listed, err := r.search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("lynx")))
 	if err != nil || len(listed.Games()) != 1 {

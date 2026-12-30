@@ -20,8 +20,10 @@ func TestVerifierCacheFailureAndStale(t *testing.T) {
 		s := &verifierSource{name: "good"}
 		l := NewListings([]adapter.RomSource{s}, c, time.Nanosecond)
 		var log bytes.Buffer
-		l.logger = slog.New(slog.NewTextHandler(&log, nil))
+		prev := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 		p, e := l.ObtainPlatformListing(context.Background(), "snes")
+		slog.SetDefault(prev)
 		if e != nil || len(p.Games()) != 1 {
 			t.Fatalf("%+v %v", p, e)
 		}

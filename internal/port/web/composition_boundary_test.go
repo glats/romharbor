@@ -67,7 +67,7 @@ func TestSharedCompositionServesCachedCatalog(t *testing.T) {
 	downloads := newDownloads(t, nil, jobs, quiet)
 	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { require.NoError(t, downloads.Shutdown(ctx)) })
-	handler := web.NewHandler(application, web.WithLogger(quiet))
+	handler := web.NewHandler(application)
 	for _, path := range []string{
 		"/", "/api/jobs", "/api/games?platform=snes",
 	} {

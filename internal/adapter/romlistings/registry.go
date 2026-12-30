@@ -17,17 +17,13 @@ const DefaultSourceTimeout = 20 * time.Second
 type registry struct {
 	sources []adapter.RomSource
 	timeout time.Duration
-	logger  *slog.Logger
 }
 
-func newRegistry(sources []adapter.RomSource, timeout time.Duration, logger *slog.Logger) *registry {
+func newRegistry(sources []adapter.RomSource, timeout time.Duration) *registry {
 	if timeout <= 0 {
 		timeout = DefaultSourceTimeout
 	}
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &registry{sources: sources, timeout: timeout, logger: logger}
+	return &registry{sources: sources, timeout: timeout}
 }
 
 type sourceResult struct {
@@ -62,7 +58,7 @@ func (r *registry) search(ctx context.Context, q rom.Query) (rom.GamePage, error
 		if result.err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", result.name, result.err))
 			failedSources = append(failedSources, result.name)
-			r.logger.Error("source search failed", "source", result.name, "error", result.err)
+			slog.Error("source search failed", "source", result.name, "error", result.err)
 			continue
 		}
 		lists = append(lists, result.games)

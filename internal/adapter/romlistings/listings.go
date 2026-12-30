@@ -21,7 +21,6 @@ type Listings struct {
 	cache   adapter.RomListingCache
 	ttl     time.Duration
 	now     func() time.Time
-	logger  *slog.Logger
 
 	mu       sync.RWMutex
 	listings map[string]rom.Listing
@@ -44,13 +43,11 @@ func WithCoverURLResolver(resolver adapter.RomCoverURLResolver) Option {
 }
 
 func NewListings(sources []adapter.RomSource, cache adapter.RomListingCache, ttl time.Duration, options ...Option) *Listings {
-	logger := slog.Default()
 	l := &Listings{
-		sources:  &sourceListings{registry: newRegistry(sources, DefaultSourceTimeout, logger)},
+		sources:  &sourceListings{registry: newRegistry(sources, DefaultSourceTimeout)},
 		cache:    cache,
 		ttl:      ttl,
 		now:      time.Now,
-		logger:   logger,
 		listings: map[string]rom.Listing{},
 	}
 	for _, option := range options {
@@ -65,7 +62,7 @@ func (l *Listings) PlatformCounts(ctx context.Context) ([]rom.PlatformCount, err
 	for _, p := range rom.Platforms() {
 		count, err := l.Count(ctx, p.Slug())
 		if err != nil {
-			l.logger.Error("platform count failed", "platform", p.Slug(), "error", err)
+			slog.Error("platform count failed", "platform", p.Slug(), "error", err)
 			if last, ok := l.lastKnownCount(p.Slug()); ok {
 				out = append(out, rom.NewPlatformCount(p, last))
 			} else {
@@ -176,7 +173,7 @@ func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, 
 	disk, err := l.cache.Load(platform)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			l.logger.Error("listing cache entry unusable", "platform", platform, "error", err)
+			slog.Error("listing cache entry unusable", "platform", platform, "error", err)
 		}
 	} else if l.fresh(disk) {
 		l.remember(platform, disk)
@@ -194,7 +191,7 @@ func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, 
 	if len(page.FailedSources()) == 0 {
 		l.remember(platform, fresh)
 		if err := l.cache.Store(platform, fresh); err != nil {
-			l.logger.Error("listing cache write failed", "platform", platform, "error", err)
+			slog.Error("listing cache write failed", "platform", platform, "error", err)
 		}
 	}
 	return page, nil

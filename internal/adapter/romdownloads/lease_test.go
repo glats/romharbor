@@ -126,7 +126,10 @@ func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 		close(cancelled)
 		return rom.InstallResult{}, ctx.Err()
 	}}
-	runner := newTestRunner(t, library, fakePorts(queue), WithLogger(logs.logger()))
+	prev := slog.Default()
+	slog.SetDefault(logs.logger())
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	runner := newTestRunner(t, library, fakePorts(queue))
 	require.NoError(t, runner.Resume(context.Background()))
 
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
@@ -160,7 +163,10 @@ func TestALostLeaseOnCompleteIsLoggedAndStopsTheWrites(t *testing.T) {
 	enqueuer := NewEnqueuer(store)
 	queue := &fakeQueue{JobStore: store, completeErr: fmt.Errorf("update job 1: %w", rom.ErrLeaseLost)}
 	logs := &logCapture{}
-	runner := newTestRunner(t, &fakeLibrary{install: succeeds}, fakePorts(queue), WithLogger(logs.logger()))
+	prev := slog.Default()
+	slog.SetDefault(logs.logger())
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	runner := newTestRunner(t, &fakeLibrary{install: succeeds}, fakePorts(queue))
 	require.NoError(t, runner.Resume(context.Background()))
 
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
@@ -221,7 +227,10 @@ func TestAFailedHeartbeatKeepsTheInstallRunning(t *testing.T) {
 		}
 		return succeeds(ctx, req, p)
 	}}
-	runner := newTestRunner(t, library, fakePorts(queue), WithLogger(logs.logger()))
+	prev := slog.Default()
+	slog.SetDefault(logs.logger())
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	runner := newTestRunner(t, library, fakePorts(queue))
 	require.NoError(t, runner.Resume(context.Background()))
 
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))

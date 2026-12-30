@@ -5,13 +5,13 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/rs/zerolog/log"
 
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/romdownloads"
@@ -26,7 +26,8 @@ const shutdownTimeout = 30 * time.Second
 
 func main() {
 	if err := godotenv.Load(".env"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Fatal().Err(err).Msg("load .env")
+		slog.Error("load .env", "error", err)
+		os.Exit(1)
 	}
 
 	cfg, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
@@ -37,7 +38,8 @@ func main() {
 		os.Exit(2)
 	}
 	if err := logger.Configure(cfg.Log.Level, cfg.Log.Pretty, os.Stderr); err != nil {
-		log.Fatal().Err(err).Str("level", cfg.Log.Level).Msg("parse LOG_LEVEL")
+		slog.Error("parse LOG_LEVEL", "level", cfg.Log.Level, "error", err)
+		os.Exit(1)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -45,7 +47,8 @@ func main() {
 	err = run(ctx, cfg)
 	stop()
 	if err != nil {
-		log.Fatal().Err(err).Msg("download worker stopped")
+		slog.Error("download worker stopped", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -106,7 +109,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		Maintenance: jobs,
 	}, policyFrom(cfg.Jobs))
 	worker := service.NewWorker(runner, shutdownTimeout, func() {
-		log.Info().Str("library", cfg.ROM.Library).Msg("download worker ready")
+		slog.Info("download worker ready", "library", cfg.ROM.Library)
 	})
 	return worker.Start(ctx)
 }

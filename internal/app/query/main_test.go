@@ -1,14 +1,12 @@
 package query
 
 import (
+	"log/slog"
 	"os"
 	"testing"
-
-	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 )
 
 func TestMain(m *testing.M) {
-	log.Logger = zerolog.Nop()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
 	os.Exit(m.Run())
 }
