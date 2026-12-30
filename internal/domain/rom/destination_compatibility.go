@@ -7,11 +7,29 @@ import (
 )
 
 type DestinationCompatibility struct {
-	Destination      string
-	Status           string
-	Reason           string
-	Evidence         string
-	GameplayVerified bool
+	destination      string
+	status           string
+	reason           string
+	evidence         string
+	gameplayVerified bool
+}
+
+func NewDestinationCompatibility(destination, status, reason, evidence string, gameplayVerified bool) DestinationCompatibility {
+	return DestinationCompatibility{
+		destination:      destination,
+		status:           status,
+		reason:           reason,
+		evidence:         evidence,
+		gameplayVerified: gameplayVerified,
+	}
+}
+
+func (d DestinationCompatibility) Destination() string { return d.destination }
+func (d DestinationCompatibility) Status() string      { return d.status }
+func (d DestinationCompatibility) Reason() string      { return d.reason }
+func (d DestinationCompatibility) Evidence() string    { return d.evidence }
+func (d DestinationCompatibility) GameplayVerified() bool {
+	return d.gameplayVerified
 }
 
 var playstationDestinations = []struct {
@@ -32,23 +50,23 @@ var playstationDestinations = []struct {
 }
 
 func PlayStationCompatibility(report GameReadiness) []DestinationCompatibility {
-	ext := strings.ToLower(path.Ext(report.EntryPoint))
+	ext := strings.ToLower(path.Ext(report.EntryPoint()))
 	destinations := make([]DestinationCompatibility, 0, len(playstationDestinations))
 	for _, profile := range playstationDestinations {
-		result := DestinationCompatibility{Destination: profile.id, Evidence: profile.evidence}
+		result := DestinationCompatibility{destination: profile.id, evidence: profile.evidence}
 		switch {
-		case report.Status == ReadinessIncomplete:
-			result.Status = "requirements_missing"
-			result.Reason = "The installed game is missing files or discs listed in this report."
+		case report.Status() == ReadinessIncomplete:
+			result.status = "requirements_missing"
+			result.reason = "The installed game is missing files or discs listed in this report."
 		case slices.Contains(strings.Fields(profile.unsupported), ext):
-			result.Status = "format_unsupported"
-			result.Reason = "The documented launch formats do not include this standalone entry point."
-		case report.Status == ReadinessComplete && slices.Contains(strings.Fields(profile.supported), ext):
-			result.Status = "format_supported"
-			result.Reason = "The launch format is documented. Firmware, emulator configuration, and gameplay have not been checked."
+			result.status = "format_unsupported"
+			result.reason = "The documented launch formats do not include this standalone entry point."
+		case report.Status() == ReadinessComplete && slices.Contains(strings.Fields(profile.supported), ext):
+			result.status = "format_supported"
+			result.reason = "The launch format is documented. Firmware, emulator configuration, and gameplay have not been checked."
 		default:
-			result.Status = "unknown"
-			result.Reason = "The installed set or its launch format could not be confirmed for this destination."
+			result.status = "unknown"
+			result.reason = "The installed set or its launch format could not be confirmed for this destination."
 		}
 		destinations = append(destinations, result)
 	}

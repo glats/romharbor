@@ -139,7 +139,7 @@ func TestPlatformCountsLogsAFailingPlatformAndKeepsTheCachedCount(t *testing.T) 
 
 	got := map[string]int{}
 	for _, c := range counts {
-		got[c.Slug] = c.Count
+		got[c.Platform().Slug()] = c.Count()
 	}
 	if got["gb"] != 1 {
 		t.Errorf("gb count = %d, want the cached count 1", got["gb"])
@@ -198,7 +198,7 @@ func (r resolvingSource) ResolveGame(id string) (rom.Game, bool) { return r.game
 type stubCoverURL struct{}
 
 func (stubCoverURL) CoverURL(platform rom.Platform, title string) string {
-	return "https://covers.example/" + platform.Slug + "/" + title + ".png"
+	return "https://covers.example/" + platform.Slug() + "/" + title + ".png"
 }
 
 func TestGameIsResolvedByItsSourceWithoutAPriorSearch(t *testing.T) {

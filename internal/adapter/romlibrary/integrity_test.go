@@ -135,7 +135,7 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			name: "path containment rejection",
 			run: func(t *testing.T) error {
 				l, _ := newLibrary(t)
-				escaping := rom.Platform{Slug: "snes", Dir: "../escape", Extensions: []string{".sfc"}}
+				escaping := rom.NewPlatform(rom.WithPlatformSlug("snes"), rom.WithPlatformDir("../escape"), rom.WithPlatformExtensions([]string{".sfc"}))
 				_, err := l.Install(context.Background(), rom.InstallRequest{
 					Platform: escaping,
 					File:     rom.File{Name: "Game.sfc", URL: "http://unused.invalid/game"},
@@ -345,7 +345,7 @@ func TestInstallKeepsAnArcadeArchiveAsTheROM(t *testing.T) {
 	archive := zipArchive(t, []zipEntry{{name: "Game.sfc", body: "inside"}})
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
-	arcade := rom.Platform{Slug: "arcade", Name: "Arcade", Extensions: []string{".zip", ".7z"}}
+	arcade := rom.NewPlatform(rom.WithPlatformSlug("arcade"), rom.WithPlatformName("Arcade"), rom.WithPlatformExtensions([]string{".zip", ".7z"}))
 
 	res, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: arcade,

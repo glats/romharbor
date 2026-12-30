@@ -24,10 +24,14 @@ type uiListings struct {
 }
 
 func (l uiListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
-	return []rom.PlatformCount{{
-		Platform: rom.Platform{Slug: "snes", Name: "Super Nintendo Entertainment System", Cores: []string{"snes9x"}},
-		Count:    len(l.games),
-	}}, nil
+	return []rom.PlatformCount{rom.NewPlatformCount(
+		rom.NewPlatform(
+			rom.WithPlatformSlug("snes"),
+			rom.WithPlatformName("Super Nintendo Entertainment System"),
+			rom.WithPlatformCores([]string{"snes9x"}),
+		),
+		len(l.games),
+	)}, nil
 }
 
 func (l uiListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {

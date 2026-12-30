@@ -8,28 +8,23 @@ import (
 // InstallPlan is what the domain decides about a published file before it is
 // downloaded.
 type InstallPlan struct {
-	// Folder is the library folder that receives the file, relative to the
-	// library root.
-	Folder string
-	// Base is the name of the file without its extension.
-	Base string
-	// Ext is the extension the published file carries.
-	Ext string
-	// Archive reports whether the file must be opened before the ROM inside
-	// it reaches the library.
-	Archive bool
-	// Size is the published size of the file.
-	Size int64
+	folder  string
+	base    string
+	ext     string
+	archive bool
+	size    int64
 }
 
-// PlanInstall decides where a published file lands in the library of a
-// platform and whether it must be opened first.
-//
-// A file installs under an extension the platform accepts. An archive format
-// the platform lists as a ROM extension is the ROM itself and installs as it
-// is; any other archive is opened, and the ROM inside it must carry an
-// accepted extension too. A file without an extension is refused: the
-// library does not guess the extension of a ROM.
+func NewInstallPlan(folder, base, ext string, archive bool, size int64) InstallPlan {
+	return InstallPlan{folder: folder, base: base, ext: ext, archive: archive, size: size}
+}
+
+func (p InstallPlan) Folder() string { return p.folder }
+func (p InstallPlan) Base() string   { return p.base }
+func (p InstallPlan) Ext() string    { return p.ext }
+func (p InstallPlan) Archive() bool  { return p.archive }
+func (p InstallPlan) Size() int64    { return p.size }
+
 func (p Platform) PlanInstall(file File) (InstallPlan, error) {
 	base, ext, err := SplitFileName(file.Name)
 	if err != nil {
@@ -39,51 +34,50 @@ func (p Platform) PlanInstall(file File) (InstallPlan, error) {
 	if err != nil {
 		return InstallPlan{}, permanent(err)
 	}
-	plan := InstallPlan{Folder: folder, Base: base, Ext: ext, Size: file.Size}
+	plan := InstallPlan{folder: folder, base: base, ext: ext, size: file.Size}
 	switch {
 	case ArchiveExtension(ext):
-		plan.Archive = !AcceptsExtension(p.Extensions, ext)
+		plan.archive = !AcceptsExtension(p.extensions, ext)
 		return plan, nil
 	case file.Archive:
 		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: unsupported archive format for %s", file.Name))
 	case ext == "":
 		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s has no extension to install under", file.Name))
-	case !AcceptsExtension(p.Extensions, ext):
+	case !AcceptsExtension(p.extensions, ext):
 		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s is not a ROM for the %s library", file.Name, folder))
 	}
 	return plan, nil
 }
 
-// ExistingFile is what the library holds at the place of a planned file.
 type ExistingFile struct {
-	// Exists reports whether something sits at the place.
-	Exists bool
-	// Regular reports whether what sits there is a regular file.
-	Regular bool
-	// Size is the size of the file in bytes.
-	Size int64
+	exists  bool
+	regular bool
+	size    int64
 }
 
-// SkipInstall reports whether the install may be skipped because the library
-// already holds the file. An archive is downloaded again: the ROM it holds is
-// only known once the archive is open.
+func NewExistingFile(exists, regular bool, size int64) ExistingFile {
+	return ExistingFile{exists: exists, regular: regular, size: size}
+}
+
+func (f ExistingFile) Exists() bool  { return f.exists }
+func (f ExistingFile) Regular() bool { return f.regular }
+func (f ExistingFile) Size() int64   { return f.size }
+
 func SkipInstall(plan InstallPlan, existing ExistingFile) bool {
-	if plan.Archive {
+	if plan.archive {
 		return false
 	}
-	if !existing.Exists || !existing.Regular {
+	if !existing.exists || !existing.regular {
 		return false
 	}
-	if plan.Size <= 0 {
+	if plan.size <= 0 {
 		return false
 	}
-	return existing.Size == plan.Size
+	return existing.size == plan.size
 }
 
-// SkipSet reports whether a set is already installed because the library
-// holds its index.
 func SkipSet(index ExistingFile) bool {
-	return index.Exists && index.Regular
+	return index.exists && index.regular
 }
 
 // LibraryPath returns the path of a file or a folder inside the library,

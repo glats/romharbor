@@ -15,7 +15,7 @@ func TestVerifierArchiveContracts(t *testing.T) {
 		name, ext string
 		platform  rom.Platform
 		want      string
-	}{{"single", "zip", snesPlatform, "rom"}, {"arcade", "zip", rom.Platform{Dir: "arcade", Extensions: []string{".zip"}}, "archive"}} {
+	}{{"single", "zip", snesPlatform, "rom"}, {"arcade", "zip", rom.NewPlatform(rom.WithPlatformDir("arcade"), rom.WithPlatformExtensions([]string{".zip"})), "archive"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := zipArchive(t, []zipEntry{{name: "Game.sfc", body: "rom"}})
 			s := serve(t, servedBody(a))

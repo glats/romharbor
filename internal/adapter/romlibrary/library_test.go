@@ -22,12 +22,12 @@ import (
 	"app.ddd/internal/domain/rom"
 )
 
-var snesPlatform = rom.Platform{
-	Slug:       "snes",
-	Dir:        "snes",
-	Name:       "Super Nintendo Entertainment System",
-	Extensions: []string{".sfc", ".smc", ".gba"},
-}
+var snesPlatform = rom.NewPlatform(
+	rom.WithPlatformSlug("snes"),
+	rom.WithPlatformDir("snes"),
+	rom.WithPlatformName("Super Nintendo Entertainment System"),
+	rom.WithPlatformExtensions([]string{".sfc", ".smc", ".gba"}),
+)
 
 func TestConcurrentInstallsProtectStagingAndCancelWaiters(t *testing.T) {
 	var requests atomic.Int32
@@ -431,7 +431,7 @@ func TestInstallFailureInstallsNothing(t *testing.T) {
 
 func TestInstallRejectsEscapingPlatformDir(t *testing.T) {
 	l, root := newLibrary(t)
-	escaping := rom.Platform{Slug: "snes", Dir: "../escape", Extensions: []string{".sfc"}}
+	escaping := rom.NewPlatform(rom.WithPlatformSlug("snes"), rom.WithPlatformDir("../escape"), rom.WithPlatformExtensions([]string{".sfc"}))
 
 	_, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: escaping,
@@ -449,7 +449,7 @@ func TestInstallGenesisUsesMegadriveFolder(t *testing.T) {
 	body := []byte("md-rom")
 	srv := serve(t, servedBody(body))
 	l, root := newLibrary(t)
-	genesis := rom.Platform{Slug: "genesis", Dir: "megadrive", Extensions: []string{".md"}}
+	genesis := rom.NewPlatform(rom.WithPlatformSlug("genesis"), rom.WithPlatformDir("megadrive"), rom.WithPlatformExtensions([]string{".md"}))
 
 	res, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: genesis,

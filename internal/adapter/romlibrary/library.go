@@ -90,13 +90,13 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if err := ctx.Err(); err != nil {
 		return rom.InstallResult{}, err
 	}
-	dir := filepath.Join(l.Root, plan.Folder)
-	target, err := l.targetPath(plan.Folder, plan.Base+plan.Ext)
+	dir := filepath.Join(l.Root, plan.Folder())
+	target, err := l.targetPath(plan.Folder(), plan.Base()+plan.Ext())
 	if err != nil {
 		return rom.InstallResult{}, err
 	}
 	if rom.SkipInstall(plan, existingFile(target)) {
-		return rom.InstallResult{Path: target, Size: plan.Size, Skipped: true}, nil
+		return rom.InstallResult{Path: target, Size: plan.Size(), Skipped: true}, nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return rom.InstallResult{}, fmt.Errorf("romcatalog: create %s: %w", dir, err)
@@ -123,8 +123,8 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 		discard(part)
 		return rom.InstallResult{}, err
 	}
-	if plan.Archive {
-		return l.installArchive(ctx, plan, dir, part, req.Platform.Extensions)
+	if plan.Archive() {
+		return l.installArchive(ctx, plan, dir, part, req.Platform.Extensions())
 	}
 	if err := install(part, tempPath(dir, filepath.Base(target)), target, dir); err != nil {
 		return rom.InstallResult{}, err
@@ -144,7 +144,7 @@ func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir,
 	if err := ctx.Err(); err != nil {
 		return rom.InstallResult{}, err
 	}
-	entries, closeArchive, err := openArchive(l.limits, plan.Ext, archivePath)
+	entries, closeArchive, err := openArchive(l.limits, plan.Ext(), archivePath)
 	if err != nil {
 		if errors.Is(err, rom.ErrNotRetryable) {
 			discard(archivePath)
@@ -163,11 +163,11 @@ func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir,
 		}
 		return rom.InstallResult{}, err
 	}
-	target, err := l.targetPath(plan.Folder, plan.Base+romExt)
+	target, err := l.targetPath(plan.Folder(), plan.Base()+romExt)
 	if err != nil {
 		return rom.InstallResult{}, err
 	}
-	if err := install(romPath, tempPath(dir, plan.Base+romExt), target, dir); err != nil {
+	if err := install(romPath, tempPath(dir, plan.Base()+romExt), target, dir); err != nil {
 		return rom.InstallResult{}, err
 	}
 	discard(archivePath)
@@ -177,7 +177,7 @@ func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir,
 // installSet installs the index of a set and every piece it references into one
 // folder of the library.
 func (l *Library) installSet(ctx context.Context, plan rom.InstallPlan, dir string, index archiveEntry, entries []archiveEntry, workDir, archivePath string) (rom.InstallResult, error) {
-	folder, err := l.targetPath(plan.Folder, plan.Base)
+	folder, err := l.targetPath(plan.Folder(), plan.Base())
 	if err != nil {
 		return rom.InstallResult{}, err
 	}
@@ -203,14 +203,14 @@ func (l *Library) installSet(ctx context.Context, plan rom.InstallPlan, dir stri
 		}
 		return rom.InstallResult{}, err
 	}
-	staged := filepath.Join(workDir, plan.Base)
+	staged := filepath.Join(workDir, plan.Base())
 	if err := writeSet(ctx, l.limits, pieces, staged); err != nil {
 		if errors.Is(err, rom.ErrNotRetryable) {
 			discard(archivePath)
 		}
 		return rom.InstallResult{}, err
 	}
-	if err := install(staged, tempPath(dir, plan.Base), folder, dir); err != nil {
+	if err := install(staged, tempPath(dir, plan.Base()), folder, dir); err != nil {
 		return rom.InstallResult{}, err
 	}
 	discard(archivePath)
@@ -237,7 +237,7 @@ func existingFile(target string) rom.ExistingFile {
 	if err != nil {
 		return rom.ExistingFile{}
 	}
-	return rom.ExistingFile{Exists: true, Regular: info.Mode().IsRegular(), Size: info.Size()}
+	return rom.NewExistingFile(true, info.Mode().IsRegular(), info.Size())
 }
 
 func installedResult(path string, extracted bool) (rom.InstallResult, error) {

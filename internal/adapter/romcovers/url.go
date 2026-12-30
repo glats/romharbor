@@ -10,11 +10,11 @@ import (
 const thumbnailForbidden = "&*/:`<>?\\|"
 
 func CoverURL(platform rom.Platform, title string) string {
-	if platform.Thumbnails == "" || title == "" {
+	if platform.Thumbnails() == "" || title == "" {
 		return ""
 	}
 	return "https://raw.githubusercontent.com/libretro-thumbnails/" +
-		thumbnailName(platform.Thumbnails) +
+		thumbnailName(platform.Thumbnails()) +
 		"/master/Named_Boxarts/" +
 		url.PathEscape(thumbnailTitle(title)) + ".png"
 }

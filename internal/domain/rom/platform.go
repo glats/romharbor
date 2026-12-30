@@ -5,39 +5,69 @@ import (
 	"path"
 )
 
-// Platform describes one emulated system: how RomM names it, which libretro
-// cores run it, which files count as a ROM, and how a source is asked for its
-// games.
 type Platform struct {
-	// Slug is the canonical RomM platform slug.
-	Slug string
-	// Dir is the library folder the downloads are written to. It differs from
-	// Slug only where the library already uses an alias folder name.
-	Dir string
-	// Name is the display name.
-	Name string
-	// Cores are the libretro cores that run this platform.
-	Cores []string
-	// Extensions are the accepted ROM file extensions, lowercase and with dot.
-	Extensions []string
-	// Queries are the search terms a source uses for this platform.
-	Queries []string
-	// Thumbnails is the libretro thumbnail collection that holds the cover
-	// art of this platform, empty when there is none.
-	Thumbnails string
+	slug       string
+	dir        string
+	name       string
+	cores      []string
+	extensions []string
+	queries    []string
+	thumbnails string
 }
 
-// LibraryFolder returns the folder name of the platform inside the library.
-func (p Platform) LibraryFolder() string {
-	if p.Dir != "" {
-		return p.Dir
+type PlatformOption func(*Platform)
+
+func NewPlatform(opts ...PlatformOption) Platform {
+	var p Platform
+	for _, opt := range opts {
+		opt(&p)
 	}
-	return p.Slug
+	return p
 }
 
-// Destination returns the folder, relative to the library root, that receives
-// the downloads of the platform. The folder must be a plain folder name: the
-// library root itself and any path that leaves it are refused.
+func WithPlatformSlug(slug string) PlatformOption {
+	return func(p *Platform) { p.slug = slug }
+}
+
+func WithPlatformDir(dir string) PlatformOption {
+	return func(p *Platform) { p.dir = dir }
+}
+
+func WithPlatformName(name string) PlatformOption {
+	return func(p *Platform) { p.name = name }
+}
+
+func WithPlatformCores(cores []string) PlatformOption {
+	return func(p *Platform) { p.cores = cores }
+}
+
+func WithPlatformExtensions(extensions []string) PlatformOption {
+	return func(p *Platform) { p.extensions = extensions }
+}
+
+func WithPlatformQueries(queries []string) PlatformOption {
+	return func(p *Platform) { p.queries = queries }
+}
+
+func WithPlatformThumbnails(thumbnails string) PlatformOption {
+	return func(p *Platform) { p.thumbnails = thumbnails }
+}
+
+func (p Platform) Slug() string         { return p.slug }
+func (p Platform) Dir() string          { return p.dir }
+func (p Platform) Name() string         { return p.name }
+func (p Platform) Cores() []string      { return p.cores }
+func (p Platform) Extensions() []string { return p.extensions }
+func (p Platform) Queries() []string    { return p.queries }
+func (p Platform) Thumbnails() string   { return p.thumbnails }
+
+func (p Platform) LibraryFolder() string {
+	if p.dir != "" {
+		return p.dir
+	}
+	return p.slug
+}
+
 func (p Platform) Destination() (string, error) {
 	folder := p.LibraryFolder()
 	if folder == "" {
@@ -49,190 +79,183 @@ func (p Platform) Destination() (string, error) {
 	return folder, nil
 }
 
-// Accepts reports whether name looks like a ROM file for this platform.
 func (p Platform) Accepts(name string) bool {
-	return AcceptsExtension(p.Extensions, path.Ext(name))
+	return AcceptsExtension(p.extensions, path.Ext(name))
 }
 
-// platforms is the catalog of supported systems. Dir defaults to Slug; the
-// Genesis keeps the "megadrive" folder the library already uses.
 var platforms = []Platform{
 	{
-		Slug:       "nes",
-		Thumbnails: "Nintendo - Nintendo Entertainment System", Name: "Nintendo Entertainment System",
-		Cores:      []string{"fceumm", "nestopia"},
-		Extensions: []string{".nes", ".unf", ".unif"},
-		Queries:    []string{"Nintendo Entertainment System", "NES"},
+		slug:       "nes",
+		thumbnails: "Nintendo - Nintendo Entertainment System", name: "Nintendo Entertainment System",
+		cores:      []string{"fceumm", "nestopia"},
+		extensions: []string{".nes", ".unf", ".unif"},
+		queries:    []string{"Nintendo Entertainment System", "NES"},
 	},
 	{
-		Slug:       "snes",
-		Thumbnails: "Nintendo - Super Nintendo Entertainment System", Name: "Super Nintendo Entertainment System",
-		Cores:      []string{"snes9x", "bsnes"},
-		Extensions: []string{".sfc", ".smc", ".smd", ".fig", ".swc"},
-		Queries:    []string{"Super Nintendo Entertainment System", "SNES"},
+		slug:       "snes",
+		thumbnails: "Nintendo - Super Nintendo Entertainment System", name: "Super Nintendo Entertainment System",
+		cores:      []string{"snes9x", "bsnes"},
+		extensions: []string{".sfc", ".smc", ".smd", ".fig", ".swc"},
+		queries:    []string{"Super Nintendo Entertainment System", "SNES"},
 	},
 	{
-		Slug:       "gb",
-		Thumbnails: "Nintendo - Game Boy", Name: "Nintendo Game Boy",
-		Cores:      []string{"gambatte"},
-		Extensions: []string{".gb"},
-		Queries:    []string{"Nintendo Game Boy"},
+		slug:       "gb",
+		thumbnails: "Nintendo - Game Boy", name: "Nintendo Game Boy",
+		cores:      []string{"gambatte"},
+		extensions: []string{".gb"},
+		queries:    []string{"Nintendo Game Boy"},
 	},
 	{
-		Slug:       "gbc",
-		Thumbnails: "Nintendo - Game Boy Color", Name: "Nintendo Game Boy Color",
-		Cores:      []string{"gambatte"},
-		Extensions: []string{".gbc"},
-		Queries:    []string{"Nintendo Game Boy Color"},
+		slug:       "gbc",
+		thumbnails: "Nintendo - Game Boy Color", name: "Nintendo Game Boy Color",
+		cores:      []string{"gambatte"},
+		extensions: []string{".gbc"},
+		queries:    []string{"Nintendo Game Boy Color"},
 	},
 	{
-		Slug:       "gba",
-		Thumbnails: "Nintendo - Game Boy Advance", Name: "Nintendo Game Boy Advance",
-		Cores:      []string{"mgba"},
-		Extensions: []string{".gba"},
-		Queries:    []string{"Nintendo Game Boy Advance", "GBA"},
+		slug:       "gba",
+		thumbnails: "Nintendo - Game Boy Advance", name: "Nintendo Game Boy Advance",
+		cores:      []string{"mgba"},
+		extensions: []string{".gba"},
+		queries:    []string{"Nintendo Game Boy Advance", "GBA"},
 	},
 	{
-		Slug:       "genesis",
-		Thumbnails: "Sega - Mega Drive - Genesis", Dir: "megadrive", Name: "Sega Mega Drive / Genesis",
-		Cores:      []string{"genesis_plus_gx"},
-		Extensions: []string{".md", ".gen", ".bin", ".smd"},
-		Queries:    []string{"Sega Mega Drive Genesis", "Mega Drive"},
+		slug:       "genesis",
+		thumbnails: "Sega - Mega Drive - Genesis", dir: "megadrive", name: "Sega Mega Drive / Genesis",
+		cores:      []string{"genesis_plus_gx"},
+		extensions: []string{".md", ".gen", ".bin", ".smd"},
+		queries:    []string{"Sega Mega Drive Genesis", "Mega Drive"},
 	},
 	{
-		Slug:       "n64",
-		Thumbnails: "Nintendo - Nintendo 64", Name: "Nintendo 64",
-		Cores:      []string{"mupen64plus_next", "parallel_n64"},
-		Extensions: []string{".n64", ".z64", ".v64", ".u1", ".ndd"},
-		Queries:    []string{"Nintendo 64", "N64"},
+		slug:       "n64",
+		thumbnails: "Nintendo - Nintendo 64", name: "Nintendo 64",
+		cores:      []string{"mupen64plus_next", "parallel_n64"},
+		extensions: []string{".n64", ".z64", ".v64", ".u1", ".ndd"},
+		queries:    []string{"Nintendo 64", "N64"},
 	},
 	{
-		Slug:       "nds",
-		Thumbnails: "Nintendo - Nintendo DS", Name: "Nintendo DS",
-		Cores:      []string{"melonds", "desmume"},
-		Extensions: []string{".nds", ".dsi"},
-		Queries:    []string{"Nintendo DS", "NDS"},
+		slug:       "nds",
+		thumbnails: "Nintendo - Nintendo DS", name: "Nintendo DS",
+		cores:      []string{"melonds", "desmume"},
+		extensions: []string{".nds", ".dsi"},
+		queries:    []string{"Nintendo DS", "NDS"},
 	},
 	{
-		Slug:       "psx",
-		Thumbnails: "Sony - PlayStation", Name: "Sony PlayStation",
-		Cores:      []string{"pcsx_rearmed", "mednafen_psx_hw"},
-		Extensions: []string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"},
-		Queries:    []string{"Sony PlayStation", "PlayStation"},
+		slug:       "psx",
+		thumbnails: "Sony - PlayStation", name: "Sony PlayStation",
+		cores:      []string{"pcsx_rearmed", "mednafen_psx_hw"},
+		extensions: []string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"},
+		queries:    []string{"Sony PlayStation", "PlayStation"},
 	},
 	{
-		Slug: "ps2", Name: "Sony PlayStation 2",
-		Cores:      []string{"pcsx2"},
-		Extensions: []string{".iso", ".chd", ".bin", ".m3u"},
-		Queries:    []string{"Sony PlayStation 2", "PlayStation 2"},
+		slug: "ps2", name: "Sony PlayStation 2",
+		cores:      []string{"pcsx2"},
+		extensions: []string{".iso", ".chd", ".bin", ".m3u"},
+		queries:    []string{"Sony PlayStation 2", "PlayStation 2"},
 	},
 	{
-		Slug:       "psp",
-		Thumbnails: "Sony - PlayStation Portable", Name: "Sony PlayStation Portable",
-		Cores:      []string{"ppsspp"},
-		Extensions: []string{".iso", ".cso", ".pbp", ".chd"},
-		Queries:    []string{"Sony PlayStation Portable", "PSP"},
+		slug:       "psp",
+		thumbnails: "Sony - PlayStation Portable", name: "Sony PlayStation Portable",
+		cores:      []string{"ppsspp"},
+		extensions: []string{".iso", ".cso", ".pbp", ".chd"},
+		queries:    []string{"Sony PlayStation Portable", "PSP"},
 	},
 	{
-		Slug:       "ngc",
-		Dir:        "gamecube",
-		Thumbnails: "Nintendo - GameCube", Name: "Nintendo GameCube",
-		Cores:      []string{"dolphin"},
-		Extensions: []string{".iso", ".gcm", ".rvz", ".wbfs"},
-		Queries:    []string{"Nintendo GameCube", "GameCube"},
+		slug:       "ngc",
+		dir:        "gamecube",
+		thumbnails: "Nintendo - GameCube", name: "Nintendo GameCube",
+		cores:      []string{"dolphin"},
+		extensions: []string{".iso", ".gcm", ".rvz", ".wbfs"},
+		queries:    []string{"Nintendo GameCube", "GameCube"},
 	},
 	{
-		Slug:       "wii",
-		Thumbnails: "Nintendo - Wii", Name: "Nintendo Wii",
-		Cores:      []string{"dolphin"},
-		Extensions: []string{".wbfs", ".iso", ".rvz"},
-		Queries:    []string{"Nintendo Wii"},
+		slug:       "wii",
+		thumbnails: "Nintendo - Wii", name: "Nintendo Wii",
+		cores:      []string{"dolphin"},
+		extensions: []string{".wbfs", ".iso", ".rvz"},
+		queries:    []string{"Nintendo Wii"},
 	},
 	{
-		Slug:       "n3ds",
-		Dir:        "3ds",
-		Thumbnails: "Nintendo - Nintendo 3DS", Name: "Nintendo 3DS",
-		Cores:      []string{"azahar"},
-		Extensions: []string{".3ds", ".cia", ".cci"},
-		Queries:    []string{"Nintendo 3DS", "3DS"},
+		slug:       "n3ds",
+		dir:        "3ds",
+		thumbnails: "Nintendo - Nintendo 3DS", name: "Nintendo 3DS",
+		cores:      []string{"azahar"},
+		extensions: []string{".3ds", ".cia", ".cci"},
+		queries:    []string{"Nintendo 3DS", "3DS"},
 	},
 	{
-		Slug:       "saturn",
-		Thumbnails: "Sega - Saturn", Name: "Sega Saturn",
-		Cores:      []string{"yabause"},
-		Extensions: []string{".cue", ".bin", ".mds", ".chd", ".m3u"},
-		Queries:    []string{"Sega Saturn", "Saturn"},
+		slug:       "saturn",
+		thumbnails: "Sega - Saturn", name: "Sega Saturn",
+		cores:      []string{"yabause"},
+		extensions: []string{".cue", ".bin", ".mds", ".chd", ".m3u"},
+		queries:    []string{"Sega Saturn", "Saturn"},
 	},
 	{
-		Slug:       "dc",
-		Dir:        "dreamcast",
-		Thumbnails: "Sega - Dreamcast", Name: "Sega Dreamcast",
-		Cores:      []string{"flycast"},
-		Extensions: []string{".chd", ".gdi", ".cue", ".iso", ".m3u"},
-		Queries:    []string{"Sega Dreamcast", "Dreamcast"},
+		slug:       "dc",
+		dir:        "dreamcast",
+		thumbnails: "Sega - Dreamcast", name: "Sega Dreamcast",
+		cores:      []string{"flycast"},
+		extensions: []string{".chd", ".gdi", ".cue", ".iso", ".m3u"},
+		queries:    []string{"Sega Dreamcast", "Dreamcast"},
 	},
 	{
-		Slug: "switch", Name: "Nintendo Switch",
-		Cores:      []string{"yuzu", "ryujinx"},
-		Extensions: []string{".nsp", ".xci", ".nsz"},
-		Queries:    []string{"Nintendo Switch"},
+		slug: "switch", name: "Nintendo Switch",
+		cores:      []string{"yuzu", "ryujinx"},
+		extensions: []string{".nsp", ".xci", ".nsz"},
+		queries:    []string{"Nintendo Switch"},
 	},
 	{
-		Slug: "psvita", Name: "Sony PlayStation Vita",
-		Cores:      []string{"vita3k"},
-		Extensions: []string{".vpkg"},
-		Queries:    []string{"Sony PlayStation Vita", "PS Vita"},
+		slug: "psvita", name: "Sony PlayStation Vita",
+		cores:      []string{"vita3k"},
+		extensions: []string{".vpkg"},
+		queries:    []string{"Sony PlayStation Vita", "PS Vita"},
 	},
 	{
-		Slug: "arcade", Dir: "fbneo", Name: "Arcade",
-		Cores:      []string{"fbneo", "mame2003_plus"},
-		Extensions: []string{".zip", ".7z"},
-		Queries:    []string{"MAME arcade", "FBNeo"},
+		slug: "arcade", dir: "fbneo", name: "Arcade",
+		cores:      []string{"fbneo", "mame2003_plus"},
+		extensions: []string{".zip", ".7z"},
+		queries:    []string{"MAME arcade", "FBNeo"},
 	},
 	{
-		Slug:       "atari2600",
-		Thumbnails: "Atari - 2600", Name: "Atari 2600",
-		Cores:      []string{"stella2014"},
-		Extensions: []string{".a26", ".bin"},
-		Queries:    []string{"Atari 2600"},
+		slug:       "atari2600",
+		thumbnails: "Atari - 2600", name: "Atari 2600",
+		cores:      []string{"stella2014"},
+		extensions: []string{".a26", ".bin"},
+		queries:    []string{"Atari 2600"},
 	},
 	{
-		Slug:       "lynx",
-		Thumbnails: "Atari - Lynx", Name: "Atari Lynx",
-		Cores:      []string{"handy"},
-		Extensions: []string{".lnx", ".lyx"},
-		Queries:    []string{"Atari Lynx"},
+		slug:       "lynx",
+		thumbnails: "Atari - Lynx", name: "Atari Lynx",
+		cores:      []string{"handy"},
+		extensions: []string{".lnx", ".lyx"},
+		queries:    []string{"Atari Lynx"},
 	},
 	{
-		Slug: "ngage", Name: "Nokia N-Gage",
-		Cores:      []string{"eka2l1"},
-		Extensions: []string{".ngage", ".vpl"},
-		Queries:    []string{"Nokia N-Gage"},
+		slug: "ngage", name: "Nokia N-Gage",
+		cores:      []string{"eka2l1"},
+		extensions: []string{".ngage", ".vpl"},
+		queries:    []string{"Nokia N-Gage"},
 	},
 }
 
-// Platforms returns every supported platform.
 func Platforms() []Platform {
 	out := make([]Platform, len(platforms))
 	copy(out, platforms)
 	return out
 }
 
-// PlatformBySlug returns the platform with the given slug.
 func PlatformBySlug(slug string) (Platform, bool) {
 	for _, p := range platforms {
-		if p.Slug == slug {
+		if p.slug == slug {
 			return p, true
 		}
 	}
 	return Platform{}, false
 }
 
-// PlatformByDir returns the platform whose library folder is dir, which may be
-// the canonical slug or an alias folder name such as "megadrive".
 func PlatformByDir(dir string) (Platform, bool) {
 	for _, p := range platforms {
-		if p.Dir == dir || p.Slug == dir {
+		if p.dir == dir || p.slug == dir {
 			return p, true
 		}
 	}
@@ -240,6 +263,13 @@ func PlatformByDir(dir string) (Platform, bool) {
 }
 
 type PlatformCount struct {
-	Platform
-	Count int
+	platform Platform
+	count    int
 }
+
+func NewPlatformCount(platform Platform, count int) PlatformCount {
+	return PlatformCount{platform: platform, count: count}
+}
+
+func (p PlatformCount) Platform() Platform { return p.platform }
+func (p PlatformCount) Count() int         { return p.count }
