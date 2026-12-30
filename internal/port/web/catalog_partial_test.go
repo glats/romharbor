@@ -52,7 +52,7 @@ func newPartialCatalogHandler(t *testing.T, sources ...adapter.RomSource) http.H
 }
 
 func answeredGame() partialSource {
-	return partialSource{name: "healthy", games: []rom.Game{{ID: "fixture:1", Platform: "snes", Title: "Answered"}}}
+	return partialSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("fixture:1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Answered"))}}
 }
 
 func brokenSource() partialSource {

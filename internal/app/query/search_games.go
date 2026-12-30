@@ -35,13 +35,13 @@ func (q searchGamesQuery) Handle(ctx context.Context, query SearchGames) (rom.Ga
 		return rom.GamePage{}, listingErr
 	}
 	found, searchErr := q.listings.SearchSources(ctx, query.Text, query.Platform)
-	if listingErr != nil && len(found.Games) == 0 {
+	if listingErr != nil && len(found.Games()) == 0 {
 		return rom.GamePage{}, listingErr
 	}
-	if searchErr != nil && len(listing.Games) == 0 {
+	if searchErr != nil && len(listing.Games()) == 0 {
 		return rom.GamePage{}, searchErr
 	}
-	games := rom.FilterByTitle(rom.MergeGames(listing.Games, found.Games), query.Text)
-	failed := append(append([]string(nil), listing.FailedSources...), found.FailedSources...)
-	return rom.GamePage{Games: rom.Page(preferCompatible(games, query.Platform), query.Offset, query.Limit), FailedSources: failed}, nil
+	games := rom.FilterByTitle(rom.MergeGames(listing.Games(), found.Games()), query.Text)
+	failed := append(append([]string(nil), listing.FailedSources()...), found.FailedSources()...)
+	return rom.NewGamePage(rom.Page(preferCompatible(games, query.Platform), query.Offset, query.Limit), failed), nil
 }

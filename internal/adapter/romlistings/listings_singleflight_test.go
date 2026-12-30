@@ -35,7 +35,7 @@ func (s *blockingSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, e
 }
 
 func TestConcurrentColdListingAsksTheSourcesOnce(t *testing.T) {
-	source := &blockingSource{games: []rom.Game{{ID: "g", Title: "G"}}, release: make(chan struct{})}
+	source := &blockingSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}, release: make(chan struct{})}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
 
 	const callers = 8
@@ -67,7 +67,7 @@ func TestConcurrentColdListingAsksTheSourcesOnce(t *testing.T) {
 		if errs[i] != nil {
 			t.Fatalf("caller %d error = %v", i, errs[i])
 		}
-		if len(pages[i].Games) != 1 || pages[i].Games[0].ID != "g" {
+		if len(pages[i].Games()) != 1 || pages[i].Games()[0].ID() != "g" {
 			t.Fatalf("caller %d = %+v, want the leader's listing", i, pages[i])
 		}
 	}

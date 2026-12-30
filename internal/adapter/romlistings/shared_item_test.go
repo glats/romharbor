@@ -24,7 +24,7 @@ func TestAnItemSharedByTwoPlatformsResolvesByTheFileExtension(t *testing.T) {
 	source.Sets = map[string][]string{"nes": {"shared"}, "snes": {"shared"}}
 	listings := romlistings.NewListings([]adapter.RomSource{source}, romcache.New(t.TempDir()), time.Hour)
 	game, found, err := listings.Game(context.Background(), "archive.org:shared/folder/Game.sfc")
-	if err != nil || !found || game.Platform != "snes" {
+	if err != nil || !found || game.Platform() != "snes" {
 		t.Fatalf("game=%+v found=%v error=%v", game, found, err)
 	}
 }

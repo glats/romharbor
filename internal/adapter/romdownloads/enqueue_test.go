@@ -18,17 +18,17 @@ func TestTheEnqueuerQueuesTheJobWithoutRunningIt(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 
 	require.NoError(t, err)
-	assert.Equal(t, "1", job.ID)
-	assert.Equal(t, rom.JobQueued, job.Status)
-	assert.Equal(t, "Title a", job.Title)
-	assert.Equal(t, int64(100), job.Total)
+	assert.Equal(t, "1", job.ID())
+	assert.Equal(t, rom.JobQueued, job.Status())
+	assert.Equal(t, "Title a", job.Title())
+	assert.Equal(t, int64(100), job.Total())
 
 	time.Sleep(100 * time.Millisecond)
-	queued, found, err := store.Get(context.Background(), job.ID)
+	queued, found, err := store.Get(context.Background(), job.ID())
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, rom.JobQueued, queued.Status, "the web server does not run the download")
-	assert.Zero(t, queued.Downloaded)
+	assert.Equal(t, rom.JobQueued, queued.Status(), "the web server does not run the download")
+	assert.Zero(t, queued.Downloaded())
 }
 
 func TestTheEnqueuerRefusesToQueueAfterItsShutdown(t *testing.T) {
@@ -54,5 +54,5 @@ func TestTheEnqueuerKeepsTheJobOfAnActiveGame(t *testing.T) {
 	second, err := enqueuer.Start(context.Background(), gameRequest("a"))
 
 	require.NoError(t, err)
-	assert.Equal(t, first.ID, second.ID)
+	assert.Equal(t, first.ID(), second.ID())
 }

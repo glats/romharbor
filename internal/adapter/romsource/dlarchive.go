@@ -147,27 +147,27 @@ func (d *DlArchive) Search(ctx context.Context, q rom.Query) ([]rom.Game, error)
 	var games []rom.Game
 	for _, item := range index {
 		slug, ok := dlArchiveFolderPlatform(item.Folder)
-		if !ok || (q.Platform != "" && slug != q.Platform) {
+		if !ok || (q.Platform() != "" && slug != q.Platform()) {
 			continue
 		}
 		title := rom.CleanTitle(item.Filename)
-		games = append(games, rom.Game{
-			ID:       dlArchiveIDPrefix + item.Id,
-			Source:   "dlarchive",
-			Platform: slug,
-			Title:    title,
-			Region:   rom.RegionOf(title),
-			Size:     item.Size,
-			PageURL:  d.BaseURL + "/?id=" + url.QueryEscape(item.Id),
-			Files: []rom.File{{
-				Name:    item.Filename,
-				Size:    item.Size,
-				URL:     item.DownloadUrl,
-				Archive: rom.IsArchive(item.Filename),
-			}},
-		})
+		games = append(games, rom.NewGame(
+			rom.WithGameID(dlArchiveIDPrefix+item.Id),
+			rom.WithGameSource("dlarchive"),
+			rom.WithGamePlatform(slug),
+			rom.WithGameTitle(title),
+			rom.WithGameRegion(rom.RegionOf(title)),
+			rom.WithGameSize(item.Size),
+			rom.WithGamePageURL(d.BaseURL+"/?id="+url.QueryEscape(item.Id)),
+			rom.WithGameFiles([]rom.File{rom.NewFile(
+				rom.WithFileName(item.Filename),
+				rom.WithFileSize(item.Size),
+				rom.WithFileURL(item.DownloadUrl),
+				rom.WithFileArchive(rom.IsArchive(item.Filename)),
+			)}),
+		))
 	}
-	return rom.Page(rom.FilterByTitle(games, q.Text), q.Offset, q.Limit), nil
+	return rom.Page(rom.FilterByTitle(games, q.Text()), q.Offset(), q.Limit()), nil
 }
 
 // items returns the index, fetching it when it is missing or stale.

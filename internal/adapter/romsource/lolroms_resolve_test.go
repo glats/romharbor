@@ -16,16 +16,16 @@ func TestLolRomsResolvesAGameFromItsIDWithoutTheNetwork(t *testing.T) {
 	}))
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
-	found, err := source.Search(context.Background(), rom.Query{Text: "mario"})
+	found, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario")))
 	server.Close()
 	if err != nil || len(found) != 1 {
 		t.Fatalf("search = %+v, %v", found, err)
 	}
 
-	got, ok := source.ResolveGame(found[0].ID)
+	got, ok := source.ResolveGame(found[0].ID())
 
 	if !ok || !reflect.DeepEqual(got, found[0]) {
-		t.Fatalf("ResolveGame(%q) = %+v, %v; want the searched game %+v", found[0].ID, got, ok, found[0])
+		t.Fatalf("ResolveGame(%q) = %+v, %v; want the searched game %+v", found[0].ID(), got, ok, found[0])
 	}
 }
 

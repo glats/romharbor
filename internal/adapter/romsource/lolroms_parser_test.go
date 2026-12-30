@@ -38,12 +38,12 @@ func lolRomsRows(t *testing.T, source *LolRoms, games []rom.Game) []string {
 	t.Helper()
 	rows := make([]string, 0, len(games))
 	for _, game := range games {
-		href := strings.TrimPrefix(game.PageURL, source.BaseURL)
-		if game.Source != "lolroms" || game.ID != "lolroms:"+href || len(game.Files) != 1 ||
-			game.Files[0].URL != game.PageURL || !game.Files[0].Archive {
+		href := strings.TrimPrefix(game.PageURL(), source.BaseURL)
+		if game.Source() != "lolroms" || game.ID() != "lolroms:"+href || len(game.Files()) != 1 ||
+			game.Files()[0].URL() != game.PageURL() || !game.Files()[0].Archive() {
 			t.Errorf("inconsistent game: %+v", game)
 		}
-		rows = append(rows, strings.Join([]string{game.Platform, game.Title, game.Region, href}, "|"))
+		rows = append(rows, strings.Join([]string{game.Platform(), game.Title(), game.Region(), href}, "|"))
 	}
 	return rows
 }
@@ -58,7 +58,7 @@ func assertLolRomsRows(t *testing.T, got, want []string) {
 func TestLolRomsParsesAnchorMarkupVariants(t *testing.T) {
 	source := newLolRomsSource(t, serveLolRomsFixture(t, "markup_variants.html"))
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "super", Limit: 10})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("super"), rom.WithQueryLimit(10)))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestLolRomsParsesAnchorMarkupVariants(t *testing.T) {
 func TestLolRomsIgnoresAnchorsOutsideMarkup(t *testing.T) {
 	source := newLolRomsSource(t, serveLolRomsFixture(t, "non_anchor_markup.html"))
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "game", Limit: 10})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryLimit(10)))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestLolRomsFiltersAndPaginates(t *testing.T) {
 	}{
 		{
 			name:  "all platforms in document order without duplicates",
-			query: rom.Query{Text: "game", Limit: 10},
+			query: rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryLimit(10)),
 			want: []string{
 				"gba|Metroid Fusion (USA)|usa|/Nintendo/Game%20Boy%20Advance/Metroid%20Fusion%20(USA).7z",
 				"gba|Pokemon Emerald (Europe)|europe|/Nintendo/Game%20Boy%20Advance/Pokemon%20Emerald%20(Europe).zip",
@@ -105,7 +105,7 @@ func TestLolRomsFiltersAndPaginates(t *testing.T) {
 		},
 		{
 			name:  "platform filter",
-			query: rom.Query{Text: "game", Platform: "gba", Limit: 10},
+			query: rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gba"), rom.WithQueryLimit(10)),
 			want: []string{
 				"gba|Metroid Fusion (USA)|usa|/Nintendo/Game%20Boy%20Advance/Metroid%20Fusion%20(USA).7z",
 				"gba|Pokemon Emerald (Europe)|europe|/Nintendo/Game%20Boy%20Advance/Pokemon%20Emerald%20(Europe).zip",
@@ -114,14 +114,14 @@ func TestLolRomsFiltersAndPaginates(t *testing.T) {
 		},
 		{
 			name:  "offset and limit select a page",
-			query: rom.Query{Text: "game", Platform: "gba", Offset: 1, Limit: 1},
+			query: rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gba"), rom.WithQueryOffset(1), rom.WithQueryLimit(1)),
 			want: []string{
 				"gba|Pokemon Emerald (Europe)|europe|/Nintendo/Game%20Boy%20Advance/Pokemon%20Emerald%20(Europe).zip",
 			},
 		},
 		{
 			name:  "offset past the last result is empty",
-			query: rom.Query{Text: "game", Platform: "gba", Offset: 5, Limit: 10},
+			query: rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gba"), rom.WithQueryOffset(5), rom.WithQueryLimit(10)),
 			want:  nil,
 		},
 	}
@@ -143,7 +143,7 @@ func TestLolRomsSendsSearchRequest(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 	})
 
-	if _, err := source.Search(context.Background(), rom.Query{Text: "super mario"}); err != nil {
+	if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("super mario"))); err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	var req *http.Request
@@ -172,7 +172,7 @@ func TestLolRomsRejectsEmptySearchWithoutRequest(t *testing.T) {
 		requests <- r
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "snes"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes")))
 	if err == nil {
 		t.Fatal("empty search term was accepted")
 	}
@@ -191,7 +191,7 @@ func TestLolRomsReportsErrorStatus(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "super mario"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("super mario")))
 	if err == nil || !strings.Contains(err.Error(), "503") {
 		t.Fatalf("err = %v, want a 503 status error", err)
 	}
@@ -205,7 +205,7 @@ func TestLolRomsHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	games, err := source.Search(ctx, rom.Query{Text: "super mario"})
+	games, err := source.Search(ctx, rom.NewQuery(rom.WithQueryText("super mario")))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -222,7 +222,7 @@ func TestLolRomsBoundsResponseBody(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "game", Limit: 10})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryLimit(10)))
 	if !errors.Is(err, errBodyTooLarge) {
 		t.Fatalf("err = %v, want errBodyTooLarge", err)
 	}

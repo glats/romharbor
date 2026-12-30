@@ -75,10 +75,10 @@ func newJobStore(t *testing.T) (*JobStore, *clock, string) {
 }
 
 func installRequest(id string) rom.InstallRequest {
-	file := rom.File{Name: id + ".zip", Size: 1000, MD5: "abc", URL: "https://files.invalid/" + id + ".zip", Archive: true}
-	game := rom.Game{ID: id, Source: "fixture", Platform: "nes", Title: "Title " + id, Files: []rom.File{file}}
+	file := rom.NewFile(rom.WithFileName(id+".zip"), rom.WithFileSize(1000), rom.WithFileMD5("abc"), rom.WithFileURL("https://files.invalid/"+id+".zip"), rom.WithFileArchive(true))
+	game := rom.NewGame(rom.WithGameID(id), rom.WithGameSource("fixture"), rom.WithGamePlatform("nes"), rom.WithGameTitle("Title "+id), rom.WithGameFiles([]rom.File{file}))
 	platform, _ := rom.PlatformBySlug("nes")
-	return rom.InstallRequest{Game: game, File: file, Platform: platform}
+	return rom.NewInstallRequest(game, file, platform)
 }
 
 func mustEnqueue(t *testing.T, store *JobStore, id string) rom.Job {
@@ -94,8 +94,8 @@ func TestEnqueueStoresAQueuedJobWithAStoreGeneratedID(t *testing.T) {
 	first := mustEnqueue(t, store, "a")
 	second := mustEnqueue(t, store, "b")
 
-	assert.Equal(t, rom.Job{ID: "1", GameID: "a", Title: "Title a", Status: rom.JobQueued, Total: 1000, Started: clk.Now()}, first)
-	assert.Equal(t, "2", second.ID)
+	assert.Equal(t, rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("a"), rom.WithJobTitle("Title a"), rom.WithJobStatus(rom.JobQueued), rom.WithJobTotal(1000), rom.WithJobStarted(clk.Now())), first)
+	assert.Equal(t, "2", second.ID())
 	got, ok, err := store.Get(context.Background(), "1")
 	require.NoError(t, err)
 	assert.True(t, ok)
@@ -108,19 +108,19 @@ func TestEnqueueReturnsTheActiveJobOfTheSameGame(t *testing.T) {
 	first := mustEnqueue(t, store, "a")
 
 	again := mustEnqueue(t, store, "a")
-	assert.Equal(t, first.ID, again.ID)
+	assert.Equal(t, first.ID(), again.ID())
 
 	claim, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
 	running := mustEnqueue(t, store, "a")
-	assert.Equal(t, claim.Job.ID, running.ID)
-	assert.Equal(t, rom.JobRunning, running.Status)
+	assert.Equal(t, claim.Job().ID(), running.ID())
+	assert.Equal(t, rom.JobRunning, running.Status())
 
-	require.NoError(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/lib/a.nes", Size: 10}))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)))
 	next := mustEnqueue(t, store, "a")
-	assert.NotEqual(t, first.ID, next.ID)
-	assert.Equal(t, rom.JobQueued, next.Status)
+	assert.NotEqual(t, first.ID(), next.ID())
+	assert.Equal(t, rom.JobQueued, next.Status())
 	jobs, err := store.List(ctx)
 	require.NoError(t, err)
 	assert.Len(t, jobs, 2)
@@ -139,11 +139,11 @@ func TestClaimTakesTheOldestDueJobAndReturnsItsRequest(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, "1", claim.Job.ID)
-	assert.Equal(t, rom.JobRunning, claim.Job.Status)
-	assert.Equal(t, 1, claim.Attempt)
-	assert.Equal(t, installRequest("a"), claim.Request)
-	assert.Equal(t, clk.Now(), claim.Job.Started)
+	assert.Equal(t, "1", claim.Job().ID())
+	assert.Equal(t, rom.JobRunning, claim.Job().Status())
+	assert.Equal(t, 1, claim.Attempt())
+	assert.Equal(t, installRequest("a"), claim.Request())
+	assert.Equal(t, clk.Now(), claim.Job().Started())
 }
 
 func TestClaimSkipsJobsScheduledInTheFuture(t *testing.T) {
@@ -152,7 +152,7 @@ func TestClaimSkipsJobsScheduledInTheFuture(t *testing.T) {
 	mustEnqueue(t, store, "a")
 	claim, _, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
-	require.NoError(t, store.Retry(ctx, claim.Lease, errors.New("boom"), clk.Now().Add(time.Minute)))
+	require.NoError(t, store.Retry(ctx, claim.Lease(), errors.New("boom"), clk.Now().Add(time.Minute)))
 
 	_, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
@@ -162,8 +162,8 @@ func TestClaimSkipsJobsScheduledInTheFuture(t *testing.T) {
 	retried, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, 2, retried.Attempt)
-	assert.Empty(t, retried.Job.Error, "the new attempt clears the previous error")
+	assert.Equal(t, 2, retried.Attempt())
+	assert.Empty(t, retried.Job().ErrorMessage(), "the new attempt clears the previous error")
 }
 
 func TestConcurrentClaimsNeverShareAJob(t *testing.T) {
@@ -184,7 +184,7 @@ func TestConcurrentClaimsNeverShareAJob(t *testing.T) {
 			assert.NoError(t, err)
 			if ok {
 				mu.Lock()
-				claimed[claim.Job.ID]++
+				claimed[claim.Job().ID()]++
 				mu.Unlock()
 			}
 		})
@@ -205,22 +205,22 @@ func TestHeartbeatRecordsProgressAndRenewsTheLease(t *testing.T) {
 	require.NoError(t, err)
 
 	clk.Advance(8 * time.Second)
-	lease, err := store.Heartbeat(ctx, claim.Lease, 400, 0, 10*time.Second)
+	lease, err := store.Heartbeat(ctx, claim.Lease(), 400, 0, 10*time.Second)
 	require.NoError(t, err)
 	clk.Advance(8 * time.Second)
 
 	recovered, err := store.Recover(ctx)
 	require.NoError(t, err)
 	assert.Zero(t, recovered, "the renewed lease is still valid")
-	got, _, err := store.Get(ctx, claim.Job.ID)
+	got, _, err := store.Get(ctx, claim.Job().ID())
 	require.NoError(t, err)
-	assert.EqualValues(t, 400, got.Downloaded)
-	assert.EqualValues(t, 1000, got.Total, "a zero total keeps the known size")
+	assert.EqualValues(t, 400, got.Downloaded())
+	assert.EqualValues(t, 1000, got.Total(), "a zero total keeps the known size")
 
 	_, err = store.Heartbeat(ctx, lease, 600, 2000, 10*time.Second)
 	require.NoError(t, err)
-	got, _, _ = store.Get(ctx, claim.Job.ID)
-	assert.EqualValues(t, 2000, got.Total)
+	got, _, _ = store.Get(ctx, claim.Job().ID())
+	assert.EqualValues(t, 2000, got.Total())
 }
 
 func TestOutcomesCloseTheJob(t *testing.T) {
@@ -234,35 +234,35 @@ func TestOutcomesCloseTheJob(t *testing.T) {
 		claim, ok, err := store.Claim(ctx, time.Minute)
 		require.NoError(t, err)
 		require.True(t, ok)
-		claims[claim.Job.GameID] = claim
+		claims[claim.Job().GameID()] = claim
 	}
 	clk.Advance(time.Second)
 
-	require.NoError(t, store.Complete(ctx, claims["done"].Lease, rom.InstallResult{Path: "/lib/done.nes", Size: 4096}))
-	require.NoError(t, store.Fail(ctx, claims["failed"].Lease, errors.New("checksum mismatch")))
-	require.NoError(t, store.Retry(ctx, claims["retry"].Lease, errors.New("timeout"), clk.Now().Add(time.Hour)))
-	require.NoError(t, store.Release(ctx, claims["release"].Lease))
+	require.NoError(t, store.Complete(ctx, claims["done"].Lease(), rom.NewInstallResult("/lib/done.nes", 4096, false, false)))
+	require.NoError(t, store.Fail(ctx, claims["failed"].Lease(), errors.New("checksum mismatch")))
+	require.NoError(t, store.Retry(ctx, claims["retry"].Lease(), errors.New("timeout"), clk.Now().Add(time.Hour)))
+	require.NoError(t, store.Release(ctx, claims["release"].Lease()))
 
-	done, _, _ := store.Get(ctx, claims["done"].Job.ID)
-	assert.Equal(t, rom.JobDone, done.Status)
-	assert.Equal(t, "/lib/done.nes", done.Path)
-	assert.EqualValues(t, 4096, done.Total)
-	assert.Equal(t, clk.Now(), done.Finished)
-	failed, _, _ := store.Get(ctx, claims["failed"].Job.ID)
-	assert.Equal(t, rom.JobFailed, failed.Status)
-	assert.Equal(t, "checksum mismatch", failed.Error)
-	assert.Equal(t, clk.Now(), failed.Finished)
-	retry, _, _ := store.Get(ctx, claims["retry"].Job.ID)
-	assert.Equal(t, rom.JobQueued, retry.Status)
-	assert.Equal(t, "timeout", retry.Error)
-	released, _, _ := store.Get(ctx, claims["release"].Job.ID)
-	assert.Equal(t, rom.JobQueued, released.Status)
+	done, _, _ := store.Get(ctx, claims["done"].Job().ID())
+	assert.Equal(t, rom.JobDone, done.Status())
+	assert.Equal(t, "/lib/done.nes", done.Path())
+	assert.EqualValues(t, 4096, done.Total())
+	assert.Equal(t, clk.Now(), done.Finished())
+	failed, _, _ := store.Get(ctx, claims["failed"].Job().ID())
+	assert.Equal(t, rom.JobFailed, failed.Status())
+	assert.Equal(t, "checksum mismatch", failed.ErrorMessage())
+	assert.Equal(t, clk.Now(), failed.Finished())
+	retry, _, _ := store.Get(ctx, claims["retry"].Job().ID())
+	assert.Equal(t, rom.JobQueued, retry.Status())
+	assert.Equal(t, "timeout", retry.ErrorMessage())
+	released, _, _ := store.Get(ctx, claims["release"].Job().ID())
+	assert.Equal(t, rom.JobQueued, released.Status())
 
 	again, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok, "the released job is immediately claimable")
-	assert.Equal(t, claims["release"].Job.ID, again.Job.ID)
-	assert.Equal(t, 1, again.Attempt, "a release does not count as an attempt")
+	assert.Equal(t, claims["release"].Job().ID(), again.Job().ID())
+	assert.Equal(t, 1, again.Attempt(), "a release does not count as an attempt")
 }
 
 func TestFinishedJobsRejectLateUpdatesWithALostLease(t *testing.T) {
@@ -270,20 +270,20 @@ func TestFinishedJobsRejectLateUpdatesWithALostLease(t *testing.T) {
 	ctx := context.Background()
 	mustEnqueue(t, store, "a")
 	claim, _, _ := store.Claim(ctx, time.Minute)
-	require.NoError(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/lib/a.nes", Size: 10}))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)))
 
-	_, err := store.Heartbeat(ctx, claim.Lease, 1, 1, time.Minute)
+	_, err := store.Heartbeat(ctx, claim.Lease(), 1, 1, time.Minute)
 	assert.ErrorIs(t, err, rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/lib/b.nes", Size: 20}), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Retry(ctx, claim.Lease, errors.New("late"), time.Now()), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Fail(ctx, claim.Lease, errors.New("late")), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Release(ctx, claim.Lease), rom.ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/b.nes", 20, false, false)), rom.ErrLeaseLost)
+	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), time.Now()), rom.ErrLeaseLost)
+	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), rom.ErrLeaseLost)
+	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), rom.ErrLeaseLost)
 
-	got, _, _ := store.Get(ctx, claim.Job.ID)
-	assert.Equal(t, rom.JobDone, got.Status)
-	assert.Empty(t, got.Error)
-	assert.EqualValues(t, 10, got.Total)
-	assert.Equal(t, "/lib/a.nes", got.Path)
+	got, _, _ := store.Get(ctx, claim.Job().ID())
+	assert.Equal(t, rom.JobDone, got.Status())
+	assert.Empty(t, got.ErrorMessage())
+	assert.EqualValues(t, 10, got.Total())
+	assert.Equal(t, "/lib/a.nes", got.Path())
 }
 
 func TestRecoverRequeuesExpiredLeasesOnly(t *testing.T) {
@@ -299,14 +299,14 @@ func TestRecoverRequeuesExpiredLeasesOnly(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, recovered)
-	got, _, _ := store.Get(ctx, stale.Job.ID)
-	assert.Equal(t, rom.JobQueued, got.Status)
-	other, _, _ := store.Get(ctx, live.Job.ID)
-	assert.Equal(t, rom.JobRunning, other.Status)
+	got, _, _ := store.Get(ctx, stale.Job().ID())
+	assert.Equal(t, rom.JobQueued, got.Status())
+	other, _, _ := store.Get(ctx, live.Job().ID())
+	assert.Equal(t, rom.JobRunning, other.Status())
 	again, ok, _ := store.Claim(ctx, time.Minute)
 	require.True(t, ok)
-	assert.Equal(t, stale.Job.ID, again.Job.ID)
-	assert.Equal(t, 2, again.Attempt)
+	assert.Equal(t, stale.Job().ID(), again.Job().ID())
+	assert.Equal(t, 2, again.Attempt())
 }
 
 func TestJobsSurviveReopeningTheDatabase(t *testing.T) {
@@ -314,7 +314,7 @@ func TestJobsSurviveReopeningTheDatabase(t *testing.T) {
 	ctx := context.Background()
 	mustEnqueue(t, store, "a")
 	claim, _, _ := store.Claim(ctx, 10*time.Second)
-	_, err := store.Heartbeat(ctx, claim.Lease, 300, 1000, 10*time.Second)
+	_, err := store.Heartbeat(ctx, claim.Lease(), 300, 1000, 10*time.Second)
 	require.NoError(t, err)
 
 	db, err := Open(t.Context(), path)
@@ -327,13 +327,13 @@ func TestJobsSurviveReopeningTheDatabase(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, recovered)
-	got, ok, err := reopened.Get(ctx, claim.Job.ID)
+	got, ok, err := reopened.Get(ctx, claim.Job().ID())
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, rom.JobQueued, got.Status)
-	assert.EqualValues(t, 300, got.Downloaded)
+	assert.Equal(t, rom.JobQueued, got.Status())
+	assert.EqualValues(t, 300, got.Downloaded())
 	next := mustEnqueue(t, reopened, "b")
-	assert.Equal(t, "2", next.ID, "IDs keep increasing after a restart")
+	assert.Equal(t, "2", next.ID(), "IDs keep increasing after a restart")
 }
 
 func TestPruneDropsOldFinishedJobsOnly(t *testing.T) {
@@ -349,11 +349,11 @@ func TestPruneDropsOldFinishedJobsOnly(t *testing.T) {
 		return c
 	}
 	oldDone, oldFailed := claim(), claim()
-	require.NoError(t, store.Complete(ctx, oldDone.Lease, rom.InstallResult{Path: "/x", Size: 1}))
-	require.NoError(t, store.Fail(ctx, oldFailed.Lease, errors.New("x")))
+	require.NoError(t, store.Complete(ctx, oldDone.Lease(), rom.NewInstallResult("/x", 1, false, false)))
+	require.NoError(t, store.Fail(ctx, oldFailed.Lease(), errors.New("x")))
 	clk.Advance(31 * 24 * time.Hour)
 	recent := claim()
-	require.NoError(t, store.Complete(ctx, recent.Lease, rom.InstallResult{Path: "/y", Size: 1}))
+	require.NoError(t, store.Complete(ctx, recent.Lease(), rom.NewInstallResult("/y", 1, false, false)))
 
 	pruned, err := store.Prune(ctx, clk.Now().Add(-30*24*time.Hour))
 
@@ -363,7 +363,7 @@ func TestPruneDropsOldFinishedJobsOnly(t *testing.T) {
 	require.NoError(t, err)
 	var games []string
 	for _, job := range jobs {
-		games = append(games, job.GameID)
+		games = append(games, job.GameID())
 	}
 	assert.Equal(t, []string{"queued", "recent"}, games, "newest first")
 }
@@ -379,8 +379,8 @@ func TestTheJobListReturnsTheLatestRowsOnly(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, jobs, 500)
-	assert.Equal(t, "game-500", jobs[0].GameID, "newest first")
-	assert.Equal(t, "game-001", jobs[499].GameID, "the oldest row of the page is the last one")
+	assert.Equal(t, "game-500", jobs[0].GameID(), "newest first")
+	assert.Equal(t, "game-001", jobs[499].GameID(), "the oldest row of the page is the last one")
 }
 
 func TestListReturnsTheJobFields(t *testing.T) {
@@ -393,11 +393,11 @@ func TestListReturnsTheJobFields(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, jobs, 2)
-	assert.Equal(t, "b", jobs[0].GameID, "newest first")
-	assert.Equal(t, "Title b", jobs[0].Title)
-	assert.Equal(t, rom.JobQueued, jobs[0].Status)
-	assert.EqualValues(t, 1000, jobs[0].Total)
-	assert.Equal(t, clk.Now(), jobs[0].Started)
+	assert.Equal(t, "b", jobs[0].GameID(), "newest first")
+	assert.Equal(t, "Title b", jobs[0].Title())
+	assert.Equal(t, rom.JobQueued, jobs[0].Status())
+	assert.EqualValues(t, 1000, jobs[0].Total())
+	assert.Equal(t, clk.Now(), jobs[0].Started())
 	assert.Equal(t, queued, jobs[1])
 }
 
@@ -422,13 +422,13 @@ func TestJobTimestampsKeepNanosecondsAndTheLocalZone(t *testing.T) {
 	claim, _, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	clk.Advance(1500 * time.Millisecond)
-	require.NoError(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/x", Size: 1}))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
 
-	got, _, err := store.Get(ctx, queued.ID)
+	got, _, err := store.Get(ctx, queued.ID())
 	require.NoError(t, err)
 
-	assert.Equal(t, "2026-11-16T12:00:00.123456789", got.Started.Format("2006-01-02T15:04:05.999999999"))
-	assert.Equal(t, got.Started.Format(time.RFC3339Nano), queued.Started.Format(time.RFC3339Nano))
-	assert.Equal(t, "2026-11-16T12:00:01.623456789", got.Finished.Format("2006-01-02T15:04:05.999999999"))
-	assert.Equal(t, time.Local, got.Started.Location())
+	assert.Equal(t, "2026-11-16T12:00:00.123456789", got.Started().Format("2006-01-02T15:04:05.999999999"))
+	assert.Equal(t, got.Started().Format(time.RFC3339Nano), queued.Started().Format(time.RFC3339Nano))
+	assert.Equal(t, "2026-11-16T12:00:01.623456789", got.Finished().Format("2006-01-02T15:04:05.999999999"))
+	assert.Equal(t, time.Local, got.Started().Location())
 }

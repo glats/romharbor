@@ -98,7 +98,7 @@ func (l *Listings) Count(ctx context.Context, platform string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return len(listing.Games), nil
+	return len(listing.Games()), nil
 }
 
 func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) {
@@ -114,7 +114,7 @@ func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) 
 		if err != nil {
 			return rom.Game{}, false, err
 		}
-		if game, found := gameOfID(listing.Games, id); found {
+		if game, found := gameOfID(listing.Games(), id); found {
 			return game, true, nil
 		}
 	}
@@ -130,7 +130,7 @@ func (l *Listings) knownGame(id string) (rom.Game, bool) {
 		listing, ok := l.listings[p.Slug()]
 		l.mu.RUnlock()
 		if ok {
-			if game, found := gameOfID(listing.Games, id); found {
+			if game, found := gameOfID(listing.Games(), id); found {
 				return game, true
 			}
 		}
@@ -138,7 +138,7 @@ func (l *Listings) knownGame(id string) (rom.Game, bool) {
 		if err != nil {
 			continue
 		}
-		if game, found := gameOfID(stored.Games, id); found {
+		if game, found := gameOfID(stored.Games(), id); found {
 			return game, true
 		}
 	}
@@ -147,7 +147,7 @@ func (l *Listings) knownGame(id string) (rom.Game, bool) {
 
 func gameOfID(games []rom.Game, id string) (rom.Game, bool) {
 	for _, game := range games {
-		if game.ID == id {
+		if game.ID() == id {
 			return game, true
 		}
 	}
@@ -162,7 +162,7 @@ func (l *Listings) listing(ctx context.Context, platform string) (rom.GamePage, 
 	cached, ok := l.listings[platform]
 	l.mu.RUnlock()
 	if ok && l.fresh(cached) {
-		return rom.GamePage{Games: cached.Games}, nil
+		return rom.NewGamePage(cached.Games(), nil), nil
 	}
 	return l.flights.do(ctx, platform, func(ctx context.Context) (rom.GamePage, error) {
 		return l.refresh(ctx, platform)
@@ -180,18 +180,18 @@ func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, 
 		}
 	} else if l.fresh(disk) {
 		l.remember(platform, disk)
-		return rom.GamePage{Games: disk.Games}, nil
+		return rom.NewGamePage(disk.Games(), nil), nil
 	}
 
 	page, err := l.sources.fetch(ctx, platform)
 	if err != nil {
 		if ok {
-			return rom.GamePage{Games: cached.Games, FailedSources: page.FailedSources}, nil
+			return rom.NewGamePage(cached.Games(), page.FailedSources()), nil
 		}
 		return page, err
 	}
-	fresh := rom.Listing{Fetched: l.now(), Games: page.Games}
-	if len(page.FailedSources) == 0 {
+	fresh := rom.NewListing(l.now(), page.Games())
+	if len(page.FailedSources()) == 0 {
 		l.remember(platform, fresh)
 		if err := l.cache.Store(platform, fresh); err != nil {
 			l.logger.Error("listing cache write failed", "platform", platform, "error", err)
@@ -205,13 +205,13 @@ func (l *Listings) lastKnownCount(platform string) (int, bool) {
 	cached, ok := l.listings[platform]
 	l.mu.RUnlock()
 	if ok {
-		return len(cached.Games), true
+		return len(cached.Games()), true
 	}
 	disk, err := l.cache.Load(platform)
 	if err != nil {
 		return 0, false
 	}
-	return len(disk.Games), true
+	return len(disk.Games()), true
 }
 
 func (l *Listings) remember(platform string, listing rom.Listing) {
@@ -227,8 +227,8 @@ const emptyListingTTL = 5 * time.Minute
 
 func (l *Listings) fresh(listing rom.Listing) bool {
 	ttl := l.ttl
-	if len(listing.Games) == 0 && ttl > emptyListingTTL {
+	if len(listing.Games()) == 0 && ttl > emptyListingTTL {
 		ttl = emptyListingTTL
 	}
-	return l.now().Sub(listing.Fetched) < ttl
+	return l.now().Sub(listing.Fetched()) < ttl
 }

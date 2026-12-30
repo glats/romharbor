@@ -47,11 +47,12 @@ func (q *verifierQueue) Release(context.Context, rom.JobLease) error {
 }
 
 func verifierClaim() rom.JobClaim {
-	return rom.JobClaim{
-		Job:     rom.Job{ID: "1"},
-		Attempt: 1,
-		Lease:   rom.JobLease{JobID: "1"},
-	}
+	return rom.NewJobClaim(
+		rom.NewJob(rom.WithJobID("1")),
+		rom.InstallRequest{},
+		1,
+		rom.NewJobLease("1", time.Time{}),
+	)
 }
 
 func TestVerifierRunnerLost(t *testing.T) {
@@ -85,7 +86,7 @@ func TestVerifierRetryPolicy(t *testing.T) {
 		if permanent {
 			cause = errors.Join(cause, rom.ErrNotRetryable)
 		}
-		d.finish(context.Background(), verifierClaim(), verifierClaim().Lease, rom.InstallResult{}, cause)
+		d.finish(context.Background(), verifierClaim(), verifierClaim().Lease(), rom.InstallResult{}, cause)
 		d.cancel()
 		if permanent {
 			if q.fail != 1 || q.retry != 0 {

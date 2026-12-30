@@ -35,7 +35,7 @@ func TestInspectGameIndexEvidence(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got := library.InspectGame(t.Context(), rom.Job{Path: "psx/" + tc.entry, Title: tc.title, Status: rom.JobDone})
+			got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobPath("psx/"+tc.entry), rom.WithJobTitle(tc.title), rom.WithJobStatus(rom.JobDone)))
 			if got.Status() != tc.status || !reflect.DeepEqual(got.MissingDiscs(), tc.discs) || len(got.MissingFiles()) != 0 {
 				t.Fatalf("inspect = %+v, want %s with missing discs %v and no missing files", got, tc.status, tc.discs)
 			}
@@ -60,7 +60,7 @@ func TestInspectInstalledGameDoesNotFollowEscapingReferences(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(psx, "game.cue"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := library.InspectGame(t.Context(), rom.Job{Path: "psx/game.cue", Status: rom.JobDone})
+	got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobPath("psx/game.cue"), rom.WithJobStatus(rom.JobDone)))
 	if got.Status() != rom.ReadinessUnknown || len(got.Files()) != 1 || len(got.MissingFiles()) != 0 || !strings.Contains(got.Reason(), "unsafe") {
 		t.Fatalf("inspect = %+v, want an unknown result without escaped paths", got)
 	}
@@ -104,7 +104,7 @@ func TestInspectInstalledGame(t *testing.T) {
 			if tc.track {
 				put(d2+"/game.bin", "data")
 			}
-			got := library.InspectGame(t.Context(), rom.Job{Title: tc.title, Path: d1, Status: rom.JobDone})
+			got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobTitle(tc.title), rom.WithJobPath(d1), rom.WithJobStatus(rom.JobDone)))
 			if got.Status() != tc.status || !reflect.DeepEqual(got.MissingFiles(), tc.missing) || !reflect.DeepEqual(got.MissingDiscs(), tc.discs) {
 				t.Fatalf("inspect = %+v, want %s with files %v and discs %v", got, tc.status, tc.missing, tc.discs)
 			}

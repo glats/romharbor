@@ -17,7 +17,7 @@ import (
 const undeclaredDiscCount = "The source did not declare how many discs this release has."
 
 func installedPlayStationJob(job rom.Job) bool {
-	return job.Status == rom.JobDone && strings.HasPrefix(job.Path, "psx/") && containedReference(job.Path) && fs.ValidPath(job.Path)
+	return job.Status() == rom.JobDone && strings.HasPrefix(job.Path(), "psx/") && containedReference(job.Path()) && fs.ValidPath(job.Path())
 }
 
 func (l *Library) InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness {
@@ -40,11 +40,11 @@ func (l *Library) InspectGame(ctx context.Context, job rom.Job) rom.GameReadines
 
 func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, indexes map[string][sha256.Size]byte) rom.GameReadiness {
 	status := rom.ReadinessComplete
-	entryPoint := job.Path
-	artifact := path.Base(job.Path)
+	entryPoint := job.Path()
+	artifact := path.Base(job.Path())
 	group, disc, numbered := rom.DiscOf(strings.TrimSuffix(artifact, path.Ext(artifact)))
 	if numbered {
-		playlist := path.Join(path.Dir(job.Path), group+".m3u")
+		playlist := path.Join(path.Dir(job.Path()), group+".m3u")
 		if _, err := root.Stat(playlist); !errors.Is(err, fs.ErrNotExist) {
 			entryPoint = playlist
 		}
@@ -66,7 +66,7 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 	}
 	walk.inspect(entryPoint, 0)
 	playlist := strings.EqualFold(path.Ext(entryPoint), ".m3u")
-	_, sourceDisc, sourceNumbered := rom.DiscOf(job.Title)
+	_, sourceDisc, sourceNumbered := rom.DiscOf(job.Title())
 	if !playlist && len(walk.files) > 0 {
 		if numbered {
 			walk.discs[disc] = true
@@ -75,7 +75,7 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 		}
 	}
 	if playlist || numbered || sourceNumbered {
-		total := rom.DeclaredDiscCount(job.Title)
+		total := rom.DeclaredDiscCount(job.Title())
 		switch {
 		case total == 0 && walk.reason == "":
 			walk.reason = undeclaredDiscCount

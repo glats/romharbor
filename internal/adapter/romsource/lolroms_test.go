@@ -29,7 +29,7 @@ func TestLolRomsSearch(t *testing.T) {
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "snes", Text: "super mario"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes"), rom.WithQueryText("super mario")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -37,14 +37,14 @@ func TestLolRomsSearch(t *testing.T) {
 		t.Fatalf("got %d games, want 1: %+v", len(games), games)
 	}
 	game := games[0]
-	if game.Title != "Super Mario World (USA)" {
-		t.Errorf("title = %q", game.Title)
+	if game.Title() != "Super Mario World (USA)" {
+		t.Errorf("title = %q", game.Title())
 	}
-	if game.Platform != "snes" {
-		t.Errorf("platform = %q", game.Platform)
+	if game.Platform() != "snes" {
+		t.Errorf("platform = %q", game.Platform())
 	}
-	if game.Files[0].URL == "" || !game.Files[0].Archive {
-		t.Errorf("file = %+v", game.Files[0])
+	if game.Files()[0].URL() == "" || !game.Files()[0].Archive() {
+		t.Errorf("file = %+v", game.Files()[0])
 	}
 }
 
@@ -75,7 +75,7 @@ func TestLolRomsWithoutHTTPClientReportsErrorAndSendsNothing(t *testing.T) {
 		"field":       {BaseURL: "https://provider.invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			games, err := source.Search(context.Background(), rom.Query{Text: "mario"})
+			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario")))
 			if err == nil || err.Error() != "lolroms: no HTTP client configured" {
 				t.Fatalf("err = %v, want the no-client error", err)
 			}
@@ -101,7 +101,7 @@ func TestLolRomsBaseURLWithTrailingSlashSendsSingleSlash(t *testing.T) {
 				paths <- r.URL.Path
 			})
 			source.BaseURL += tt.suffix
-			if _, err := source.Search(context.Background(), rom.Query{Text: "mario"}); err != nil {
+			if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario"))); err != nil {
 				t.Fatalf("search: %v", err)
 			}
 			if got := <-paths; got != tt.wantPath {
@@ -115,8 +115,8 @@ func TestLolRomsMatchesArchiveExtensionsCaseInsensitively(t *testing.T) {
 	source := newLolRomsSource(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`<a href="/Nintendo/Game%20Boy/Upper%20(USA).7Z">a</a><a href="/Nintendo/Game%20Boy/Text%20(USA).txt">b</a>`))
 	})
-	games, err := source.Search(context.Background(), rom.Query{Text: "a"})
-	if err != nil || len(games) != 1 || games[0].Files[0].Name != "Upper (USA).7Z" {
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("a")))
+	if err != nil || len(games) != 1 || games[0].Files()[0].Name() != "Upper (USA).7Z" {
 		t.Fatalf("games = %+v err = %v", games, err)
 	}
 }
@@ -128,11 +128,11 @@ func TestLolRomsSkipsEntriesThatCannotBeDecoded(t *testing.T) {
 			`<a href="/Nintendo/Game%zz/Other%20Game.7z">Other</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "game", Platform: "gb", Limit: 10})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gb"), rom.WithQueryLimit(10)))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	if len(games) != 1 || games[0].Title != "Good Game (USA)" {
+	if len(games) != 1 || games[0].Title() != "Good Game (USA)" {
 		t.Fatalf("games = %+v, want only the decodable entry", games)
 	}
 }
@@ -142,7 +142,7 @@ func TestLolRomsReportsAnErrorWhenEveryEntryCannotBeDecoded(t *testing.T) {
 		_, _ = w.Write([]byte(`<a href="/Nintendo/Game%20Boy/Bad%zz.7z">Bad</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Text: "game", Platform: "gb", Limit: 10})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gb"), rom.WithQueryLimit(10)))
 
 	if err == nil {
 		t.Fatal("search reported no error for a listing with no decodable entry")
@@ -188,10 +188,10 @@ func TestLolRomsFindsAPlayStationGameUnderTheSonyFolder(t *testing.T) {
 <a href="/Microsoft/Xbox/TOCA%20Race%20Driver%202%20(USA).7z">TOCA Race Driver 2 (USA).7z</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "psx", Text: "driver 2"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("psx"), rom.WithQueryText("driver 2")))
 
 	require.NoError(t, err)
 	require.Len(t, games, 1)
-	assert.Equal(t, "psx", games[0].Platform)
-	assert.Equal(t, "Driver 2 (USA) (Disc 1)", games[0].Title)
+	assert.Equal(t, "psx", games[0].Platform())
+	assert.Equal(t, "Driver 2 (USA) (Disc 1)", games[0].Title())
 }

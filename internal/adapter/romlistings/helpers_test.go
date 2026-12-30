@@ -24,7 +24,7 @@ func (f *flakySource) Search(context.Context, rom.Query) ([]rom.Game, error) {
 	if f.down {
 		return nil, errors.New("upstream unavailable")
 	}
-	return []rom.Game{{ID: "old", Title: "Old"}}, nil
+	return []rom.Game{rom.NewGame(rom.WithGameID("old"), rom.WithGameTitle("Old"))}, nil
 }
 
 type memoryCache struct {

@@ -50,15 +50,14 @@ func (l *Library) Install(ctx context.Context, req rom.InstallRequest, progress 
 	if err != nil {
 		return result, err
 	}
-	relative, err := filepath.Rel(filepath.Clean(l.Root), result.Path)
+	relative, err := filepath.Rel(filepath.Clean(l.Root), result.Path())
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return rom.InstallResult{}, notRetryable(fmt.Errorf("romcatalog: installed path %q is outside the library root %q", result.Path, l.Root))
+		return rom.InstallResult{}, notRetryable(fmt.Errorf("romcatalog: installed path %q is outside the library root %q", result.Path(), l.Root))
 	}
-	if err := writePlaylist(result.Path); err != nil {
-		slog.Warn("refresh disc playlist", "path", result.Path, "error", err)
+	if err := writePlaylist(result.Path()); err != nil {
+		slog.Warn("refresh disc playlist", "path", result.Path(), "error", err)
 	}
-	result.Path = filepath.ToSlash(relative)
-	return result, nil
+	return result.WithPath(filepath.ToSlash(relative)), nil
 }
 
 func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
@@ -74,10 +73,12 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if l.Root == "" {
 		return rom.InstallResult{}, errors.New("romcatalog: library root is not set")
 	}
-	if req.File.URL == "" {
-		return rom.InstallResult{}, fmt.Errorf("romcatalog: %s has no download URL", req.File.Name)
+	file := req.File()
+	platform := req.Platform()
+	if file.URL() == "" {
+		return rom.InstallResult{}, fmt.Errorf("romcatalog: %s has no download URL", file.Name())
 	}
-	plan, err := req.Platform.PlanInstall(req.File)
+	plan, err := platform.PlanInstall(file)
 	if err != nil {
 		return rom.InstallResult{}, err
 	}
@@ -96,7 +97,7 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 		return rom.InstallResult{}, err
 	}
 	if rom.SkipInstall(plan, existingFile(target)) {
-		return rom.InstallResult{Path: target, Size: plan.Size(), Skipped: true}, nil
+		return rom.NewInstallResult(target, plan.Size(), true, false), nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return rom.InstallResult{}, fmt.Errorf("romcatalog: create %s: %w", dir, err)
@@ -105,7 +106,7 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if progress == nil {
 		progress = func(int64, int64) {}
 	}
-	sums, err := l.fetch(ctx, req.File, part, progress)
+	sums, err := l.fetch(ctx, file, part, progress)
 	if err != nil {
 		if errors.Is(err, rom.ErrNotRetryable) {
 			discard(part)
@@ -115,7 +116,7 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if err := ctx.Err(); err != nil {
 		return rom.InstallResult{}, err
 	}
-	if err := checkSize(part, req.File); err != nil {
+	if err := checkSize(part, file); err != nil {
 		discard(part)
 		return rom.InstallResult{}, err
 	}
@@ -124,7 +125,7 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 		return rom.InstallResult{}, err
 	}
 	if plan.Archive() {
-		return l.installArchive(ctx, plan, dir, part, req.Platform.Extensions())
+		return l.installArchive(ctx, plan, dir, part, platform.Extensions())
 	}
 	if err := install(part, tempPath(dir, filepath.Base(target)), target, dir); err != nil {
 		return rom.InstallResult{}, err
@@ -245,7 +246,7 @@ func installedResult(path string, extracted bool) (rom.InstallResult, error) {
 	if err != nil {
 		return rom.InstallResult{}, fmt.Errorf("romcatalog: stat installed ROM: %w", err)
 	}
-	return rom.InstallResult{Path: path, Size: info.Size(), Extracted: extracted}, nil
+	return rom.NewInstallResult(path, info.Size(), false, extracted), nil
 }
 
 // installedSetResult reports the folder that holds a set and the bytes it holds.
@@ -254,7 +255,7 @@ func installedSetResult(folder string, skipped, extracted bool) (rom.InstallResu
 	if err != nil {
 		return rom.InstallResult{}, fmt.Errorf("romcatalog: measure %s: %w", folder, err)
 	}
-	return rom.InstallResult{Path: folder, Size: size, Skipped: skipped, Extracted: extracted}, nil
+	return rom.NewInstallResult(folder, size, skipped, extracted), nil
 }
 
 // folderSize returns the bytes the files of a folder hold.
@@ -302,24 +303,24 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 	if offset > 0 {
 		ifRange = readValidator(part)
 	}
-	stream, err := l.Fetcher.Fetch(ctx, file.URL, offset, ifRange)
+	stream, err := l.Fetcher.Fetch(ctx, file.URL(), offset, ifRange)
 	if err != nil {
 		var urlErr adapter.InvalidURLError
 		var statusErr adapter.HTTPStatusError
 		var rangeErr adapter.RangeNotSatisfiableError
 		switch {
 		case errors.As(err, &urlErr) && urlErr.IsInvalidURL():
-			return nil, notRetryable(fmt.Errorf("romcatalog: build request for %s: %w", file.Name, err))
+			return nil, notRetryable(fmt.Errorf("romcatalog: build request for %s: %w", file.Name(), err))
 		case errors.As(err, &rangeErr) && rangeErr.IsRangeNotSatisfiable():
 			return completePart(ctx, file, part)
 		case errors.As(err, &statusErr):
-			wrapped := fmt.Errorf("romcatalog: download %s: %w", file.Name, err)
+			wrapped := fmt.Errorf("romcatalog: download %s: %w", file.Name(), err)
 			if permanentStatus(statusErr.HTTPStatusCode()) {
 				return nil, notRetryable(wrapped)
 			}
 			return nil, wrapped
 		case err != nil:
-			return nil, fmt.Errorf("romcatalog: download %s: %w", file.Name, err)
+			return nil, fmt.Errorf("romcatalog: download %s: %w", file.Name(), err)
 		}
 	}
 	defer func() { _ = stream.Close() }()
@@ -329,7 +330,7 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 		if err := sums.hashFile(ctx, part); err != nil {
 			return nil, err
 		}
-		if err := checkContentRange(stream.RangeHeader(), offset, file.Size, stream.ContentLength()); err != nil {
+		if err := checkContentRange(stream.RangeHeader(), offset, file.Size(), stream.ContentLength()); err != nil {
 			return nil, fmt.Errorf("%w: %w", errRestart, err)
 		}
 		done = offset
@@ -344,7 +345,7 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 	if err != nil {
 		return nil, fmt.Errorf("romcatalog: open %s: %w", part, err)
 	}
-	total := file.Size
+	total := file.Size()
 	if stream.ContentLength() >= 0 {
 		total = done + stream.ContentLength()
 	}
@@ -360,7 +361,7 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 		copyErr = closeErr
 	}
 	if copyErr != nil {
-		return nil, fmt.Errorf("romcatalog: download %s: %w", file.Name, copyErr)
+		return nil, fmt.Errorf("romcatalog: download %s: %w", file.Name(), copyErr)
 	}
 	return sums, nil
 }
@@ -369,7 +370,7 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 // published one and its checksum does not contradict it.
 func completePart(ctx context.Context, file rom.File, part string) (*checksums, error) {
 	sums := newChecksums(file)
-	if file.Size <= 0 || partSize(part) != file.Size {
+	if file.Size() <= 0 || partSize(part) != file.Size() {
 		discard(part)
 		return nil, errRangeNotSatisfiable(file)
 	}
@@ -385,7 +386,7 @@ func completePart(ctx context.Context, file rom.File, part string) (*checksums, 
 
 // errRangeNotSatisfiable reports a part the server cannot resume.
 func errRangeNotSatisfiable(file rom.File) error {
-	return fmt.Errorf("romcatalog: download %s: partial file no longer matches the source, discarded; retry", file.Name)
+	return fmt.Errorf("romcatalog: download %s: partial file no longer matches the source, discarded; retry", file.Name())
 }
 
 // checkContentRange validates the Content-Range of a partial answer against
@@ -457,14 +458,14 @@ func parseContentRange(value string) (start, end, total int64, ok bool) {
 
 // checkSize compares the downloaded byte count with the published size.
 func checkSize(part string, file rom.File) error {
-	if file.Size <= 0 {
+	if file.Size() <= 0 {
 		return nil
 	}
 	got := partSize(part)
-	if got == file.Size {
+	if got == file.Size() {
 		return nil
 	}
-	return fmt.Errorf("romcatalog: download %s: expected %d bytes, got %d", file.Name, file.Size, got)
+	return fmt.Errorf("romcatalog: download %s: expected %d bytes, got %d", file.Name(), file.Size(), got)
 }
 
 // partSize returns the size of the partial download, zero when it is gone.

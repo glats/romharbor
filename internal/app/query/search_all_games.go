@@ -70,15 +70,15 @@ func (q searchAllGamesQuery) Handle(ctx context.Context, query SearchAllGames) (
 			result.FailedPlatforms = append(result.FailedPlatforms, platform.Slug())
 			continue
 		}
-		matches := rom.PreferCompatible(rom.FilterByTitle(page.Games, query.Text), platform)
+		matches := rom.PreferCompatible(rom.FilterByTitle(page.Games(), query.Text), platform)
 		found += len(matches)
-		if len(matches) == 0 && len(page.FailedSources) == 0 {
+		if len(matches) == 0 && len(page.FailedSources()) == 0 {
 			continue
 		}
 		result.Platforms = append(result.Platforms, PlatformGames{
 			Platform:      platform,
 			Games:         rom.Page(matches, 0, query.Limit),
-			FailedSources: page.FailedSources,
+			FailedSources: page.FailedSources(),
 		})
 	}
 	if found == 0 && len(failures) > 0 {

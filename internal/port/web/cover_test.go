@@ -37,9 +37,7 @@ func newCoverHandler(covers *coverStub) http.Handler {
 }
 
 func coverGame() rom.Game {
-	game := uiGame("fixture:cover", "Mario & Luigi (USA)")
-	game.Cover = "https://raw.githubusercontent.com/libretro-thumbnails/x/master/Named_Boxarts/Mario.png"
-	return game
+	return uiGame("fixture:cover", "Mario & Luigi (USA)").WithCover("https://raw.githubusercontent.com/libretro-thumbnails/x/master/Named_Boxarts/Mario.png")
 }
 
 func TestCoverIsServedWithALongCacheLifetime(t *testing.T) {

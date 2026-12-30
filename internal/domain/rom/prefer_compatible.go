@@ -39,8 +39,8 @@ func PreferCompatible(games []Game, p Platform) []Game {
 }
 
 func variantKey(g Game) string {
-	key := strings.ToLower(baseTitle(g.Title))
-	facts := factsOf(g.Title)
+	key := strings.ToLower(baseTitle(g.title))
+	facts := factsOf(g.title)
 	if facts.hasDisc {
 		key += "\x00" + strconv.Itoa(facts.disc)
 	}
@@ -105,7 +105,7 @@ func formatRank(g Game) int {
 	if !ok {
 		return 0
 	}
-	switch strings.ToLower(path.Ext(main.Name)) {
+	switch strings.ToLower(path.Ext(main.name)) {
 	case ".n64", ".v64", ".cue", ".bin", ".iso":
 		return 1
 	default:

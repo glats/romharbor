@@ -150,9 +150,9 @@ func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 	require.Len(t, warnings, 1, "the lost lease is logged once")
 	assert.Contains(t, warnings[0].Message, "lease")
 	assert.Empty(t, logs.at(slog.LevelError))
-	stored, _, err := store.Get(context.Background(), job.ID)
+	stored, _, err := store.Get(context.Background(), job.ID())
 	require.NoError(t, err)
-	assert.Equal(t, rom.JobRunning, stored.Status, "the job keeps running until its lease expires")
+	assert.Equal(t, rom.JobRunning, stored.Status(), "the job keeps running until its lease expires")
 }
 
 func TestALostLeaseOnCompleteIsLoggedAndStopsTheWrites(t *testing.T) {
@@ -165,7 +165,7 @@ func TestALostLeaseOnCompleteIsLoggedAndStopsTheWrites(t *testing.T) {
 
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
-	require.NotEmpty(t, job.ID)
+	require.NotEmpty(t, job.ID())
 
 	require.Eventually(t, func() bool {
 		_, completes, _, _, _ := queue.counts()
@@ -197,13 +197,13 @@ func TestANotRetryableFailureFailsTheJobOnTheFirstAttempt(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	failed := waitForJob(t, store, job.ID, status(rom.JobFailed))
-	assert.Contains(t, failed.Error, "checksum mismatch")
+	failed := waitForJob(t, store, job.ID(), status(rom.JobFailed))
+	assert.Contains(t, failed.ErrorMessage(), "checksum mismatch")
 	_, completes, retries, fails, _ := queue.counts()
 	assert.Zero(t, completes)
 	assert.Zero(t, retries, "a permanent failure is not retried")
 	assert.Equal(t, 1, fails, "a permanent failure fails the job once")
-	state, attempts, _ := storedAttempts(t, path, job.ID)
+	state, attempts, _ := storedAttempts(t, path, job.ID())
 	assert.Equal(t, rom.JobFailed, state)
 	assert.Equal(t, 1, attempts, "the permanent failure ends the first attempt")
 }
@@ -227,8 +227,8 @@ func TestAFailedHeartbeatKeepsTheInstallRunning(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	done := waitForJob(t, store, job.ID, status(rom.JobDone))
-	assert.Equal(t, "/library/a.sfc", done.Path)
+	done := waitForJob(t, store, job.ID(), status(rom.JobDone))
+	assert.Equal(t, "/library/a.sfc", done.Path())
 	heartbeats, _, _, _, _ := queue.counts()
 	assert.Positive(t, heartbeats, "the heartbeat that failed was sent")
 	assert.NotEmpty(t, logs.at(slog.LevelWarn), "the failed heartbeat is logged")

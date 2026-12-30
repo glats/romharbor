@@ -135,9 +135,9 @@ type variantFacts struct {
 }
 
 func factsOfGame(g Game) variantFacts {
-	facts := factsOf(g.Title)
-	for _, file := range g.Files {
-		facts.merge(factsOf(CleanTitle(file.Name)))
+	facts := factsOf(g.title)
+	for _, file := range g.files {
+		facts.merge(factsOf(CleanTitle(file.name)))
 	}
 	return facts
 }
@@ -245,14 +245,14 @@ func formatOf(g Game, p Platform) (bool, string) {
 		return true, ""
 	}
 	main, ok := g.Main()
-	if !ok || IsArchive(main.Name) {
+	if !ok || IsArchive(main.name) {
 		return true, ""
 	}
-	if !p.Accepts(main.Name) {
+	if !p.Accepts(main.name) {
 		return false, LabelFormat
 	}
 	if p.slug == "n64" {
-		switch strings.ToLower(path.Ext(main.Name)) {
+		switch strings.ToLower(path.Ext(main.name)) {
 		case ".n64", ".v64":
 			return true, LabelZ64
 		}
@@ -268,11 +268,11 @@ func isHeavyGame(g Game, p Platform) bool {
 	if p.slug != "" && p.slug != "n64" {
 		return false
 	}
-	if isHeavyTitle(baseTitle(g.Title)) {
+	if isHeavyTitle(baseTitle(g.title)) {
 		return true
 	}
-	for _, file := range g.Files {
-		if isHeavyTitle(baseTitle(CleanTitle(file.Name))) {
+	for _, file := range g.files {
+		if isHeavyTitle(baseTitle(CleanTitle(file.name))) {
 			return true
 		}
 	}

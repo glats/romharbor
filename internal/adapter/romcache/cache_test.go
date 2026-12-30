@@ -18,7 +18,7 @@ func TestCacheKeepsLegacyListingFormat(t *testing.T) {
 	fetched := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
 	c := New(dir)
 
-	if err := c.Store("snes", rom.Listing{Fetched: fetched, Games: []rom.Game{{ID: "a", Title: "A"}}}); err != nil {
+	if err := c.Store("snes", rom.NewListing(fetched, []rom.Game{rom.NewGame(rom.WithGameID("a"), rom.WithGameTitle("A"))})); err != nil {
 		t.Fatalf("Store() error = %v", err)
 	}
 
@@ -45,7 +45,7 @@ func TestCacheKeepsLegacyListingFormat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if !got.Fetched.Equal(fetched) || len(got.Games) != 1 || got.Games[0].ID != "a" {
+	if !got.Fetched().Equal(fetched) || len(got.Games()) != 1 || got.Games()[0].ID() != "a" {
 		t.Errorf("Load() = %+v, want the stored listing", got)
 	}
 }
@@ -84,7 +84,7 @@ func TestCacheLoadReportsCorruptAndUnreadableEntries(t *testing.T) {
 
 			listing, err := New(dir).Load("snes")
 
-			if listing.Games != nil {
+			if listing.Games() != nil {
 				t.Errorf("Load() = %+v, want no listing", listing)
 			}
 			if !errors.Is(err, ErrCorrupt) {

@@ -42,7 +42,7 @@ func (f fixtureSource) Platforms() []string { return nil }
 func (f fixtureSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error) {
 	var out []rom.Game
 	for _, g := range f.games {
-		if q.Platform == "" || g.Platform == q.Platform {
+		if q.Platform() == "" || g.Platform() == q.Platform() {
 			out = append(out, g)
 		}
 	}
@@ -51,8 +51,8 @@ func (f fixtureSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error
 
 func (f fixtureSource) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
 	for _, g := range f.games {
-		if g.ID == id {
-			return g.Platform, true, nil
+		if g.ID() == id {
+			return g.Platform(), true, nil
 		}
 	}
 	return "", false, nil
@@ -110,7 +110,7 @@ func TestGamesRejectsUnknownPlatformsWithoutCacheAccess(t *testing.T) {
 }
 
 func snesGame(id, title string, file rom.File) rom.Game {
-	return rom.Game{ID: id, Source: "fixture", Platform: "snes", Title: title, Files: []rom.File{file}}
+	return rom.NewGame(rom.WithGameID(id), rom.WithGameSource("fixture"), rom.WithGamePlatform("snes"), rom.WithGameTitle(title), rom.WithGameFiles([]rom.File{file}))
 }
 
 func encodeGameID(id string) string {
@@ -176,22 +176,22 @@ func TestCatalogRoutesAreMounted(t *testing.T) {
 
 func TestCatalogPlatformPageShowsLibraryFolder(t *testing.T) {
 	root := t.TempDir()
-	game := rom.Game{ID: "fixture:genesis", Platform: "genesis", Title: "Fixture game"}
+	game := rom.NewGame(rom.WithGameID("fixture:genesis"), rom.WithGamePlatform("genesis"), rom.WithGameTitle("Fixture game"))
 	handler := newCatalogHandler(t, root, game)
 
-	for _, route := range []string{"/platform/genesis", "/game/" + encodeGameID(game.ID)} {
+	for _, route := range []string{"/platform/genesis", "/game/" + encodeGameID(game.ID())} {
 		rec := do(t, handler, http.MethodGet, route)
 		require.Equal(t, http.StatusOK, rec.Code, route)
 		assert.Contains(t, rec.Body.String(), "<code>megadrive</code>", route)
-		assert.Contains(t, rec.Body.String(), game.Title, route)
+		assert.Contains(t, rec.Body.String(), game.Title(), route)
 	}
 }
 
 func TestCatalogGameRouteDecodesBase64IDs(t *testing.T) {
-	game := rom.Game{ID: "fixture:snes/game", Platform: "snes", Title: "Path Game"}
+	game := rom.NewGame(rom.WithGameID("fixture:snes/game"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Path Game"))
 	handler := newCatalogHandler(t, t.TempDir(), game)
 
-	assert.Equal(t, http.StatusOK, do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID)).Code)
+	assert.Equal(t, http.StatusOK, do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID())).Code)
 	assert.Equal(t, http.StatusBadRequest, do(t, handler, http.MethodGet, "/game/!!!").Code)
 }
 
@@ -212,7 +212,7 @@ func TestCatalogAPIPlatformsKeepsLegacyJSONShape(t *testing.T) {
 }
 
 func TestCatalogAPIGamesKeepsLegacyJSONShape(t *testing.T) {
-	game := rom.Game{ID: "fixture:1", Platform: "snes", Title: "Shape"}
+	game := rom.NewGame(rom.WithGameID("fixture:1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Shape"))
 	handler := newCatalogHandler(t, t.TempDir(), game)
 
 	games := decodeJSON(t, do(t, handler, http.MethodGet, "/api/games?platform=snes"))["games"].([]any)
@@ -229,9 +229,9 @@ func TestCatalogDownloadInstallsVerifiedROM(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
 	t.Cleanup(upstream.Close)
 	root := t.TempDir()
-	handler := newCatalogHandler(t, root, snesGame("fixture:game", "Game", rom.File{
-		Name: "Game.sfc", Size: int64(len(body)), MD5: hex.EncodeToString(sum[:]), URL: upstream.URL,
-	}))
+	handler := newCatalogHandler(t, root, snesGame("fixture:game", "Game", rom.NewFile(
+		rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileMD5(hex.EncodeToString(sum[:])), rom.WithFileURL(upstream.URL),
+	)))
 
 	rec := postDownload(t, handler, "fixture:game")
 	require.Equal(t, http.StatusAccepted, rec.Code)
@@ -252,7 +252,7 @@ func TestCatalogDownloadJobIDsStaySequentialAfterRejections(t *testing.T) {
 	body := []byte("abc")
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
 	t.Cleanup(upstream.Close)
-	handler := newCatalogHandler(t, t.TempDir(), snesGame("fixture:ok", "OK", rom.File{Name: "OK.sfc", URL: upstream.URL}))
+	handler := newCatalogHandler(t, t.TempDir(), snesGame("fixture:ok", "OK", rom.NewFile(rom.WithFileName("OK.sfc"), rom.WithFileURL(upstream.URL))))
 
 	assert.Equal(t, http.StatusNotFound, postDownload(t, handler, "missing").Code)
 	assert.Equal(t, http.StatusAccepted, postDownload(t, handler, "fixture:ok").Code)
@@ -264,9 +264,9 @@ func TestCatalogDownloadChecksumMismatchInstallsNothing(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
 	t.Cleanup(upstream.Close)
 	root := t.TempDir()
-	handler := newCatalogHandler(t, root, snesGame("fixture:bad", "Bad", rom.File{
-		Name: "Bad.sfc", Size: int64(len(body)), MD5: strings.Repeat("0", 32), URL: upstream.URL,
-	}))
+	handler := newCatalogHandler(t, root, snesGame("fixture:bad", "Bad", rom.NewFile(
+		rom.WithFileName("Bad.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileMD5(strings.Repeat("0", 32)), rom.WithFileURL(upstream.URL),
+	)))
 
 	require.Equal(t, http.StatusAccepted, postDownload(t, handler, "fixture:bad").Code)
 	job := waitForJob(t, handler, "1", "failed")
@@ -278,7 +278,7 @@ func TestCatalogDownloadChecksumMismatchInstallsNothing(t *testing.T) {
 }
 
 func TestCatalogDownloadRejectsCrossOriginWrites(t *testing.T) {
-	handler := newCatalogHandler(t, t.TempDir(), snesGame("fixture:x", "X", rom.File{Name: "X.sfc", URL: "http://unused.invalid/x"}))
+	handler := newCatalogHandler(t, t.TempDir(), snesGame("fixture:x", "X", rom.NewFile(rom.WithFileName("X.sfc"), rom.WithFileURL("http://unused.invalid/x"))))
 
 	rec := postDownload(t, handler, "fixture:x", func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") })
 
@@ -287,7 +287,7 @@ func TestCatalogDownloadRejectsCrossOriginWrites(t *testing.T) {
 }
 
 func TestCatalogDownloadRejectsGameWithoutFile(t *testing.T) {
-	handler := newCatalogHandler(t, t.TempDir(), rom.Game{ID: "fixture:nofile", Platform: "snes", Title: "No file"})
+	handler := newCatalogHandler(t, t.TempDir(), rom.NewGame(rom.WithGameID("fixture:nofile"), rom.WithGamePlatform("snes"), rom.WithGameTitle("No file")))
 
 	rec := postDownload(t, handler, "fixture:nofile")
 
@@ -316,22 +316,22 @@ func (l contractListings) PlatformCounts(context.Context) ([]rom.PlatformCount, 
 }
 
 func (l contractListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {
-	return rom.GamePage{Games: l.games}, nil
+	return rom.NewGamePage(l.games, nil), nil
 }
 
 func (l contractListings) SearchSources(_ context.Context, text, _ string) (rom.GamePage, error) {
 	var out []rom.Game
 	for _, g := range l.games {
-		if text == "" || strings.Contains(strings.ToLower(g.Title), strings.ToLower(text)) {
+		if text == "" || strings.Contains(strings.ToLower(g.Title()), strings.ToLower(text)) {
 			out = append(out, g)
 		}
 	}
-	return rom.GamePage{Games: out}, nil
+	return rom.NewGamePage(out, nil), nil
 }
 
 func (l contractListings) Game(_ context.Context, id string) (rom.Game, bool, error) {
 	for _, g := range l.games {
-		if g.ID == id {
+		if g.ID() == id {
 			return g, true, nil
 		}
 	}
@@ -344,7 +344,7 @@ type contractJobs struct {
 
 func (j contractJobs) Get(_ context.Context, id string) (rom.Job, bool, error) {
 	for _, job := range j.jobs {
-		if job.ID == id {
+		if job.ID() == id {
 			return job, true, nil
 		}
 	}
@@ -360,15 +360,19 @@ func newContractHandler(t *testing.T) http.Handler {
 
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	listings := contractListings{
-		games: []rom.Game{{
-			ID:       "fixture:one",
-			Source:   "fixture",
-			Platform: "snes",
-			Title:    "One",
-			Region:   "USA",
-			Size:     2048,
-			Files:    []rom.File{{Name: "One.sfc", Size: 2048, MD5: "0123456789abcdef0123456789abcdef"}},
-		}},
+		games: []rom.Game{rom.NewGame(
+			rom.WithGameID("fixture:one"),
+			rom.WithGameSource("fixture"),
+			rom.WithGamePlatform("snes"),
+			rom.WithGameTitle("One"),
+			rom.WithGameRegion("USA"),
+			rom.WithGameSize(2048),
+			rom.WithGameFiles([]rom.File{rom.NewFile(
+				rom.WithFileName("One.sfc"),
+				rom.WithFileSize(2048),
+				rom.WithFileMD5("0123456789abcdef0123456789abcdef"),
+			)}),
+		)},
 		counts: []rom.PlatformCount{rom.NewPlatformCount(
 			rom.NewPlatform(
 				rom.WithPlatformSlug("snes"),
@@ -379,17 +383,17 @@ func newContractHandler(t *testing.T) http.Handler {
 			1,
 		)},
 	}
-	jobs := contractJobs{jobs: []rom.Job{{
-		ID:         "7",
-		GameID:     "fixture:one",
-		Title:      "One",
-		Status:     "done",
-		Downloaded: 2048,
-		Total:      2048,
-		Path:       "snes/One.sfc",
-		Started:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		Finished:   time.Date(2026, 1, 2, 3, 4, 6, 0, time.UTC),
-	}}}
+	jobs := contractJobs{jobs: []rom.Job{rom.NewJob(
+		rom.WithJobID("7"),
+		rom.WithJobGameID("fixture:one"),
+		rom.WithJobTitle("One"),
+		rom.WithJobStatus("done"),
+		rom.WithJobDownloaded(2048),
+		rom.WithJobTotal(2048),
+		rom.WithJobPath("snes/One.sfc"),
+		rom.WithJobStarted(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
+		rom.WithJobFinished(time.Date(2026, 1, 2, 3, 4, 6, 0, time.UTC)),
+	)}}
 	application := service.NewApp(appmock.NewUserRepository(t), listings, nil, jobs)
 	return web.NewHandler(application, web.WithLogger(quiet))
 }

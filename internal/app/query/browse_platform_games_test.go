@@ -28,7 +28,7 @@ func (f fixtureSource) Platforms() []string { return nil }
 func (f fixtureSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error) {
 	var out []rom.Game
 	for _, g := range f.games {
-		if q.Platform == "" || g.Platform == q.Platform {
+		if q.Platform() == "" || g.Platform() == q.Platform() {
 			out = append(out, g)
 		}
 	}
@@ -37,8 +37,8 @@ func (f fixtureSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error
 
 func (f fixtureSource) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
 	for _, g := range f.games {
-		if g.ID == id {
-			return g.Platform, true, nil
+		if g.ID() == id {
+			return g.Platform(), true, nil
 		}
 	}
 	return "", false, nil
@@ -55,16 +55,16 @@ func newListings(games ...rom.Game) *romlistings.Listings {
 
 func TestBrowsePlatformGamesPagesTheListing(t *testing.T) {
 	handler := NewBrowsePlatformGamesHandler(newListings(
-		rom.Game{ID: "1", Platform: "snes", Title: "Super Mario World"},
-		rom.Game{ID: "2", Platform: "snes", Title: "Zelda"},
-		rom.Game{ID: "3", Platform: "snes", Title: "Mario Kart"},
+		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Super Mario World")),
+		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
+		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Kart")),
 	), metric.NoOp{})
 
 	page, err := handler.Handle(context.Background(), BrowsePlatformGames{Platform: "snes", Offset: 1, Limit: 1})
 
 	require.NoError(t, err)
-	require.Len(t, page.Games, 1)
-	assert.Equal(t, "2", page.Games[0].ID)
+	require.Len(t, page.Games(), 1)
+	assert.Equal(t, "2", page.Games()[0].ID())
 }
 
 func TestBrowsePlatformGamesRejectsUnknownPlatforms(t *testing.T) {
@@ -75,17 +75,17 @@ func TestBrowsePlatformGamesRejectsUnknownPlatforms(t *testing.T) {
 
 func TestBrowsePlatformGamesKeepsTheCompatibleVariantOfATitle(t *testing.T) {
 	handler := NewBrowsePlatformGamesHandler(newListings(
-		rom.Game{ID: "1", Platform: "n64", Title: "Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]", Files: []rom.File{{Name: "Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan].z64"}}},
-		rom.Game{ID: "2", Platform: "n64", Title: "Banjo-Kazooie (USA)", Files: []rom.File{{Name: "Banjo-Kazooie (USA).z64"}}},
-		rom.Game{ID: "3", Platform: "n64", Title: "Only Translated (E) [T+Spa1.0_Someone]", Files: []rom.File{{Name: "Only Translated (E) [T+Spa1.0_Someone].z64"}}},
+		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("n64"), rom.WithGameTitle("Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan].z64"))})),
+		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("n64"), rom.WithGameTitle("Banjo-Kazooie (USA)"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Banjo-Kazooie (USA).z64"))})),
+		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("n64"), rom.WithGameTitle("Only Translated (E) [T+Spa1.0_Someone]"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Only Translated (E) [T+Spa1.0_Someone].z64"))})),
 	), metric.NoOp{})
 
 	page, err := handler.Handle(context.Background(), BrowsePlatformGames{Platform: "n64", Limit: 10})
 
 	require.NoError(t, err)
 	var ids []string
-	for _, g := range page.Games {
-		ids = append(ids, g.ID)
+	for _, g := range page.Games() {
+		ids = append(ids, g.ID())
 	}
 	assert.ElementsMatch(t, []string{"2", "3"}, ids)
 }

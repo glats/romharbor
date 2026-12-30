@@ -15,11 +15,11 @@ func platformOf(t *testing.T, slug string) Platform {
 }
 
 func gameWithFiles(title string, names ...string) Game {
-	game := Game{Title: title}
+	files := make([]File, 0, len(names))
 	for _, name := range names {
-		game.Files = append(game.Files, File{Name: name})
+		files = append(files, NewFile(WithFileName(name)))
 	}
-	return game
+	return NewGame(WithGameTitle(title), WithGameFiles(files))
 }
 
 func TestKnulliCompatibilityReadsTheNoIntroAndRedumpTags(t *testing.T) {
@@ -35,163 +35,163 @@ func TestKnulliCompatibilityReadsTheNoIntroAndRedumpTags(t *testing.T) {
 	}{
 		{
 			name:     "a spanish translation of a heavy n64 title does not run",
-			game:     Game{Title: "Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]"},
+			game:     NewGame(WithGameTitle("Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]")),
 			platform: n64,
 			want:     Compatibility{compatible: false, labels: []string{LabelTranslation, LabelPAL, LabelHeavy}},
 		},
 		{
 			name:     "a spanish translation of goldeneye does not run",
-			game:     Game{Title: "GoldenEye 007 (E) [T+Spa2.0_Sogun & IlDucci]"},
+			game:     NewGame(WithGameTitle("GoldenEye 007 (E) [T+Spa2.0_Sogun & IlDucci]")),
 			platform: n64,
 			want:     Compatibility{compatible: false, labels: []string{LabelTranslation, LabelPAL, LabelHeavy}},
 		},
 		{
 			name:     "a verified pal heavy title runs",
-			game:     Game{Title: "Banjo-Tooie (E) (M4) [!]"},
+			game:     NewGame(WithGameTitle("Banjo-Tooie (E) (M4) [!]")),
 			platform: n64,
 			want:     Compatibility{compatible: true, labels: []string{LabelGood, LabelPAL, LabelHeavy}},
 		},
 		{
 			name:     "conker is heavy because the default n64 core crashes on it",
-			game:     Game{Title: "Conker's Bad Fur Day (E) [!]"},
+			game:     NewGame(WithGameTitle("Conker's Bad Fur Day (E) [!]")),
 			platform: n64,
 			want:     Compatibility{compatible: true, labels: []string{LabelGood, LabelPAL, LabelHeavy}},
 		},
 		{
 			name:     "a united states release runs without a label",
-			game:     Game{Title: "Killer Instinct Gold (USA)"},
+			game:     NewGame(WithGameTitle("Killer Instinct Gold (USA)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a beta does not run",
-			game:     Game{Title: "Crash Bandicoot (Unknown) (Beta) (1996-02-29)"},
+			game:     NewGame(WithGameTitle("Crash Bandicoot (Unknown) (Beta) (1996-02-29)")),
 			platform: psx,
 			want:     Compatibility{compatible: false, labels: []string{LabelBeta}},
 		},
 		{
 			name:     "a beta disc does not run",
-			game:     Game{Title: "Final Fantasy IX (USA) (Disc 1) (Beta) (2000-09-06)"},
+			game:     NewGame(WithGameTitle("Final Fantasy IX (USA) (Disc 1) (Beta) (2000-09-06)")),
 			platform: psx,
 			want:     Compatibility{compatible: false, labels: []string{LabelBeta}},
 		},
 		{
 			name:     "a dated revision runs",
-			game:     Game{Title: "Metal Gear Solid (USA) (Disc 1) (v1.1)"},
+			game:     NewGame(WithGameTitle("Metal Gear Solid (USA) (Disc 1) (v1.1)")),
 			platform: psx,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a united states n64 title runs",
-			game:     Game{Title: "Super Mario 64 (USA)"},
+			game:     NewGame(WithGameTitle("Super Mario 64 (USA)")),
 			platform: n64,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a japanese revision runs",
-			game:     Game{Title: "Super Mario 64 (Japan) (Rev A)"},
+			game:     NewGame(WithGameTitle("Super Mario 64 (Japan) (Rev A)")),
 			platform: n64,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a hack does not run",
-			game:     Game{Title: "Game [h1C]"},
+			game:     NewGame(WithGameTitle("Game [h1C]")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelHack}},
 		},
 		{
 			name:     "a bad dump does not run",
-			game:     Game{Title: "Game [b1]"},
+			game:     NewGame(WithGameTitle("Game [b1]")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelBadDump}},
 		},
 		{
 			name:     "a prototype does not run",
-			game:     Game{Title: "Game (Proto)"},
+			game:     NewGame(WithGameTitle("Game (Proto)")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelPrototype}},
 		},
 		{
 			name:     "a spelled out prototype does not run",
-			game:     Game{Title: "Game (Prototype)"},
+			game:     NewGame(WithGameTitle("Game (Prototype)")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelPrototype}},
 		},
 		{
 			name:     "a demo does not run",
-			game:     Game{Title: "Game (Demo)"},
+			game:     NewGame(WithGameTitle("Game (Demo)")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelDemo}},
 		},
 		{
 			name:     "a sample does not run",
-			game:     Game{Title: "Game (Sample)"},
+			game:     NewGame(WithGameTitle("Game (Sample)")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelSample}},
 		},
 		{
 			name:     "an unlicensed release does not run",
-			game:     Game{Title: "Game (Unl)"},
+			game:     NewGame(WithGameTitle("Game (Unl)")),
 			platform: snes,
 			want:     Compatibility{compatible: false, labels: []string{LabelUnlicensed}},
 		},
 		{
 			name:     "a european release runs and is labeled pal",
-			game:     Game{Title: "Game (Europe)"},
+			game:     NewGame(WithGameTitle("Game (Europe)")),
 			platform: snes,
 			want:     Compatibility{compatible: true, labels: []string{LabelPAL}},
 		},
 		{
 			name:     "a european release with the short region runs and is labeled pal",
-			game:     Game{Title: "Game (E)"},
+			game:     NewGame(WithGameTitle("Game (E)")),
 			platform: snes,
 			want:     Compatibility{compatible: true, labels: []string{LabelPAL}},
 		},
 		{
 			name:     "an australian release runs and is labeled pal",
-			game:     Game{Title: "Game (Australia)"},
+			game:     NewGame(WithGameTitle("Game (Australia)")),
 			platform: snes,
 			want:     Compatibility{compatible: true, labels: []string{LabelPAL}},
 		},
 		{
 			name:     "an australian release with the short region runs and is labeled pal",
-			game:     Game{Title: "Game (A)"},
+			game:     NewGame(WithGameTitle("Game (A)")),
 			platform: snes,
 			want:     Compatibility{compatible: true, labels: []string{LabelPAL}},
 		},
 		{
 			name:     "a japanese release runs without a label",
-			game:     Game{Title: "Game (Japan)"},
+			game:     NewGame(WithGameTitle("Game (Japan)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a japanese release with the short region runs without a label",
-			game:     Game{Title: "Game (J)"},
+			game:     NewGame(WithGameTitle("Game (J)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a united states release with the short region runs without a label",
-			game:     Game{Title: "Game (U)"},
+			game:     NewGame(WithGameTitle("Game (U)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a world release runs without a label",
-			game:     Game{Title: "Game (World)"},
+			game:     NewGame(WithGameTitle("Game (World)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "an unknown tag never makes a game incompatible",
-			game:     Game{Title: "Game (Rev B) (v1.2) (Disc 2) [a]"},
+			game:     NewGame(WithGameTitle("Game (Rev B) (v1.2) (Disc 2) [a]")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "a title that still carries a file name runs",
-			game:     Game{Title: "No-Intro - Game (USA).zip"},
+			game:     NewGame(WithGameTitle("No-Intro - Game (USA).zip")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
@@ -201,10 +201,10 @@ func TestKnulliCompatibilityReadsTheNoIntroAndRedumpTags(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := KnulliCompatibility(tt.game, tt.platform)
 			if got.compatible != tt.want.compatible {
-				t.Errorf("KnulliCompatibility(%q).compatible = %t, want %t", tt.game.Title, got.compatible, tt.want.compatible)
+				t.Errorf("KnulliCompatibility(%q).compatible = %t, want %t", tt.game.Title(), got.compatible, tt.want.compatible)
 			}
 			if !reflect.DeepEqual(got.labels, tt.want.labels) {
-				t.Errorf("KnulliCompatibility(%q).labels = %v, want %v", tt.game.Title, got.labels, tt.want.labels)
+				t.Errorf("KnulliCompatibility(%q).labels = %v, want %v", tt.game.Title(), got.labels, tt.want.labels)
 			}
 		})
 	}
@@ -212,8 +212,8 @@ func TestKnulliCompatibilityReadsTheNoIntroAndRedumpTags(t *testing.T) {
 
 func TestKnulliCompatibilityIgnoresTheCaseOfTheTitle(t *testing.T) {
 	snes := platformOf(t, "snes")
-	lower := KnulliCompatibility(Game{Title: "game (beta) [h1c] (europe)"}, snes)
-	upper := KnulliCompatibility(Game{Title: "GAME (BETA) [H1C] (EUROPE)"}, snes)
+	lower := KnulliCompatibility(NewGame(WithGameTitle("game (beta) [h1c] (europe)")), snes)
+	upper := KnulliCompatibility(NewGame(WithGameTitle("GAME (BETA) [H1C] (EUROPE)")), snes)
 
 	if !reflect.DeepEqual(lower, upper) {
 		t.Errorf("KnulliCompatibility is case dependent: %+v and %+v", lower, upper)
@@ -289,31 +289,31 @@ func TestKnulliCompatibilityAppliesThePlatformRules(t *testing.T) {
 		},
 		{
 			name:     "a game without files has no format",
-			game:     Game{Title: "Super Mario 64 (USA)"},
+			game:     NewGame(WithGameTitle("Super Mario 64 (USA)")),
 			platform: n64,
 			want:     Compatibility{compatible: true},
 		},
 		{
 			name:     "donkey kong 64 is heavy",
-			game:     Game{Title: "Donkey Kong 64 (USA)"},
+			game:     NewGame(WithGameTitle("Donkey Kong 64 (USA)")),
 			platform: n64,
 			want:     Compatibility{compatible: true, labels: []string{LabelHeavy}},
 		},
 		{
 			name:     "majoras mask is heavy",
-			game:     Game{Title: "Majoras Mask (USA)"},
+			game:     NewGame(WithGameTitle("Majoras Mask (USA)")),
 			platform: n64,
 			want:     Compatibility{compatible: true, labels: []string{LabelHeavy}},
 		},
 		{
 			name:     "majora's mask is heavy",
-			game:     Game{Title: "Majora's Mask (USA)"},
+			game:     NewGame(WithGameTitle("Majora's Mask (USA)")),
 			platform: n64,
 			want:     Compatibility{compatible: true, labels: []string{LabelHeavy}},
 		},
 		{
 			name:     "a heavy title is heavy only on n64",
-			game:     Game{Title: "Donkey Kong 64 (USA)"},
+			game:     NewGame(WithGameTitle("Donkey Kong 64 (USA)")),
 			platform: snes,
 			want:     Compatibility{compatible: true},
 		},
@@ -334,7 +334,7 @@ func TestKnulliCompatibilityAppliesThePlatformRules(t *testing.T) {
 
 func TestKnulliCompatibilityIsDeterministic(t *testing.T) {
 	n64 := platformOf(t, "n64")
-	game := Game{Title: "Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]"}
+	game := NewGame(WithGameTitle("Banjo-Kazooie (E) (M3) [T+Spa1.1_PacoChan]"))
 
 	first := KnulliCompatibility(game, n64)
 	for range 5 {

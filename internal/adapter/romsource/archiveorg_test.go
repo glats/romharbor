@@ -35,30 +35,30 @@ func TestArchiveOrgSearch(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "nes"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if len(games) != 2 {
 		t.Fatalf("got %d games, want 2: %+v", len(games), games)
 	}
-	if games[0].Title != "Metroid (USA, Europe) (En)" {
-		t.Errorf("title = %q", games[0].Title)
+	if games[0].Title() != "Metroid (USA, Europe) (En)" {
+		t.Errorf("title = %q", games[0].Title())
 	}
-	if games[0].Region != "usa" {
-		t.Errorf("region = %q", games[0].Region)
+	if games[0].Region() != "usa" {
+		t.Errorf("region = %q", games[0].Region())
 	}
-	if games[0].Size != 20480 {
-		t.Errorf("size = %d", games[0].Size)
+	if games[0].Size() != 20480 {
+		t.Errorf("size = %d", games[0].Size())
 	}
-	if !games[0].Files[0].Archive {
+	if !games[0].Files()[0].Archive() {
 		t.Error("zip file must be marked as archive")
 	}
-	if !strings.HasSuffix(games[0].Files[0].URL, "/download/item-one/NES%2FMetroid%20%28USA%2C%20Europe%29%20%28En%29.zip") {
-		t.Errorf("url = %q", games[0].Files[0].URL)
+	if !strings.HasSuffix(games[0].Files()[0].URL(), "/download/item-one/NES%2FMetroid%20%28USA%2C%20Europe%29%20%28En%29.zip") {
+		t.Errorf("url = %q", games[0].Files()[0].URL())
 	}
-	if games[0].Files[0].MD5 != "aaa111" {
-		t.Errorf("md5 = %q", games[0].Files[0].MD5)
+	if games[0].Files()[0].MD5() != "aaa111" {
+		t.Errorf("md5 = %q", games[0].Files()[0].MD5())
 	}
 }
 
@@ -79,15 +79,15 @@ func TestArchiveOrgSkipsFilesWithAnUnparsableSizeAndKeepsTheRest(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "nes"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	if len(games) != 1 || games[0].Title != "Metroid (USA)" {
+	if len(games) != 1 || games[0].Title() != "Metroid (USA)" {
 		t.Fatalf("games = %+v, want only the file with a parsable size", games)
 	}
-	if games[0].Size != 20480 {
-		t.Errorf("size = %d, want 20480", games[0].Size)
+	if games[0].Size() != 20480 {
+		t.Errorf("size = %d, want 20480", games[0].Size())
 	}
 	if got := logLines(logs.String(), "Mario (USA).zip"); got != 1 {
 		t.Fatalf("logged %d skipped files, want 1: %s", got, logs.String())
@@ -109,11 +109,11 @@ func TestArchiveOrgSearchFiltersByText(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "nes", Text: "zelda"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"), rom.WithQueryText("zelda")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	if len(games) != 1 || games[0].Title != "Zelda (USA)" {
+	if len(games) != 1 || games[0].Title() != "Zelda (USA)" {
 		t.Fatalf("got %+v", games)
 	}
 }

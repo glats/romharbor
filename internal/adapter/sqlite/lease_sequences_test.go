@@ -31,9 +31,9 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 					t.Fatal(n, e)
 				}
 			case "retry":
-				err = s.Retry(ctx, first.Lease, errors.New("retry"), clock.Now())
+				err = s.Retry(ctx, first.Lease(), errors.New("retry"), clock.Now())
 			case "release", "backwards":
-				err = s.Release(ctx, first.Lease)
+				err = s.Release(ctx, first.Lease())
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -48,18 +48,18 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 			if err != nil || !ok {
 				t.Fatal("requeued row unclaimable", ok, err)
 			}
-			if !second.Lease.Until.After(first.Lease.Until) {
+			if !second.Lease().Until().After(first.Lease().Until()) {
 				t.Fatal("token did not advance")
 			}
 			writes := []func() error{
 				func() error {
-					_, e := s.Heartbeat(ctx, first.Lease, 100, 100, time.Minute)
+					_, e := s.Heartbeat(ctx, first.Lease(), 100, 100, time.Minute)
 					return e
 				},
-				func() error { return s.Complete(ctx, first.Lease, rom.InstallResult{}) },
-				func() error { return s.Retry(ctx, first.Lease, errors.New("old"), clock.Now()) },
-				func() error { return s.Fail(ctx, first.Lease, errors.New("old")) },
-				func() error { return s.Release(ctx, first.Lease) },
+				func() error { return s.Complete(ctx, first.Lease(), rom.InstallResult{}) },
+				func() error { return s.Retry(ctx, first.Lease(), errors.New("old"), clock.Now()) },
+				func() error { return s.Fail(ctx, first.Lease(), errors.New("old")) },
+				func() error { return s.Release(ctx, first.Lease()) },
 			}
 			hash := func() [32]byte {
 				var data []byte
@@ -81,8 +81,8 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 					t.Fatalf("rejected write %d changed the database", i)
 				}
 			}
-			clock.Advance(second.Lease.Until.Sub(clock.Now()) + time.Millisecond)
-			if _, err = s.Heartbeat(ctx, second.Lease, 1, 1, time.Minute); !errors.Is(err, rom.ErrLeaseLost) {
+			clock.Advance(second.Lease().Until().Sub(clock.Now()) + time.Millisecond)
+			if _, err = s.Heartbeat(ctx, second.Lease(), 1, 1, time.Minute); !errors.Is(err, rom.ErrLeaseLost) {
 				t.Fatal("expired heartbeat renewed", err)
 			}
 		})

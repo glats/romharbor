@@ -56,13 +56,13 @@ func toCachedFiles(files []rom.File) []cachedFile {
 	out := make([]cachedFile, 0, len(files))
 	for _, f := range files {
 		out = append(out, cachedFile{
-			Name:    f.Name,
-			Size:    f.Size,
-			MD5:     f.MD5,
-			SHA1:    f.SHA1,
-			SHA256:  f.SHA256,
-			URL:     f.URL,
-			Archive: f.Archive,
+			Name:    f.Name(),
+			Size:    f.Size(),
+			MD5:     f.MD5(),
+			SHA1:    f.SHA1(),
+			SHA256:  f.SHA256(),
+			URL:     f.URL(),
+			Archive: f.Archive(),
 		})
 	}
 	return out
@@ -74,15 +74,15 @@ func fromCachedFiles(files []cachedFile) []rom.File {
 	}
 	out := make([]rom.File, 0, len(files))
 	for _, f := range files {
-		out = append(out, rom.File{
-			Name:    f.Name,
-			Size:    f.Size,
-			MD5:     f.MD5,
-			SHA1:    f.SHA1,
-			SHA256:  f.SHA256,
-			URL:     f.URL,
-			Archive: f.Archive,
-		})
+		out = append(out, rom.NewFile(
+			rom.WithFileName(f.Name),
+			rom.WithFileSize(f.Size),
+			rom.WithFileMD5(f.MD5),
+			rom.WithFileSHA1(f.SHA1),
+			rom.WithFileSHA256(f.SHA256),
+			rom.WithFileURL(f.URL),
+			rom.WithFileArchive(f.Archive),
+		))
 	}
 	return out
 }
@@ -94,16 +94,16 @@ func toCachedGames(games []rom.Game) []cachedGame {
 	out := make([]cachedGame, 0, len(games))
 	for _, g := range games {
 		out = append(out, cachedGame{
-			ID:          g.ID,
-			Source:      g.Source,
-			Platform:    g.Platform,
-			Title:       g.Title,
-			Region:      g.Region,
-			Size:        g.Size,
-			Cover:       g.Cover,
-			Screenshots: g.Screenshots,
-			PageURL:     g.PageURL,
-			Files:       toCachedFiles(g.Files),
+			ID:          g.ID(),
+			Source:      g.Source(),
+			Platform:    g.Platform(),
+			Title:       g.Title(),
+			Region:      g.Region(),
+			Size:        g.Size(),
+			Cover:       g.Cover(),
+			Screenshots: g.Screenshots(),
+			PageURL:     g.PageURL(),
+			Files:       toCachedFiles(g.Files()),
 		})
 	}
 	return out
@@ -115,18 +115,18 @@ func fromCachedGames(games []cachedGame) []rom.Game {
 	}
 	out := make([]rom.Game, 0, len(games))
 	for _, g := range games {
-		out = append(out, rom.Game{
-			ID:          g.ID,
-			Source:      g.Source,
-			Platform:    g.Platform,
-			Title:       g.Title,
-			Region:      g.Region,
-			Size:        g.Size,
-			Cover:       g.Cover,
-			Screenshots: g.Screenshots,
-			PageURL:     g.PageURL,
-			Files:       fromCachedFiles(g.Files),
-		})
+		out = append(out, rom.NewGame(
+			rom.WithGameID(g.ID),
+			rom.WithGameSource(g.Source),
+			rom.WithGamePlatform(g.Platform),
+			rom.WithGameTitle(g.Title),
+			rom.WithGameRegion(g.Region),
+			rom.WithGameSize(g.Size),
+			rom.WithGameCover(g.Cover),
+			rom.WithGameScreenshots(g.Screenshots),
+			rom.WithGamePageURL(g.PageURL),
+			rom.WithGameFiles(fromCachedFiles(g.Files)),
+		))
 	}
 	return out
 }
@@ -151,7 +151,7 @@ func (c *Cache) Load(platform string) (rom.Listing, error) {
 	if err := json.Unmarshal(data, &file); err != nil {
 		return rom.Listing{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, platform, err)
 	}
-	return rom.Listing{Fetched: file.Fetched, Games: fromCachedGames(file.Games)}, nil
+	return rom.NewListing(file.Fetched, fromCachedGames(file.Games)), nil
 }
 
 func (c *Cache) Store(platform string, listing rom.Listing) error {
@@ -162,7 +162,7 @@ func (c *Cache) Store(platform string, listing rom.Listing) error {
 	if err := os.MkdirAll(c.dir, 0o755); err != nil {
 		return fmt.Errorf("cache directory: %w", err)
 	}
-	data, err := json.Marshal(listingFile{Fetched: listing.Fetched, Games: toCachedGames(listing.Games)})
+	data, err := json.Marshal(listingFile{Fetched: listing.Fetched(), Games: toCachedGames(listing.Games())})
 	if err != nil {
 		return fmt.Errorf("cache encode: %w", err)
 	}

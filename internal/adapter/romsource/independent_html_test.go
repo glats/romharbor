@@ -34,12 +34,12 @@ func TestIndependentHTMLMarkupAndBound(t *testing.T) {
 			})}
 			source := romsource.NewLolRoms(client)
 			source.BaseURL = "https://local.invalid"
-			games, err := source.Search(context.Background(), rom.Query{Text: "A", Platform: "nes"})
+			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("A"), rom.WithQueryPlatform("nes")))
 			if (err != nil) != tt.wantErr || len(games) != tt.want || !body.closed {
 				t.Fatalf("games=%+v err=%v closed=%t", games, err, body.closed)
 			}
-			if len(games) > 0 && games[0].Files[0].URL != source.BaseURL+href {
-				t.Fatalf("URL=%s", games[0].Files[0].URL)
+			if len(games) > 0 && games[0].Files()[0].URL() != source.BaseURL+href {
+				t.Fatalf("URL=%s", games[0].Files()[0].URL())
 			}
 		})
 	}

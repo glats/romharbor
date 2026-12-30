@@ -28,7 +28,7 @@ func TestJobReadinessReportsFilesThatAreMissingNow(t *testing.T) {
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.NoError(t, jobs.Complete(t.Context(), claim.Lease, rom.InstallResult{Path: "psx/game"}))
+	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), rom.NewInstallResult("psx/game", 0, false, false)))
 	folder := filepath.Join(root, "psx", "game")
 	require.NoError(t, os.MkdirAll(folder, 0o755))
 	for name, data := range map[string]string{
@@ -40,7 +40,7 @@ func TestJobReadinessReportsFilesThatAreMissingNow(t *testing.T) {
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(folder, name), []byte(data), 0o644))
 	}
-	url := "/api/job/readiness?id=" + job.ID
+	url := "/api/job/readiness?id=" + job.ID()
 
 	first := get(t, h, url, "")
 	require.Equal(t, http.StatusOK, first.Code)
@@ -99,13 +99,13 @@ func get(t *testing.T, h http.Handler, path, ifNoneMatch string) *httptest.Respo
 
 func queueJob(t *testing.T, jobs *sqlite.JobStore, id string) rom.Job {
 	t.Helper()
-	file := rom.File{Name: id + ".sfc", Size: 100, URL: "http://unused.invalid/" + id}
+	file := rom.NewFile(rom.WithFileName(id+".sfc"), rom.WithFileSize(100), rom.WithFileURL("http://unused.invalid/"+id))
 	platform, _ := rom.PlatformBySlug("snes")
-	job, err := jobs.Enqueue(context.Background(), rom.InstallRequest{
-		Game:     rom.Game{ID: id, Platform: "snes", Title: id, Files: []rom.File{file}},
-		File:     file,
-		Platform: platform,
-	})
+	job, err := jobs.Enqueue(context.Background(), rom.NewInstallRequest(
+		rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle(id), rom.WithGameFiles([]rom.File{file})),
+		file,
+		platform,
+	))
 	require.NoError(t, err)
 	return job
 }
@@ -113,7 +113,7 @@ func queueJob(t *testing.T, jobs *sqlite.JobStore, id string) rom.Job {
 func TestJobPollingAnswersNotModifiedWhileTheStateIsUnchanged(t *testing.T) {
 	h, jobs := newPollingHandler(t)
 	job := queueJob(t, jobs, "a")
-	for _, path := range []string{"/api/job?id=" + job.ID, "/api/jobs"} {
+	for _, path := range []string{"/api/job?id=" + job.ID(), "/api/jobs"} {
 		t.Run(path, func(t *testing.T) {
 			first := get(t, h, path, "")
 			require.Equal(t, http.StatusOK, first.Code)
@@ -135,13 +135,13 @@ func TestJobPollingAnswersNotModifiedWhileTheStateIsUnchanged(t *testing.T) {
 func TestJobPollingReturnsTheNewStateOnceItChanges(t *testing.T) {
 	h, jobs := newPollingHandler(t)
 	job := queueJob(t, jobs, "a")
-	path := "/api/job?id=" + job.ID
+	path := "/api/job?id=" + job.ID()
 	etag := get(t, h, path, "").Header().Get("ETag")
 
 	claim, ok, err := jobs.Claim(context.Background(), time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	_, err = jobs.Heartbeat(context.Background(), claim.Lease, 40, 100, time.Minute)
+	_, err = jobs.Heartbeat(context.Background(), claim.Lease(), 40, 100, time.Minute)
 	require.NoError(t, err)
 	changed := get(t, h, path, etag)
 
@@ -155,7 +155,7 @@ func TestJobPollingReturnsTheNewStateOnceItChanges(t *testing.T) {
 func TestJobPollingMatchesAnyListedOrWeakValidator(t *testing.T) {
 	h, jobs := newPollingHandler(t)
 	job := queueJob(t, jobs, "a")
-	path := "/api/job?id=" + job.ID
+	path := "/api/job?id=" + job.ID()
 	etag := get(t, h, path, "").Header().Get("ETag")
 
 	for name, header := range map[string]string{

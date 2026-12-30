@@ -31,7 +31,10 @@ func (*independentSource) Name() string        { return "synthetic" }
 func (*independentSource) Platforms() []string { return nil }
 func (s *independentSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
 	s.calls.Add(1)
-	return []rom.Game{{ID: "ok", Platform: "snes", Title: "Synthetic", Files: []rom.File{{Name: "Synthetic.sfc", Size: 9}}}, {ID: "nofile", Platform: "snes", Title: "No file"}}, nil
+	return []rom.Game{
+		rom.NewGame(rom.WithGameID("ok"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Synthetic"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Synthetic.sfc"), rom.WithFileSize(9))})),
+		rom.NewGame(rom.WithGameID("nofile"), rom.WithGamePlatform("snes"), rom.WithGameTitle("No file")),
+	}, nil
 }
 
 func (*independentSource) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
@@ -52,7 +55,7 @@ func (l *independentLibrary) Install(ctx context.Context, _ rom.InstallRequest, 
 		<-ctx.Done()
 		return rom.InstallResult{}, ctx.Err()
 	}
-	return rom.InstallResult{Path: "/synthetic/game.sfc", Size: 15}, nil
+	return rom.NewInstallResult("/synthetic/game.sfc", 15, false, false), nil
 }
 
 func independentRequest(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -126,9 +129,21 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 			t.Fatal("rejection stored job")
 		}
 	}
+	type jobPayload struct {
+		ID         string    `json:"id"`
+		GameID     string    `json:"game_id"`
+		Title      string    `json:"title"`
+		Status     string    `json:"status"`
+		Downloaded int64     `json:"downloaded"`
+		Total      int64     `json:"total"`
+		Error      string    `json:"error,omitempty"`
+		Path       string    `json:"path,omitempty"`
+		Started    time.Time `json:"started"`
+		Finished   time.Time `json:"finished,omitempty"`
+	}
 	for i := 0; i < 30; i++ {
 		w := independentRequest(h, "POST", "/api/download", `{"id":"ok"}`)
-		var queued rom.Job
+		var queued jobPayload
 		if err := json.Unmarshal(w.Body.Bytes(), &queued); err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +155,7 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 		deadline := time.Now().Add(time.Second)
 		for {
 			j := getJob(t, jobs, queued.ID)
-			if j.Status == "done" {
+			if j.Status() == "done" {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -149,13 +164,13 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 		poll := independentRequest(h, "GET", "/api/job?id="+queued.ID, "")
-		var done rom.Job
+		var done jobPayload
 		_ = json.Unmarshal(poll.Body.Bytes(), &done)
 		if done.Status != "done" || done.Total != 15 || done.Downloaded != 3 || done.Path != "/synthetic/game.sfc" {
 			t.Fatal(poll.Body.String())
 		}
 	}
-	if j := getJob(t, jobs, "1"); j.GameID != "ok" {
+	if j := getJob(t, jobs, "1"); j.GameID() != "ok" {
 		t.Fatal("rejections consumed IDs")
 	}
 	if err := stop(context.Background()); err != nil {
@@ -187,7 +202,7 @@ func TestIndependentShutdownCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := getJob(t, jobs, "1")
-	if j.Status != "queued" || j.Error != "" || !j.Finished.IsZero() || j.Total != 9 {
+	if j.Status() != "queued" || j.ErrorMessage() != "" || !j.Finished().IsZero() || j.Total() != 9 {
 		t.Fatal("an interrupted download must stay resumable", j)
 	}
 }

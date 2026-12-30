@@ -13,7 +13,7 @@ func TestVerifierProgress(t *testing.T) {
 	s := serve(t, servedBody([]byte("abc")))
 	l, _ := newLibrary(t)
 	var done, total int64
-	_, e := l.Install(context.Background(), rom.InstallRequest{Platform: snesPlatform, File: rom.File{Name: "Game.sfc", URL: s.URL}}, func(d, n int64) { done, total = d, n })
+	_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(s.URL)), snesPlatform), func(d, n int64) { done, total = d, n })
 	if e != nil || done != 3 || total != 3 {
 		t.Fatalf("%d/%d %v", done, total, e)
 	}

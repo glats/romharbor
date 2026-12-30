@@ -21,11 +21,11 @@ func TestHeartbeatInvalidatesPreviousTokenWithinMillisecond(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 
-	renewed, err := store.Heartbeat(ctx, claim.Lease, 1, 10, time.Minute)
+	renewed, err := store.Heartbeat(ctx, claim.Lease(), 1, 10, time.Minute)
 	require.NoError(t, err)
-	assert.True(t, renewed.Until.After(claim.Lease.Until), "the renewal issues a new token")
+	assert.True(t, renewed.Until().After(claim.Lease().Until()), "the renewal issues a new token")
 
-	err = store.Complete(ctx, claim.Lease, rom.InstallResult{})
+	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
 	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the previous token completed the job")
 }
 
@@ -37,14 +37,14 @@ func TestReleasedHolderCannotFinishReplacementClaim(t *testing.T) {
 	claim, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.NoError(t, store.Release(ctx, claim.Lease))
+	require.NoError(t, store.Release(ctx, claim.Lease()))
 
 	replacement, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.True(t, replacement.Lease.Until.After(claim.Lease.Until), "the replacement issues a new token")
+	assert.True(t, replacement.Lease().Until().After(claim.Lease().Until()), "the replacement issues a new token")
 
-	err = store.Complete(ctx, claim.Lease, rom.InstallResult{})
+	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
 	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the released holder completed the replacement job")
 }
 
@@ -59,7 +59,7 @@ func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
 	db, err := Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	_, err = db.ExecContext(ctx, `UPDATE jobs SET status = 'running', lease_until = ? WHERE id = ?`, first.Lease.Until.UnixMilli(), first.Job.ID)
+	_, err = db.ExecContext(ctx, `UPDATE jobs SET status = 'running', lease_until = ? WHERE id = ?`, first.Lease().Until().UnixMilli(), first.Job().ID())
 	require.NoError(t, err)
 
 	clk.Advance(time.Minute)
@@ -70,10 +70,10 @@ func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
 	second, ok, err := store.Claim(ctx, 10*time.Second)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.Equal(t, first.Job.ID, second.Job.ID)
-	assert.True(t, second.Lease.Until.After(first.Lease.Until), "the recovered row keeps its lease sequence")
+	require.Equal(t, first.Job().ID(), second.Job().ID())
+	assert.True(t, second.Lease().Until().After(first.Lease().Until()), "the recovered row keeps its lease sequence")
 
-	err = store.Complete(ctx, first.Lease, rom.InstallResult{})
+	err = store.Complete(ctx, first.Lease(), rom.InstallResult{})
 	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the previous holder completed the recovered job")
 }
 
@@ -107,21 +107,21 @@ func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)
-			renewed, err := store.Heartbeat(ctx, claim.Lease, 1, 10, time.Minute)
+			renewed, err := store.Heartbeat(ctx, claim.Lease(), 1, 10, time.Minute)
 			require.NoError(t, err)
-			require.True(t, renewed.Until.After(claim.Lease.Until))
-			return claim.Lease
+			require.True(t, renewed.Until().After(claim.Lease().Until()))
+			return claim.Lease()
 		}},
 		{"after a release and a new claim", func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)
-			require.NoError(t, store.Release(ctx, claim.Lease))
+			require.NoError(t, store.Release(ctx, claim.Lease()))
 			replacement, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)
-			require.True(t, replacement.Lease.Until.After(claim.Lease.Until))
-			return claim.Lease
+			require.True(t, replacement.Lease().Until().After(claim.Lease().Until()))
+			return claim.Lease()
 		}},
 	}
 

@@ -30,7 +30,7 @@ func (f fixtureSource) ResolveGame(id string) (rom.Game, bool) {
 		return rom.Game{}, false
 	}
 	for _, g := range f.games {
-		if g.ID == id {
+		if g.ID() == id {
 			return g, true
 		}
 	}
@@ -42,9 +42,9 @@ func (f fixtureSource) Platforms() []string {
 	seen := map[string]bool{}
 	var slugs []string
 	for _, g := range f.games {
-		if !seen[g.Platform] {
-			seen[g.Platform] = true
-			slugs = append(slugs, g.Platform)
+		if !seen[g.Platform()] {
+			seen[g.Platform()] = true
+			slugs = append(slugs, g.Platform())
 		}
 	}
 	return slugs
@@ -56,8 +56,8 @@ func (f fixtureSource) Search(_ context.Context, _ rom.Query) ([]rom.Game, error
 
 func (f fixtureSource) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
 	for _, g := range f.games {
-		if g.ID == id {
-			return g.Platform, true, nil
+		if g.ID() == id {
+			return g.Platform(), true, nil
 		}
 	}
 	return "", false, nil
@@ -138,8 +138,8 @@ func awaitInstall(t *testing.T, library *blockingLibrary) {
 }
 
 func TestStartDownloadRejectsInvalidGamesBeforeQueueingAJob(t *testing.T) {
-	snes := rom.Game{ID: "ok", Platform: "snes", Title: "OK", Files: []rom.File{{Name: "OK.sfc", URL: "http://unused.invalid/ok"}}}
-	noFile := rom.Game{ID: "nofile", Platform: "snes", Title: "No file"}
+	snes := rom.NewGame(rom.WithGameID("ok"), rom.WithGamePlatform("snes"), rom.WithGameTitle("OK"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("OK.sfc"), rom.WithFileURL("http://unused.invalid/ok"))}))
+	noFile := rom.NewGame(rom.WithGameID("nofile"), rom.WithGamePlatform("snes"), rom.WithGameTitle("No file"))
 	tests := []struct {
 		name    string
 		gameID  string
@@ -165,7 +165,7 @@ func TestStartDownloadRejectsInvalidGamesBeforeQueueingAJob(t *testing.T) {
 }
 
 func TestStartDownloadRejectsGamesOnUnknownPlatforms(t *testing.T) {
-	game := rom.Game{ID: "odd", Platform: "nope", Title: "Nope Game", Files: []rom.File{{Name: "Nope.bin", URL: "http://unused.invalid/nope"}}}
+	game := rom.NewGame(rom.WithGameID("odd"), rom.WithGamePlatform("nope"), rom.WithGameTitle("Nope Game"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Nope.bin"), rom.WithFileURL("http://unused.invalid/nope"))}))
 	fx := newDownloadFixture(t, game)
 	_, err := fx.listings.SearchSources(context.Background(), "nope", "")
 	require.NoError(t, err)
@@ -181,7 +181,7 @@ func TestStartDownloadRejectsGamesOnUnknownPlatforms(t *testing.T) {
 }
 
 func TestStartDownloadQueuesAValidGame(t *testing.T) {
-	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", Size: 7, URL: "http://unused.invalid/g"}}}
+	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileSize(7), rom.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 
 	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
@@ -193,15 +193,15 @@ func TestStartDownloadQueuesAValidGame(t *testing.T) {
 	require.NoError(t, listErr)
 	require.Len(t, jobs, 1)
 	job := jobs[0]
-	assert.Equal(t, "1", job.ID)
-	assert.Equal(t, "g", job.GameID)
-	assert.Equal(t, "G", job.Title)
-	assert.Equal(t, int64(7), job.Total)
+	assert.Equal(t, "1", job.ID())
+	assert.Equal(t, "g", job.GameID())
+	assert.Equal(t, "G", job.Title())
+	assert.Equal(t, int64(7), job.Total())
 	awaitInstall(t, fx.library)
 }
 
 func TestStartDownloadPersistsTheQueuedJobInTheStore(t *testing.T) {
-	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", Size: 7, URL: "http://unused.invalid/g"}}}
+	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileSize(7), rom.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 
 	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
@@ -212,14 +212,14 @@ func TestStartDownloadPersistsTheQueuedJobInTheStore(t *testing.T) {
 	stored, ok, err := fx.jobs.Get(context.Background(), "1")
 	require.NoError(t, err)
 	require.True(t, ok, "the queued job is not in the store")
-	assert.Equal(t, "g", stored.GameID)
-	assert.Equal(t, "G", stored.Title)
-	assert.Equal(t, int64(7), stored.Total)
+	assert.Equal(t, "g", stored.GameID())
+	assert.Equal(t, "G", stored.Title())
+	assert.Equal(t, int64(7), stored.Total())
 	awaitInstall(t, fx.library)
 }
 
 func TestStartDownloadRejectsNewDownloadsAfterShutdownWithoutQueueingAJob(t *testing.T) {
-	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", URL: "http://unused.invalid/g"}}}
+	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 	require.NoError(t, fx.downloads.Shutdown(context.Background()))
 
@@ -272,7 +272,7 @@ func TestStartDownloadReportsListingFailuresInsteadOfGameNotFound(t *testing.T) 
 }
 
 func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
-	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", URL: "http://unused.invalid/g"}}}
+	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 	metrics := &recordingMetrics{}
 	handler := NewStartDownloadHandler(fx.listings, fx.downloads, metrics)
@@ -288,7 +288,7 @@ func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
 }
 
 func discGame(id, title string) rom.Game {
-	return rom.Game{ID: id, Source: "fixture", Platform: "psx", Title: title, Files: []rom.File{{Name: title + ".7z", URL: "http://unused.invalid/" + id, Archive: true}}}
+	return rom.NewGame(rom.WithGameID(id), rom.WithGameSource("fixture"), rom.WithGamePlatform("psx"), rom.WithGameTitle(title), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName(title+".7z"), rom.WithFileURL("http://unused.invalid/"+id), rom.WithFileArchive(true))}))
 }
 
 func TestStartDownloadOfOneDiscAlsoQueuesTheOtherDiscsOfTheSameRelease(t *testing.T) {
@@ -320,7 +320,7 @@ func assertSiblingDiscsQueued(t *testing.T, searchOnly bool) {
 	require.NoError(t, err)
 	ids := []string{}
 	for _, queued := range jobs {
-		ids = append(ids, queued.GameID)
+		ids = append(ids, queued.GameID())
 	}
 	assert.ElementsMatch(t, []string{"d1", "d2"}, ids)
 }

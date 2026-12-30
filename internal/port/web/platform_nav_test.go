@@ -12,7 +12,7 @@ import (
 func TestCatalogPagesHaveNoPlatformSidebar(t *testing.T) {
 	game := uiGame("fixture:one", "One")
 	h := newUIHandler(t, nil, game)
-	targets := []string{"/", "/platform/snes", "/search?q=one", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID))}
+	targets := []string{"/", "/platform/snes", "/search?q=one", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID()))}
 
 	for _, target := range targets {
 		t.Run(target, func(t *testing.T) {

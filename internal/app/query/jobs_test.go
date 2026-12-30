@@ -12,7 +12,7 @@ type fakeJobs struct {
 
 func (f fakeJobs) Get(_ context.Context, id string) (rom.Job, bool, error) {
 	for _, job := range f.jobs {
-		if job.ID == id {
+		if job.ID() == id {
 			return job, true, nil
 		}
 	}

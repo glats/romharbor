@@ -18,25 +18,25 @@ import (
 
 func TestSearchGamesFiltersTheListingByTextIgnoringCase(t *testing.T) {
 	handler := NewSearchGamesHandler(newListings(
-		rom.Game{ID: "1", Platform: "snes", Title: "Super Mario World"},
-		rom.Game{ID: "2", Platform: "snes", Title: "Zelda"},
-		rom.Game{ID: "3", Platform: "snes", Title: "Mario Kart"},
+		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Super Mario World")),
+		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
+		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Kart")),
 	), metric.NoOp{})
 
 	matches, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "MARIO", Limit: 10})
 
 	require.NoError(t, err)
-	require.Len(t, matches.Games, 2)
-	for _, game := range matches.Games {
-		assert.True(t, strings.Contains(strings.ToLower(game.Title), "mario"), game.Title)
+	require.Len(t, matches.Games(), 2)
+	for _, game := range matches.Games() {
+		assert.True(t, strings.Contains(strings.ToLower(game.Title()), "mario"), game.Title())
 	}
 }
 
 func TestSearchGamesListsAGameOnceWhenTheListingAndTheSearchBothReturnIt(t *testing.T) {
-	listed := fixtureSource{games: []rom.Game{{ID: "same", Platform: "snes", Title: "Mario Listed"}}}
+	listed := fixtureSource{games: []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Listed"))}}
 	found := searchOnlySource{fixtureSource{games: []rom.Game{
-		{ID: "same", Platform: "snes", Title: "Mario Found"},
-		{ID: "other", Platform: "snes", Title: "Mario Other"},
+		rom.NewGame(rom.WithGameID("same"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Found")),
+		rom.NewGame(rom.WithGameID("other"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Other")),
 	}}}
 	listings := romlistings.NewListings([]adapter.RomSource{listed, found}, noCache{}, time.Hour)
 
@@ -44,24 +44,24 @@ func TestSearchGamesListsAGameOnceWhenTheListingAndTheSearchBothReturnIt(t *test
 
 	require.NoError(t, err)
 	var titles []string
-	for _, game := range page.Games {
-		titles = append(titles, game.Title)
+	for _, game := range page.Games() {
+		titles = append(titles, game.Title())
 	}
 	assert.Equal(t, []string{"Mario Listed", "Mario Other"}, titles)
 }
 
 func TestSearchGamesPagesTheMatches(t *testing.T) {
 	handler := NewSearchGamesHandler(newListings(
-		rom.Game{ID: "1", Platform: "snes", Title: "Mario A"},
-		rom.Game{ID: "2", Platform: "snes", Title: "Mario B"},
-		rom.Game{ID: "3", Platform: "snes", Title: "Zelda"},
+		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario A")),
+		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario B")),
+		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
 	), metric.NoOp{})
 
 	page, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "mario", Offset: 1, Limit: 1})
 
 	require.NoError(t, err)
-	require.Len(t, page.Games, 1)
-	assert.Equal(t, "2", page.Games[0].ID)
+	require.Len(t, page.Games(), 1)
+	assert.Equal(t, "2", page.Games()[0].ID())
 }
 
 func TestSearchGamesRejectsUnknownPlatforms(t *testing.T) {
@@ -95,28 +95,28 @@ func (s scriptedListings) Game(context.Context, string) (rom.Game, bool, error) 
 
 func TestSearchGamesKeepsTheListingWhenTheSearchFailsAndReportsFailedSources(t *testing.T) {
 	listings := scriptedListings{
-		listing:  rom.GamePage{Games: []rom.Game{{ID: "1", Title: "Mario"}}, FailedSources: []string{"a"}},
-		found:    rom.GamePage{FailedSources: []string{"b"}},
+		listing:  rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGameTitle("Mario"))}, []string{"a"}),
+		found:    rom.NewGamePage(nil, []string{"b"}),
 		foundErr: errors.New("search down"),
 	}
 
 	page, err := NewSearchGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "mario", Limit: 10})
 
 	require.NoError(t, err)
-	assert.Len(t, page.Games, 1)
-	assert.Equal(t, []string{"a", "b"}, page.FailedSources)
+	assert.Len(t, page.Games(), 1)
+	assert.Equal(t, []string{"a", "b"}, page.FailedSources())
 }
 
 func TestSearchGamesKeepsTheFoundGamesWhenTheListingFails(t *testing.T) {
 	listings := scriptedListings{
 		listingErr: errors.New("listing down"),
-		found:      rom.GamePage{Games: []rom.Game{{ID: "9", Title: "Mario Found"}}},
+		found:      rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("9"), rom.WithGameTitle("Mario Found"))}, nil),
 	}
 
 	page, err := NewSearchGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "mario", Limit: 10})
 
 	require.NoError(t, err)
-	assert.Len(t, page.Games, 1)
+	assert.Len(t, page.Games(), 1)
 }
 
 func TestSearchGamesFailsWhenNothingWasFoundAndASideFailed(t *testing.T) {

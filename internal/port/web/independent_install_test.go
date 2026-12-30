@@ -28,7 +28,12 @@ type payloadSource struct{ url string }
 func (payloadSource) Name() string        { return "synthetic" }
 func (payloadSource) Platforms() []string { return []string{"snes"} }
 func (s payloadSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
-	return []rom.Game{{ID: "payload", Platform: "snes", Title: "Payload", Files: []rom.File{{Name: "Payload.sfc", URL: s.url, Size: 3}}}}, nil
+	return []rom.Game{rom.NewGame(
+		rom.WithGameID("payload"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle("Payload"),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Payload.sfc"), rom.WithFileURL(s.url), rom.WithFileSize(3))}),
+	)}, nil
 }
 
 func (payloadSource) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
@@ -67,14 +72,14 @@ func TestIndependentRequestCancellationInstall(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		job := getJob(t, jobs, "1")
-		if job.Status == "done" {
-			b, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(job.Path)))
+		if job.Status() == "done" {
+			b, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(job.Path())))
 			if err != nil || sha256.Sum256(b) != sha256.Sum256(payload) {
 				t.Fatal("installed payload mismatch", err)
 			}
 			break
 		}
-		if job.Status == "failed" || time.Now().After(deadline) {
+		if job.Status() == "failed" || time.Now().After(deadline) {
 			t.Fatal(job)
 		}
 		time.Sleep(time.Millisecond)

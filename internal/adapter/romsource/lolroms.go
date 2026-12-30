@@ -110,9 +110,9 @@ const lolRomsMaxResponseBytes = 8 << 20
 // Search returns the games that match the query. A query without text lists
 // the console directory of a platform the source browses.
 func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
-	directory, browse := lolRomsDirectories[q.Platform]
-	browse = browse && q.Text == ""
-	if q.Text == "" && !browse {
+	directory, browse := lolRomsDirectories[q.Platform()]
+	browse = browse && q.Text() == ""
+	if q.Text() == "" && !browse {
 		return nil, fmt.Errorf("lolroms: a search term is required")
 	}
 	if l.HTTPClient == nil {
@@ -138,7 +138,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 			return nil, err
 		}
 	} else {
-		resp, err := client.SearchLolRoms(ctx, &lolromsapi.SearchLolRomsParams{Q: q.Text})
+		resp, err := client.SearchLolRoms(ctx, &lolromsapi.SearchLolRomsParams{Q: q.Text()})
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +180,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 			continue
 		}
 		slug, ok := lolRomsConsolePlatform(console)
-		if !ok || (q.Platform != "" && slug != q.Platform) {
+		if !ok || (q.Platform() != "" && slug != q.Platform()) {
 			continue
 		}
 		name, err := url.PathUnescape(path.Base(segments[len(segments)-1]))
@@ -200,24 +200,24 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 	if entries > 0 && undecodable == entries {
 		return nil, fmt.Errorf("lolroms: %d of %d entries could not be decoded: %w", undecodable, entries, firstErr)
 	}
-	return rom.Page(games, q.Offset, q.Limit), nil
+	return rom.Page(games, q.Offset(), q.Limit()), nil
 }
 
 func (l *LolRoms) game(href, slug, name string) rom.Game {
 	title := rom.CleanTitle(name)
-	return rom.Game{
-		ID:       lolRomsIDPrefix + href,
-		Source:   "lolroms",
-		Platform: slug,
-		Title:    title,
-		Region:   rom.RegionOf(title),
-		PageURL:  l.BaseURL + href,
-		Files: []rom.File{{
-			Name:    name,
-			URL:     l.BaseURL + href,
-			Archive: true,
-		}},
-	}
+	return rom.NewGame(
+		rom.WithGameID(lolRomsIDPrefix+href),
+		rom.WithGameSource("lolroms"),
+		rom.WithGamePlatform(slug),
+		rom.WithGameTitle(title),
+		rom.WithGameRegion(rom.RegionOf(title)),
+		rom.WithGamePageURL(l.BaseURL+href),
+		rom.WithGameFiles([]rom.File{rom.NewFile(
+			rom.WithFileName(name),
+			rom.WithFileURL(l.BaseURL+href),
+			rom.WithFileArchive(true),
+		)}),
+	)
 }
 
 const lolRomsIDPrefix = "lolroms:"
