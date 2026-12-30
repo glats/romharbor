@@ -2,7 +2,6 @@ package sqlite_test
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,11 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/user"
+	"app.ddd/internal/domain/rom"
 )
 
-func person(id, name, email string) user.User {
-	return user.New(user.WithID(id), user.WithName(name), user.WithEmail(email))
+func installReq(id, title string) rom.InstallRequest {
+	platform, _ := rom.PlatformBySlug("snes")
+	return rom.NewInstallRequest(
+		rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle(title)),
+		rom.NewFile(rom.WithFileName("game.sfc"), rom.WithFileSize(100), rom.WithFileURL("https://example.com/game.sfc")),
+		platform,
+	)
 }
 
 func TestHostileDataRoundTripsUnchanged(t *testing.T) {
@@ -25,24 +29,20 @@ func TestHostileDataRoundTripsUnchanged(t *testing.T) {
 	db, err := sqlite.Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	repo := sqlite.NewUserRepository(db)
+	store := sqlite.NewJobStore(db)
 	ctx := context.Background()
 
-	names := []string{"'; DROP TABLE users;--", `"quoted" 'quoted'`, "日本語 😀", strings.Repeat("x", 100*1024)}
-	for i, name := range names {
+	titles := []string{"'; DROP TABLE jobs;--", `"quoted" 'quoted'`, "日本語 😀", strings.Repeat("x", 100*1024)}
+	for i, title := range titles {
 		id := "id" + string(rune('a'+i))
-		require.NoError(t, repo.Create(ctx, person(id, name, id+"@example.com")))
-
-		got, err := repo.FindByID(ctx, id)
-
+		queued, err := store.Enqueue(ctx, installReq(id, title))
 		require.NoError(t, err)
-		assert.Equal(t, name, got.Name())
-	}
 
-	var exists user.AlreadyExistsError
-	err = repo.Update(ctx, person("ida", "Changed", "idb@example.com"))
-	require.True(t, errors.As(err, &exists))
-	assert.Equal(t, "email", exists.Field)
+		got, found, err := store.Get(ctx, queued.ID())
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.Equal(t, title, got.Title())
+	}
 }
 
 func TestRollbackThenMigrateRestoresTheSchema(t *testing.T) {
@@ -55,7 +55,7 @@ func TestRollbackThenMigrateRestoresTheSchema(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 
-	_, err = sqlite.NewUserRepository(db).List(context.Background())
+	_, err = sqlite.NewJobStore(db).List(context.Background())
 
 	assert.NoError(t, err)
 }
@@ -68,10 +68,11 @@ func TestMigrateAndOpenUseTheSameFileForPathsWithSpacesAndUnicode(t *testing.T) 
 			db, err := sqlite.Open(t.Context(), path)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = db.Close() })
-			repo := sqlite.NewUserRepository(db)
-			require.NoError(t, repo.Create(context.Background(), person("u1", "Ada", "ada@example.com")))
+			store := sqlite.NewJobStore(db)
+			_, err = store.Enqueue(context.Background(), installReq("g1", "Super Mario World"))
+			require.NoError(t, err)
 
-			_, err = repo.List(context.Background())
+			_, err = store.List(context.Background())
 
 			assert.NoError(t, err)
 			assert.FileExists(t, path)

@@ -17,10 +17,8 @@ import (
 	"app.ddd/internal/adapter/romcache"
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/app/command"
-	appmock "app.ddd/internal/app/mock"
 	"app.ddd/internal/app/query"
 	"app.ddd/internal/domain/rom"
-	"app.ddd/internal/domain/user"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -42,7 +40,7 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 	jobs := newJobs(t)
 	downloads := newDownloads(t, nil, jobs, nil)
 	require.NoError(t, downloads.Shutdown(ctx))
-	application := service.NewApp(nil, listings, downloads, jobs)
+	application := service.NewApp(listings, downloads, jobs)
 	games, err := application.Query.BrowsePlatformGames.Handle(ctx, query.BrowsePlatformGames{
 		Platform: "snes", Limit: 1,
 	})
@@ -55,7 +53,7 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 	require.Empty(t, listJobs(t, jobs))
 }
 
-func TestSharedCompositionServesUsersAndCachedCatalog(t *testing.T) {
+func TestSharedCompositionServesCachedCatalog(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	cache := romcache.New(root)
@@ -63,17 +61,15 @@ func TestSharedCompositionServesUsersAndCachedCatalog(t *testing.T) {
 		time.Now(),
 		[]rom.Game{rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Fixture"))},
 	)))
-	repo := appmock.NewUserRepository(t)
-	repo.On("List", ctx).Return([]user.User{}, nil)
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := newJobs(t)
 	listings := romlistings.NewListings(nil, cache, time.Hour)
 	downloads := newDownloads(t, nil, jobs, quiet)
-	application := service.NewApp(repo, listings, downloads, jobs)
+	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { require.NoError(t, downloads.Shutdown(ctx)) })
 	handler := web.NewHandler(application, web.WithLogger(quiet))
 	for _, path := range []string{
-		"/users", "/api/jobs", "/api/games?platform=snes",
+		"/", "/api/jobs", "/api/games?platform=snes",
 	} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))

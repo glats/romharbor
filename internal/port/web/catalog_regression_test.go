@@ -4,31 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	appmock "app.ddd/internal/app/mock"
 	"app.ddd/internal/domain/rom"
-	"app.ddd/internal/port/web"
-	"app.ddd/internal/service"
 )
-
-func TestUsersOnlyRootKeepsInheritedRedirect(t *testing.T) {
-	handler := newHandler(t, appmock.NewUserRepository(t))
-
-	rec := do(t, handler, http.MethodGet, "/")
-
-	assert.Equal(t, http.StatusFound, rec.Code)
-	assert.Equal(t, "/users", rec.Header().Get("Location"))
-	assert.Equal(t, "<a href=\"/users\">Found</a>.\n\n", rec.Body.String())
-}
 
 func TestCatalogErrorPagesKeepLegacyHeaders(t *testing.T) {
 	handler := newCatalogHandler(t, t.TempDir())
@@ -56,18 +41,6 @@ func TestCatalogPageKeepsLegacyHeaders(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "text/html; charset=utf-8", rec.Header().Get("Content-Type"))
 	assert.Empty(t, rec.Header().Values("Vary"))
-}
-
-func TestUsersPagesKeepHTMXVary(t *testing.T) {
-	repo := appmock.NewUserRepository(t)
-	repo.EXPECT().List(mock.Anything).Return(nil, nil).Once()
-	application := service.NewApp(repo, nil, nil, nil)
-	handler := web.NewHandler(application, web.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
-
-	rec := do(t, handler, http.MethodGet, "/users")
-
-	assert.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Header().Values("Vary"), "HX-Request")
 }
 
 type failingWriter struct {

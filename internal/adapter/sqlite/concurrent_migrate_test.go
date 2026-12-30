@@ -30,7 +30,7 @@ func TestTwoProcessesMigrateTheSameDatabaseAtTheSameTime(t *testing.T) {
 		for range 4 {
 			assert.NoError(t, <-errs, "round %d: a concurrent migration failed", round)
 		}
-		assert.Equal(t, []string{"jobs", "schema_migrations", "users"}, tableNames(t, path))
+		assert.Equal(t, []string{"jobs", "schema_migrations"}, tableNames(t, path))
 	}
 }
 

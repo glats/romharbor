@@ -12,7 +12,6 @@ type Config struct {
 	HTTP     HTTPConfig     `envPrefix:"HTTP_"`
 	Database DatabaseConfig `envPrefix:"DATABASE_"`
 	Log      LogConfig      `envPrefix:"LOG_"`
-	Seed     SeedConfig     `envPrefix:"DB_SEED_"`
 	ROM      ROMConfig      `envPrefix:"ROM_"`
 	Jobs     JobsConfig     `envPrefix:"JOBS_"`
 }
@@ -28,10 +27,6 @@ type DatabaseConfig struct {
 type LogConfig struct {
 	Level  string `env:"LEVEL" envDefault:"info"`
 	Pretty bool   `env:"PRETTY" envDefault:"false"`
-}
-
-type SeedConfig struct {
-	Enabled bool `env:"ENABLED" envDefault:"false"`
 }
 
 type ROMConfig struct {

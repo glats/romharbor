@@ -23,19 +23,14 @@ func WithCovers(covers adapter.RomCovers) Option {
 	}
 }
 
-func NewApp(userRepository adapter.UserRepository, listings adapter.RomListings, downloads adapter.RomDownloads, jobs adapter.RomJobStore, options ...Option) *app.Application {
+func NewApp(listings adapter.RomListings, downloads adapter.RomDownloads, jobs adapter.RomJobStore, options ...Option) *app.Application {
 	metrics := metric.NoOp{}
 
 	application := &app.Application{
 		Command: &app.Command{
-			CreateUser:    command.NewCreateUserHandler(userRepository, metrics),
-			UpdateUser:    command.NewUpdateUserHandler(userRepository, metrics),
-			DeleteUser:    command.NewDeleteUserHandler(userRepository, metrics),
 			StartDownload: command.NewStartDownloadHandler(listings, downloads, metrics),
 		},
 		Query: &app.Query{
-			ObtainUser:          query.NewObtainUserHandler(userRepository, metrics),
-			ListUsers:           query.NewListUsersHandler(userRepository, metrics),
 			ListPlatforms:       query.NewListPlatformsHandler(listings, metrics),
 			BrowsePlatformGames: query.NewBrowsePlatformGamesHandler(listings, metrics),
 			SearchGames:         query.NewSearchGamesHandler(listings, metrics),

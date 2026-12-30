@@ -26,7 +26,6 @@ import (
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
-	appmock "app.ddd/internal/app/mock"
 	"app.ddd/internal/domain/rom"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
@@ -58,6 +57,18 @@ func (f fixtureSource) ResolvePlatform(_ context.Context, id string) (string, bo
 	return "", false, nil
 }
 
+func do(t *testing.T, h http.Handler, method, target string, mods ...func(*http.Request)) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(method, target, nil)
+	for _, mod := range mods {
+		mod(req)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
 func newCatalogHandler(t *testing.T, library string, games ...rom.Game) http.Handler {
 	t.Helper()
 	return newCatalogHandlerWithCache(t, t.TempDir(), library, games...)
@@ -75,7 +86,7 @@ func newCatalogHandlerWithLibrary(t *testing.T, cache string, library adapter.Ro
 	jobs := newJobs(t)
 	listings := romlistings.NewListings([]adapter.RomSource{fixtureSource{games: games}}, romcache.New(cache), time.Hour)
 	downloads := newDownloads(t, library, jobs, quiet)
-	application := service.NewApp(appmock.NewUserRepository(t), listings, downloads, jobs)
+	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { _ = downloads.Shutdown(context.Background()) })
 
 	return web.NewHandler(application, web.WithLogger(quiet))
@@ -394,7 +405,7 @@ func newContractHandler(t *testing.T) http.Handler {
 		rom.WithJobStarted(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
 		rom.WithJobFinished(time.Date(2026, 1, 2, 3, 4, 6, 0, time.UTC)),
 	)}}
-	application := service.NewApp(appmock.NewUserRepository(t), listings, nil, jobs)
+	application := service.NewApp(listings, nil, jobs)
 	return web.NewHandler(application, web.WithLogger(quiet))
 }
 

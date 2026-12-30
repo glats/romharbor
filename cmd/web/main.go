@@ -95,8 +95,12 @@ func parseFlags(args []string, cfg config.Config, out io.Writer) (config.Config,
 }
 
 func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
-	if err := sqlite.EnsureSchema(ctx, cfg.Database.Path); err != nil {
-		return err
+	schemaReady, err := sqlite.SchemaReady(ctx, cfg.Database.Path)
+	if err != nil {
+		return fmt.Errorf("check database schema: %w", err)
+	}
+	if !schemaReady {
+		return errors.New("database schema is not up to date; run cmd/migrate first")
 	}
 
 	db, err := sqlite.Open(ctx, cfg.Database.Path)
@@ -104,12 +108,6 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-
-	if cfg.Seed.Enabled {
-		if err := sqlite.Seed(ctx, db); err != nil {
-			return err
-		}
-	}
 
 	sources, err := buildSources(cfg.ROM.Sources)
 	if err != nil {
@@ -120,7 +118,7 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 	covers := romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"), romcovers.WithFetcher(romfetch.New(romfetch.NewClient(0))))
 	listings := romlistings.NewListings(sources, cache, cfg.ROM.CacheTTL, romlistings.WithCoverURLResolver(covers))
 	downloads := romdownloads.NewEnqueuer(jobs)
-	application := service.NewApp(sqlite.NewUserRepository(db), listings, downloads, jobs,
+	application := service.NewApp(listings, downloads, jobs,
 		service.WithCovers(covers),
 		service.WithGameInspector(jobs, &romlibrary.Library{Root: cfg.ROM.Library}),
 	)
@@ -168,17 +166,13 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 }
 
 func newHTTPServer(application *app.Application) *http.Server {
-	server := &http.Server{
+	return &http.Server{
 		Handler:           web.NewHandler(application),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
+		WriteTimeout:      0,
 		IdleTimeout:       2 * time.Minute,
 	}
-	if web.HasCatalog(application) {
-		server.WriteTimeout = 0
-	}
-	return server
 }
 
 func sourceNames(sources []adapter.RomSource) []string {

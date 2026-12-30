@@ -1,4 +1,4 @@
-.PHONY: tidy test format lint mock generate generate-providers check-providers dev-bootstrap dev coverage
+.PHONY: tidy test format lint mock generate generate-providers check-providers migrate dev-bootstrap dev coverage
 
 tidy:
 	@go tool -modfile=./tools/go.tool.mod task tidy
@@ -29,6 +29,9 @@ check-providers:
 
 dev-bootstrap:
 	@go tool -modfile=./tools/go.tool.mod task dev-bootstrap
+
+migrate:
+	@go tool -modfile=./tools/go.tool.mod task migrate
 
 dev:
 	@go tool -modfile=./tools/go.tool.mod task dev

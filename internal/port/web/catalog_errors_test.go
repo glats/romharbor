@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	appmock "app.ddd/internal/app/mock"
 	"app.ddd/internal/domain/rom"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
@@ -85,7 +84,7 @@ func (d brokenDownloads) Start(context.Context, rom.InstallRequest) (rom.Job, er
 func newBrokenCatalogHandler(t *testing.T, listings *brokenListings, jobs brokenJobs, library brokenLibrary, downloads brokenDownloads) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	logs := &bytes.Buffer{}
-	application := service.NewApp(appmock.NewUserRepository(t), listings, downloads, jobs)
+	application := service.NewApp(listings, downloads, jobs)
 	return web.NewHandler(application, web.WithLogger(slog.New(slog.NewTextHandler(logs, nil)))), logs
 }
 

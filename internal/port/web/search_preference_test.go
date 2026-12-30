@@ -41,7 +41,7 @@ func TestGlobalSearchAppliesTheCompatibilityPreference(t *testing.T) {
 	)
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	listings := platformListings{uiListings{games: []rom.Game{clean, beta}}}
-	h := NewHandler(service.NewApp(nil, listings, nil, uiJobs{}), WithLogger(quiet))
+	h := NewHandler(service.NewApp(listings, nil, uiJobs{}), WithLogger(quiet))
 
 	rec := uiGet(t, h, "/search?q=Game")
 
@@ -65,7 +65,7 @@ func (l failingPlatformListings) ObtainPlatformListing(ctx context.Context, plat
 func TestGlobalSearchNamesThePlatformsThatFailed(t *testing.T) {
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	listings := failingPlatformListings{platformListings{uiListings{games: []rom.Game{uiGame("fixture:one", "Game (USA)")}}}, "nes"}
-	h := NewHandler(service.NewApp(nil, listings, nil, uiJobs{}), WithLogger(quiet))
+	h := NewHandler(service.NewApp(listings, nil, uiJobs{}), WithLogger(quiet))
 
 	rec := uiGet(t, h, "/search?q=Game")
 

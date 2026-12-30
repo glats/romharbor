@@ -5,7 +5,6 @@ import (
 	"app.ddd/internal/app/query"
 	"app.ddd/internal/common/decorator"
 	"app.ddd/internal/domain/rom"
-	"app.ddd/internal/domain/user"
 )
 
 type Application struct {
@@ -14,15 +13,10 @@ type Application struct {
 }
 
 type Command struct {
-	CreateUser    decorator.CommandHandler[command.CreateUser]
-	UpdateUser    decorator.CommandHandler[command.UpdateUser]
-	DeleteUser    decorator.CommandHandler[command.DeleteUser]
 	StartDownload decorator.CommandHandler[command.StartDownload]
 }
 
 type Query struct {
-	ObtainUser          decorator.QueryHandler[query.ObtainUser, user.User]
-	ListUsers           decorator.QueryHandler[query.ListUsers, []user.User]
 	ListPlatforms       decorator.QueryHandler[query.ListPlatforms, []rom.PlatformCount]
 	BrowsePlatformGames decorator.QueryHandler[query.BrowsePlatformGames, rom.GamePage]
 	SearchGames         decorator.QueryHandler[query.SearchGames, rom.GamePage]
