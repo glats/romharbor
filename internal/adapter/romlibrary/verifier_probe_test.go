@@ -16,7 +16,7 @@ func TestVerifierNestedSet(t *testing.T) {
 	a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"tracks/one.bin\" BINARY\n"}, {name: "tracks/one.bin", body: "track"}})
 	s := serve(t, servedBody(a))
 	l, _ := newLibrary(t)
-	r, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.Platform{Dir: "psx", Extensions: []string{".cue", ".bin"}}, File: rom.File{Name: "Game.zip", URL: s.URL, Size: int64(len(a))}}, nil)
+	r, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"})), File: rom.File{Name: "Game.zip", URL: s.URL, Size: int64(len(a))}}, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -83,7 +83,7 @@ func TestVerifierMissingPiece(t *testing.T) {
 	a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"gone.bin\" BINARY\n"}})
 	s := serve(t, servedBody(a))
 	l, root := newLibrary(t)
-	_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.Platform{Dir: "psx", Extensions: []string{".cue", ".bin"}}, File: rom.File{Name: "Game.zip", URL: s.URL}}, nil)
+	_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"})), File: rom.File{Name: "Game.zip", URL: s.URL}}, nil)
 	if e == nil {
 		t.Fatal("missing piece installed")
 	}

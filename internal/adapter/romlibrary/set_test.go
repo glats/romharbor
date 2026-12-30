@@ -11,19 +11,19 @@ import (
 	"app.ddd/internal/domain/rom"
 )
 
-var psxPlatform = rom.Platform{
-	Slug:       "psx",
-	Dir:        "psx",
-	Name:       "Sony PlayStation",
-	Extensions: []string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"},
-}
+var psxPlatform = rom.NewPlatform(
+	rom.WithPlatformSlug("psx"),
+	rom.WithPlatformDir("psx"),
+	rom.WithPlatformName("Sony PlayStation"),
+	rom.WithPlatformExtensions([]string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"}),
+)
 
-var dreamcastPlatform = rom.Platform{
-	Slug:       "dc",
-	Dir:        "dc",
-	Name:       "Sega Dreamcast",
-	Extensions: []string{".chd", ".gdi", ".cue", ".iso"},
-}
+var dreamcastPlatform = rom.NewPlatform(
+	rom.WithPlatformSlug("dc"),
+	rom.WithPlatformDir("dc"),
+	rom.WithPlatformName("Sega Dreamcast"),
+	rom.WithPlatformExtensions([]string{".chd", ".gdi", ".cue", ".iso"}),
+)
 
 const cueIndex = "FILE \"Game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
 
@@ -324,7 +324,7 @@ func TestInstallKeepsTheSingleROMBehaviorWhenThePlatformDoesNotAcceptTheIndex(t 
 	})
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
-	genesis := rom.Platform{Slug: "genesis", Dir: "megadrive", Extensions: []string{".md", ".gen", ".bin", ".smd"}}
+	genesis := rom.NewPlatform(rom.WithPlatformSlug("genesis"), rom.WithPlatformDir("megadrive"), rom.WithPlatformExtensions([]string{".md", ".gen", ".bin", ".smd"}))
 
 	res, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: genesis,

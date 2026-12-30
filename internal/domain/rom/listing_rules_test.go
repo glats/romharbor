@@ -66,9 +66,9 @@ func TestMergeGamesWithoutListsReturnsNoGames(t *testing.T) {
 
 func TestEveryPlatformExtensionIsRecognisedAsAGameFile(t *testing.T) {
 	for _, p := range Platforms() {
-		for _, ext := range p.Extensions {
+		for _, ext := range p.extensions {
 			if !IsGameFile("some game" + ext) {
-				t.Errorf("platform %s accepts %s but IsGameFile rejects it", p.Slug, ext)
+				t.Errorf("platform %s accepts %s but IsGameFile rejects it", p.slug, ext)
 			}
 		}
 	}

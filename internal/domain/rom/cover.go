@@ -1,7 +1,18 @@
 package rom
 
-// Cover is a cover image ready to be served.
 type Cover struct {
-	Data        []byte
-	ContentType string
+	data        []byte
+	contentType string
+}
+
+func NewCover(data []byte, contentType string) Cover {
+	return Cover{data: data, contentType: contentType}
+}
+
+func (c Cover) Data() []byte {
+	return c.data
+}
+
+func (c Cover) ContentType() string {
+	return c.contentType
 }

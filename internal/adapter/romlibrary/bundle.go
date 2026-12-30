@@ -47,19 +47,19 @@ func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.R
 	defer func() { _ = root.Close() }()
 	indexes := make(map[string][sha256.Size]byte)
 	report := inspectInstalledGame(ctx, root, job, indexes)
-	if !strings.EqualFold(path.Ext(report.EntryPoint), ".m3u") ||
-		(report.Status != rom.ReadinessComplete && (report.Status != rom.ReadinessUnknown || report.Reason != undeclaredDiscCount)) {
+	if !strings.EqualFold(path.Ext(report.EntryPoint()), ".m3u") ||
+		(report.Status() != rom.ReadinessComplete && (report.Status() != rom.ReadinessUnknown || report.Reason() != undeclaredDiscCount)) {
 		return nil, rom.ErrBundleUnavailable
 	}
-	dir := path.Dir(report.EntryPoint)
+	dir := path.Dir(report.EntryPoint())
 	bundleRoot, err := root.OpenRoot(dir)
 	if err != nil {
 		return nil, rom.ErrBundleUnavailable
 	}
 	defer func() { _ = bundleRoot.Close() }()
-	members := make([]bundleMember, 0, len(report.Files))
-	names := make(map[string]bool, len(report.Files))
-	for _, file := range report.Files {
+	members := make([]bundleMember, 0, len(report.Files()))
+	names := make(map[string]bool, len(report.Files()))
+	for _, file := range report.Files() {
 		name, ok := relativeTo(dir, file)
 		if !ok || !portableBundleName(name) || names[strings.ToLower(name)] {
 			return nil, rom.ErrBundleUnavailable
@@ -72,7 +72,7 @@ func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.R
 		digest, index := indexes[file]
 		members = append(members, bundleMember{name: name, digest: digest, index: index})
 	}
-	base := path.Base(report.EntryPoint)
+	base := path.Base(report.EntryPoint())
 	return gameBundle{
 		name:    strings.TrimSuffix(base, path.Ext(base)) + ".zip",
 		root:    l.Root,

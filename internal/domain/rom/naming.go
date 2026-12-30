@@ -27,7 +27,7 @@ func platformExtensions() []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, p := range platforms {
-		for _, ext := range p.Extensions {
+		for _, ext := range p.extensions {
 			if !seen[ext] {
 				seen[ext] = true
 				out = append(out, ext)

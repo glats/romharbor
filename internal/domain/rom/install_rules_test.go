@@ -7,8 +7,8 @@ import (
 )
 
 func TestPlanInstallAppliesTheExtensionPolicy(t *testing.T) {
-	snes := Platform{Slug: "snes", Extensions: []string{".sfc", ".smc"}}
-	arcade := Platform{Slug: "arcade", Extensions: []string{".zip", ".7z"}}
+	snes := Platform{slug: "snes", extensions: []string{".sfc", ".smc"}}
+	arcade := Platform{slug: "arcade", extensions: []string{".zip", ".7z"}}
 	tests := []struct {
 		name     string
 		platform Platform
@@ -20,25 +20,25 @@ func TestPlanInstallAppliesTheExtensionPolicy(t *testing.T) {
 			name:     "a plain ROM keeps its extension",
 			platform: snes,
 			file:     File{Name: "Chrono Trigger (USA).sfc", Size: 16},
-			want:     InstallPlan{Folder: "snes", Base: "Chrono Trigger (USA)", Ext: ".sfc", Size: 16},
+			want:     InstallPlan{folder: "snes", base: "Chrono Trigger (USA)", ext: ".sfc", size: 16},
 		},
 		{
 			name:     "the case of the extension is kept",
 			platform: snes,
 			file:     File{Name: "Game.SFC"},
-			want:     InstallPlan{Folder: "snes", Base: "Game", Ext: ".SFC"},
+			want:     InstallPlan{folder: "snes", base: "Game", ext: ".SFC"},
 		},
 		{
 			name:     "an archive the platform does not accept is opened",
 			platform: snes,
 			file:     File{Name: "Bundle.zip", Archive: true},
-			want:     InstallPlan{Folder: "snes", Base: "Bundle", Ext: ".zip", Archive: true},
+			want:     InstallPlan{folder: "snes", base: "Bundle", ext: ".zip", archive: true},
 		},
 		{
 			name:     "an archive the platform lists is the ROM itself",
 			platform: arcade,
 			file:     File{Name: "pacman.zip", Archive: true},
-			want:     InstallPlan{Folder: "arcade", Base: "pacman", Ext: ".zip"},
+			want:     InstallPlan{folder: "arcade", base: "pacman", ext: ".zip"},
 		},
 		{
 			name:     "a file without an extension is refused",
@@ -60,7 +60,7 @@ func TestPlanInstallAppliesTheExtensionPolicy(t *testing.T) {
 		},
 		{
 			name:     "a folder that leaves the library is refused",
-			platform: Platform{Slug: "snes", Dir: "../escape", Extensions: []string{".sfc"}},
+			platform: Platform{slug: "snes", dir: "../escape", extensions: []string{".sfc"}},
 			file:     File{Name: "Game.sfc"},
 			wantErr:  "is not a folder of the library",
 		},
@@ -91,7 +91,7 @@ func TestPlanInstallAppliesTheExtensionPolicy(t *testing.T) {
 }
 
 func TestSkipInstallFollowsTheDomainPolicy(t *testing.T) {
-	plan := InstallPlan{Folder: "snes", Base: "Game", Ext: ".sfc", Size: 16}
+	plan := InstallPlan{folder: "snes", base: "Game", ext: ".sfc", size: 16}
 	tests := []struct {
 		name     string
 		plan     InstallPlan
@@ -101,13 +101,13 @@ func TestSkipInstallFollowsTheDomainPolicy(t *testing.T) {
 		{
 			name:     "the library holds the same file",
 			plan:     plan,
-			existing: ExistingFile{Exists: true, Regular: true, Size: 16},
+			existing: ExistingFile{exists: true, regular: true, size: 16},
 			want:     true,
 		},
 		{
 			name:     "the library holds a file of another size",
 			plan:     plan,
-			existing: ExistingFile{Exists: true, Regular: true, Size: 32},
+			existing: ExistingFile{exists: true, regular: true, size: 32},
 		},
 		{
 			name: "the library holds nothing",
@@ -116,17 +116,17 @@ func TestSkipInstallFollowsTheDomainPolicy(t *testing.T) {
 		{
 			name:     "the library holds a folder",
 			plan:     plan,
-			existing: ExistingFile{Exists: true, Size: 16},
+			existing: ExistingFile{exists: true, size: 16},
 		},
 		{
 			name:     "the published size is unknown",
-			plan:     InstallPlan{Folder: "snes", Base: "Game", Ext: ".sfc"},
-			existing: ExistingFile{Exists: true, Regular: true},
+			plan:     InstallPlan{folder: "snes", base: "Game", ext: ".sfc"},
+			existing: ExistingFile{exists: true, regular: true},
 		},
 		{
 			name:     "an archive is downloaded again",
-			plan:     InstallPlan{Folder: "snes", Base: "Bundle", Ext: ".zip", Archive: true, Size: 16},
-			existing: ExistingFile{Exists: true, Regular: true, Size: 16},
+			plan:     InstallPlan{folder: "snes", base: "Bundle", ext: ".zip", archive: true, size: 16},
+			existing: ExistingFile{exists: true, regular: true, size: 16},
 		},
 	}
 	for _, tt := range tests {
@@ -139,10 +139,10 @@ func TestSkipInstallFollowsTheDomainPolicy(t *testing.T) {
 }
 
 func TestSkipSetFollowsTheDomainPolicy(t *testing.T) {
-	if !SkipSet(ExistingFile{Exists: true, Regular: true}) {
+	if !SkipSet(ExistingFile{exists: true, regular: true}) {
 		t.Error("SkipSet() = false, want the set present")
 	}
-	if SkipSet(ExistingFile{Exists: true}) {
+	if SkipSet(ExistingFile{exists: true}) {
 		t.Error("SkipSet() = true, want a folder without an index to be no set")
 	}
 	if SkipSet(ExistingFile{}) {
@@ -204,7 +204,7 @@ func TestAcceptsExtensionComparesTheExtensionExactly(t *testing.T) {
 
 func TestPlatformDestinationRefusesAFolderOutsideTheLibrary(t *testing.T) {
 	for _, dir := range []string{".", "..", "../escape", "a/b", "/etc"} {
-		platform := Platform{Slug: "snes", Dir: dir}
+		platform := Platform{slug: "snes", dir: dir}
 		got, err := platform.Destination()
 		if err == nil {
 			t.Errorf("Destination() = %q, want the folder %q refused", got, dir)

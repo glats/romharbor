@@ -64,10 +64,10 @@ func (q searchAllGamesQuery) Handle(ctx context.Context, query SearchAllGames) (
 	var failures []error
 	found := 0
 	for _, platform := range rom.Platforms() {
-		page, err := q.listings.ObtainPlatformListing(ctx, platform.Slug)
+		page, err := q.listings.ObtainPlatformListing(ctx, platform.Slug())
 		if err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", platform.Slug, err))
-			result.FailedPlatforms = append(result.FailedPlatforms, platform.Slug)
+			failures = append(failures, fmt.Errorf("%s: %w", platform.Slug(), err))
+			result.FailedPlatforms = append(result.FailedPlatforms, platform.Slug())
 			continue
 		}
 		matches := rom.PreferCompatible(rom.FilterByTitle(page.Games, query.Text), platform)

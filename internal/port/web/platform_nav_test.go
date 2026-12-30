@@ -30,7 +30,7 @@ func TestHomeListsEveryPlatformBlockWithItsIcon(t *testing.T) {
 	body := uiGet(t, newUIHandler(t, nil), "/").Body.String()
 
 	for _, platform := range rom.Platforms() {
-		assert.Contains(t, body, `href="/platform/`+platform.Slug+`"`, platform.Slug)
+		assert.Contains(t, body, `href="/platform/`+platform.Slug()+`"`, platform.Slug())
 	}
 	assert.Contains(t, body, `<use href="#pi-cartridge">`)
 	assert.Contains(t, body, `id="pi-disc"`)

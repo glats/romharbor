@@ -59,7 +59,7 @@ func rankOf(g Game, p Platform) variantRank {
 	facts := factsOfGame(g)
 	compatibility := compatibilityOf(facts, g, p)
 	return variantRank{
-		compatible: compatibility.Compatible,
+		compatible: compatibility.compatible,
 		verified:   facts.good,
 		region:     regionRank(facts.region),
 		format:     formatRank(g),

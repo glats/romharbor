@@ -7,15 +7,17 @@ import (
 	"strings"
 )
 
-// Compatibility is what the domain decides about a game variant for a
-// platform: whether the platform runs it, and the short tokens that say why.
 type Compatibility struct {
-	// Compatible reports whether the variant runs on the platform.
-	Compatible bool
-	// Labels are the short lowercase tokens that describe the variant, in a
-	// stable order. They are empty when the variant carries no remark.
-	Labels []string
+	compatible bool
+	labels     []string
 }
+
+func NewCompatibility(compatible bool, labels []string) Compatibility {
+	return Compatibility{compatible: compatible, labels: labels}
+}
+
+func (c Compatibility) Compatible() bool { return c.compatible }
+func (c Compatibility) Labels() []string { return c.labels }
 
 // The tokens the compatibility decision carries.
 const (
@@ -114,7 +116,7 @@ func compatibilityOf(facts variantFacts, g Game, p Platform) Compatibility {
 	if !runs {
 		compatible = false
 	}
-	return Compatibility{Compatible: compatible, Labels: labels}
+	return Compatibility{compatible: compatible, labels: labels}
 }
 
 type variantFacts struct {
@@ -239,7 +241,7 @@ func (f *variantFacts) merge(other variantFacts) {
 }
 
 func formatOf(g Game, p Platform) (bool, string) {
-	if len(p.Extensions) == 0 {
+	if len(p.extensions) == 0 {
 		return true, ""
 	}
 	main, ok := g.Main()
@@ -249,7 +251,7 @@ func formatOf(g Game, p Platform) (bool, string) {
 	if !p.Accepts(main.Name) {
 		return false, LabelFormat
 	}
-	if p.Slug == "n64" {
+	if p.slug == "n64" {
 		switch strings.ToLower(path.Ext(main.Name)) {
 		case ".n64", ".v64":
 			return true, LabelZ64
@@ -263,7 +265,7 @@ func isPAL(region string) bool {
 }
 
 func isHeavyGame(g Game, p Platform) bool {
-	if p.Slug != "" && p.Slug != "n64" {
+	if p.slug != "" && p.slug != "n64" {
 		return false
 	}
 	if isHeavyTitle(baseTitle(g.Title)) {

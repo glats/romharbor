@@ -22,42 +22,52 @@ func installedPlayStationJob(job rom.Job) bool {
 
 func (l *Library) InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness {
 	if !installedPlayStationJob(job) {
-		return rom.GameReadiness{Status: rom.ReadinessUnknown, Reason: "Installed PlayStation game not available for inspection."}
+		return rom.NewGameReadiness(
+			rom.WithReadinessStatus(rom.ReadinessUnknown),
+			rom.WithReadinessReason("Installed PlayStation game not available for inspection."),
+		)
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return rom.GameReadiness{Status: rom.ReadinessUnknown, Reason: "The library cannot be read."}
+		return rom.NewGameReadiness(
+			rom.WithReadinessStatus(rom.ReadinessUnknown),
+			rom.WithReadinessReason("The library cannot be read."),
+		)
 	}
 	defer func() { _ = root.Close() }()
 	return inspectInstalledGame(ctx, root, job, nil)
 }
 
 func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, indexes map[string][sha256.Size]byte) rom.GameReadiness {
-	result := rom.GameReadiness{Status: rom.ReadinessComplete, EntryPoint: job.Path}
+	status := rom.ReadinessComplete
+	entryPoint := job.Path
 	artifact := path.Base(job.Path)
 	group, disc, numbered := rom.DiscOf(strings.TrimSuffix(artifact, path.Ext(artifact)))
 	if numbered {
 		playlist := path.Join(path.Dir(job.Path), group+".m3u")
 		if _, err := root.Stat(playlist); !errors.Is(err, fs.ErrNotExist) {
-			result.EntryPoint = playlist
+			entryPoint = playlist
 		}
 	}
-	if info, err := root.Stat(result.EntryPoint); err == nil && info.IsDir() {
-		entry, err := discDirectoryEntry(root, result.EntryPoint)
+	if info, err := root.Stat(entryPoint); err == nil && info.IsDir() {
+		entry, err := discDirectoryEntry(root, entryPoint)
 		if err != nil || entry == "" {
-			return rom.GameReadiness{Status: rom.ReadinessUnknown, Reason: "No disc entry point could be identified."}
+			return rom.NewGameReadiness(
+				rom.WithReadinessStatus(rom.ReadinessUnknown),
+				rom.WithReadinessReason("No disc entry point could be identified."),
+			)
 		}
-		result.EntryPoint = entry
+		entryPoint = entry
 	}
 
 	walk := bundleInspection{
-		ctx: ctx, root: root, result: &result, indexes: indexes,
+		ctx: ctx, root: root, indexes: indexes,
 		seen: map[string]bool{}, visiting: map[string]bool{}, discs: map[int]bool{},
 	}
-	walk.inspect(result.EntryPoint, 0)
-	playlist := strings.EqualFold(path.Ext(result.EntryPoint), ".m3u")
+	walk.inspect(entryPoint, 0)
+	playlist := strings.EqualFold(path.Ext(entryPoint), ".m3u")
 	_, sourceDisc, sourceNumbered := rom.DiscOf(job.Title)
-	if !playlist && len(result.Files) > 0 {
+	if !playlist && len(walk.files) > 0 {
 		if numbered {
 			walk.discs[disc] = true
 		} else if sourceNumbered {
@@ -67,26 +77,33 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 	if playlist || numbered || sourceNumbered {
 		total := rom.DeclaredDiscCount(job.Title)
 		switch {
-		case total == 0 && result.Reason == "":
-			result.Reason = undeclaredDiscCount
+		case total == 0 && walk.reason == "":
+			walk.reason = undeclaredDiscCount
 		case total > 0 && !walk.unnumberedEntry:
 			for number := 1; number <= total; number++ {
 				if !walk.discs[number] {
-					result.MissingDiscs = append(result.MissingDiscs, number)
+					walk.missingDiscs = append(walk.missingDiscs, number)
 				}
 			}
-		case total > 0 && result.Reason == "":
-			result.Reason = "The playlist does not identify every disc by number."
+		case total > 0 && walk.reason == "":
+			walk.reason = "The playlist does not identify every disc by number."
 		}
 	}
-	sort.Strings(result.MissingFiles)
+	sort.Strings(walk.missingFiles)
 	switch {
-	case len(result.MissingFiles) > 0 || len(result.MissingDiscs) > 0:
-		result.Status = rom.ReadinessIncomplete
-	case result.Reason != "":
-		result.Status = rom.ReadinessUnknown
+	case len(walk.missingFiles) > 0 || len(walk.missingDiscs) > 0:
+		status = rom.ReadinessIncomplete
+	case walk.reason != "":
+		status = rom.ReadinessUnknown
 	}
-	return result
+	return rom.NewGameReadiness(
+		rom.WithReadinessStatus(status),
+		rom.WithReadinessEntryPoint(entryPoint),
+		rom.WithReadinessFiles(walk.files),
+		rom.WithReadinessMissingFiles(walk.missingFiles),
+		rom.WithReadinessMissingDiscs(walk.missingDiscs),
+		rom.WithReadinessReason(walk.reason),
+	)
 }
 
 func discDirectoryEntry(root *os.Root, name string) (string, error) {
@@ -124,7 +141,10 @@ func discDirectoryEntry(root *os.Root, name string) (string, error) {
 type bundleInspection struct {
 	ctx             context.Context
 	root            *os.Root
-	result          *rom.GameReadiness
+	files           []string
+	missingFiles    []string
+	missingDiscs    []int
+	reason          string
 	seen            map[string]bool
 	visiting        map[string]bool
 	discs           map[int]bool
@@ -134,14 +154,14 @@ type bundleInspection struct {
 
 func (w *bundleInspection) inspect(name string, depth int) {
 	if w.visiting[name] {
-		w.result.Reason = "A game index references itself through a cycle."
+		w.reason = "A game index references itself through a cycle."
 		return
 	}
 	if w.seen[name] {
 		return
 	}
 	if w.ctx.Err() != nil || depth > 3 || len(w.seen) >= 256 {
-		w.result.Reason = "Bundle inspection did not finish."
+		w.reason = "Bundle inspection did not finish."
 		return
 	}
 	w.seen[name] = true
@@ -149,26 +169,26 @@ func (w *bundleInspection) inspect(name string, depth int) {
 	defer delete(w.visiting, name)
 	info, err := w.root.Stat(name)
 	if errors.Is(err, fs.ErrNotExist) {
-		w.result.MissingFiles = append(w.result.MissingFiles, name)
+		w.missingFiles = append(w.missingFiles, name)
 		return
 	}
 	if err != nil || !info.Mode().IsRegular() {
-		w.result.Reason = "A bundle file cannot be read safely."
+		w.reason = "A bundle file cannot be read safely."
 		return
 	}
-	w.result.Files = append(w.result.Files, name)
+	w.files = append(w.files, name)
 	if !isIndexName(name) {
 		return
 	}
 	file, err := w.root.Open(name)
 	if err != nil {
-		w.result.Reason = "A game index cannot be read."
+		w.reason = "A game index cannot be read."
 		return
 	}
 	defer func() { _ = file.Close() }()
 	body, err := io.ReadAll(io.LimitReader(file, maxIndexBytes+1))
 	if err != nil || len(body) > maxIndexBytes {
-		w.result.Reason = "A game index cannot be read."
+		w.reason = "A game index cannot be read."
 		return
 	}
 	if w.indexes != nil {
@@ -176,26 +196,26 @@ func (w *bundleInspection) inspect(name string, depth int) {
 	}
 	refs, err := parseIndex(name, body)
 	if err != nil || len(refs) == 0 {
-		w.result.Reason = "A game index has no usable file references."
+		w.reason = "A game index has no usable file references."
 		return
 	}
 	if strings.EqualFold(path.Ext(name), ".cue") {
 		for _, line := range splitLines(string(body)) {
 			fields := splitFields(line)
 			if len(fields) > 0 && strings.EqualFold(fields[0], "FILE") && (len(fields) != 3 || fields[1] == "" || strings.Count(line, "\"")%2 != 0) {
-				w.result.Reason = "A cue sheet contains a malformed file directive."
+				w.reason = "A cue sheet contains a malformed file directive."
 				break
 			}
 		}
 	}
 	for _, ref := range refs {
 		if w.indexes != nil && (!containedReference(ref) || !portableBundleName(path.Clean(ref))) {
-			w.result.Reason = "A game index contains a non-portable file reference."
+			w.reason = "A game index contains a non-portable file reference."
 			continue
 		}
 		ref = normalizeReference(ref)
 		if !containedReference(ref) {
-			w.result.Reason = "A game index contains an unsafe file reference."
+			w.reason = "A game index contains an unsafe file reference."
 			continue
 		}
 		if strings.EqualFold(path.Ext(name), ".m3u") && depth == 0 {

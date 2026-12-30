@@ -63,17 +63,17 @@ func (l *Listings) PlatformCounts(ctx context.Context) ([]rom.PlatformCount, err
 	out := []rom.PlatformCount{}
 	var errs []error
 	for _, p := range rom.Platforms() {
-		count, err := l.Count(ctx, p.Slug)
+		count, err := l.Count(ctx, p.Slug())
 		if err != nil {
-			l.logger.Error("platform count failed", "platform", p.Slug, "error", err)
-			if last, ok := l.lastKnownCount(p.Slug); ok {
-				out = append(out, rom.PlatformCount{Platform: p, Count: last})
+			l.logger.Error("platform count failed", "platform", p.Slug(), "error", err)
+			if last, ok := l.lastKnownCount(p.Slug()); ok {
+				out = append(out, rom.NewPlatformCount(p, last))
 			} else {
-				errs = append(errs, fmt.Errorf("count %s: %w", p.Slug, err))
+				errs = append(errs, fmt.Errorf("count %s: %w", p.Slug(), err))
 			}
 			continue
 		}
-		out = append(out, rom.PlatformCount{Platform: p, Count: count})
+		out = append(out, rom.NewPlatformCount(p, count))
 	}
 	if len(out) == 0 && len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -127,14 +127,14 @@ func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) 
 func (l *Listings) knownGame(id string) (rom.Game, bool) {
 	for _, p := range rom.Platforms() {
 		l.mu.RLock()
-		listing, ok := l.listings[p.Slug]
+		listing, ok := l.listings[p.Slug()]
 		l.mu.RUnlock()
 		if ok {
 			if game, found := gameOfID(listing.Games, id); found {
 				return game, true
 			}
 		}
-		stored, err := l.cache.Load(p.Slug)
+		stored, err := l.cache.Load(p.Slug())
 		if err != nil {
 			continue
 		}

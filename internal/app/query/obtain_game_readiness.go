@@ -31,10 +31,10 @@ func (q obtainGameReadinessQuery) Handle(ctx context.Context, input ObtainGameRe
 	}
 	report := q.inspector.InspectGame(ctx, job)
 	if _, err := q.inspector.PrepareGameBundle(ctx, job); err == nil {
-		report.BundleReady = true
+		report = report.WithBundleReady(true)
 	}
 	if strings.HasPrefix(job.Path, "psx/") {
-		report.Compatibility = rom.PlayStationCompatibility(report)
+		report = report.WithCompatibility(rom.PlayStationCompatibility(report))
 	}
 	return report, nil
 }

@@ -44,9 +44,9 @@ func TestCoverIsFetchedOnceAndThenServedFromDisk(t *testing.T) {
 	second, err := New(dir, rewrite).Cover(context.Background(), "n64", "Killer Instinct Gold (USA)")
 	require.NoError(t, err)
 
-	assert.Equal(t, pngBytes, first.Data)
-	assert.Equal(t, "image/png", first.ContentType)
-	assert.Equal(t, pngBytes, second.Data)
+	assert.Equal(t, pngBytes, first.Data())
+	assert.Equal(t, "image/png", first.ContentType())
+	assert.Equal(t, pngBytes, second.Data())
 	assert.EqualValues(t, 1, requests.Load())
 }
 
@@ -108,7 +108,7 @@ func TestConcurrentRequestsShareOneFetch(t *testing.T) {
 			defer wg.Done()
 			cover, err := store.Cover(context.Background(), "snes", "Shared")
 			assert.NoError(t, err)
-			assert.Equal(t, pngBytes, cover.Data)
+			assert.Equal(t, pngBytes, cover.Data())
 		}()
 	}
 	wg.Wait()
@@ -161,7 +161,7 @@ func TestACallerThatGivesUpDoesNotCancelTheSharedFetch(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		cover, err := store.Cover(context.Background(), "snes", "Patient")
-		return err == nil && string(cover.Data) == string(pngBytes)
+		return err == nil && string(cover.Data()) == string(pngBytes)
 	}, 3*time.Second, 50*time.Millisecond)
 }
 

@@ -72,10 +72,10 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	copied := (&romlibrary.Library{Root: filepath.Dir(extracted)}).InspectGame(t.Context(), rom.Job{
 		Path: "psx/" + playlist, Title: job.Title, Status: rom.JobDone,
 	})
-	assert.Equal(t, rom.ReadinessComplete, copied.Status)
-	assert.Len(t, copied.Files, len(contents))
-	assert.Empty(t, copied.MissingFiles)
-	assert.Empty(t, copied.MissingDiscs)
+	assert.Equal(t, rom.ReadinessComplete, copied.Status())
+	assert.Len(t, copied.Files(), len(contents))
+	assert.Empty(t, copied.MissingFiles())
+	assert.Empty(t, copied.MissingDiscs())
 
 	require.NoError(t, os.Remove(filepath.Join(original, "Game (Disc 2)", "tracks", "data.bin")))
 	incomplete := get(t, h, target, "")

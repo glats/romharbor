@@ -83,7 +83,7 @@ func TestVerifierSetCaps(t *testing.T) {
 				} else {
 					l.limits.bytes = 10
 				}
-				_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.Platform{Dir: "psx", Extensions: []string{".cue", ".bin"}}, File: rom.File{Name: "Game." + format, URL: s.URL}}, nil)
+				_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"})), File: rom.File{Name: "Game." + format, URL: s.URL}}, nil)
 				if e == nil {
 					t.Fatal("cap bypassed")
 				}

@@ -5,6 +5,7 @@
 | ADR | Title | Status | Date |
 |-----|-------|--------|------|
 | [0001](0001-web-base-decisions.md) | Domain-focused Go web application | ✅ APPROVED & IMPLEMENTED | 2026-10-26 |
+| [0002](0002-pubsub-download-listener.md) | Decouple download job execution with a pub/sub listener | 📝 PROPOSED | 2026-12-30 |
 
 ## Status Legend
 

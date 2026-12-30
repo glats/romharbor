@@ -43,7 +43,7 @@ func coverGame() rom.Game {
 }
 
 func TestCoverIsServedWithALongCacheLifetime(t *testing.T) {
-	covers := &coverStub{cover: rom.Cover{Data: []byte("png-bytes"), ContentType: "image/png"}}
+	covers := &coverStub{cover: rom.NewCover([]byte("png-bytes"), "image/png")}
 
 	rec := uiGet(t, newCoverHandler(covers), "/cover?platform=snes&title=Mario+%26+Luigi+%28USA%29")
 

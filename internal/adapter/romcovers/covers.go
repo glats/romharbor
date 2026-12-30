@@ -106,7 +106,7 @@ func (s *Store) Cover(ctx context.Context, platformSlug, title string) (rom.Cove
 	if s.rewrite != nil {
 		upstream = s.rewrite(upstream)
 	}
-	key := cacheKey(platform.Slug, title)
+	key := cacheKey(platform.Slug(), title)
 	if cover, found := s.stored(key); found {
 		return cover, nil
 	}
@@ -131,7 +131,7 @@ func (s *Store) stored(key string) (rom.Cover, bool) {
 	}
 	now := s.now()
 	_ = os.Chtimes(s.imagePath(key), now, now)
-	return rom.Cover{Data: data, ContentType: "image/png"}, true
+	return rom.NewCover(data, "image/png"), true
 }
 
 func (s *Store) remembered(key string) error {
@@ -215,7 +215,7 @@ func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, 
 	if s.write(s.imagePath(key), data) == nil {
 		s.grew(int64(len(data)))
 	}
-	return rom.Cover{Data: data, ContentType: "image/png"}, nil
+	return rom.NewCover(data, "image/png"), nil
 }
 
 func (s *Store) remember(key, reason string) {

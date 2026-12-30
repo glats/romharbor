@@ -28,7 +28,7 @@ func TestListPlatformsCountsEachPlatformListing(t *testing.T) {
 	require.NoError(t, err)
 	counts := map[string]int{}
 	for _, p := range platforms {
-		counts[p.Slug] = p.Count
+		counts[p.Platform().Slug()] = p.Count()
 	}
 	assert.Equal(t, 2, counts["snes"])
 	assert.Len(t, platforms, len(rom.Platforms()))

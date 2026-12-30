@@ -104,15 +104,16 @@ type catalogGamesResponse struct {
 }
 
 func newCatalogPlatformResponse(p rom.PlatformCount) catalogPlatformResponse {
+	pl := p.Platform()
 	return catalogPlatformResponse{
-		Slug:       p.Slug,
-		Dir:        p.Dir,
-		Name:       p.Name,
-		Cores:      p.Cores,
-		Extensions: p.Extensions,
-		Queries:    p.Queries,
-		Thumbnails: p.Thumbnails,
-		Count:      p.Count,
+		Slug:       pl.Slug(),
+		Dir:        pl.Dir(),
+		Name:       pl.Name(),
+		Cores:      pl.Cores(),
+		Extensions: pl.Extensions(),
+		Queries:    pl.Queries(),
+		Thumbnails: pl.Thumbnails(),
+		Count:      p.Count(),
 	}
 }
 
@@ -218,26 +219,26 @@ func newJobResponses(jobs []rom.Job) []jobResponse {
 
 func newGameReadinessResponse(r rom.GameReadiness) gameReadinessResponse {
 	var compatibility []destinationCompatibilityResponse
-	if len(r.Compatibility) > 0 {
-		compatibility = make([]destinationCompatibilityResponse, 0, len(r.Compatibility))
-		for _, c := range r.Compatibility {
+	if len(r.Compatibility()) > 0 {
+		compatibility = make([]destinationCompatibilityResponse, 0, len(r.Compatibility()))
+		for _, c := range r.Compatibility() {
 			compatibility = append(compatibility, destinationCompatibilityResponse{
-				Destination:      c.Destination,
-				Status:           c.Status,
-				Reason:           c.Reason,
-				Evidence:         c.Evidence,
-				GameplayVerified: c.GameplayVerified,
+				Destination:      c.Destination(),
+				Status:           c.Status(),
+				Reason:           c.Reason(),
+				Evidence:         c.Evidence(),
+				GameplayVerified: c.GameplayVerified(),
 			})
 		}
 	}
 	return gameReadinessResponse{
-		Status:        r.Status,
-		EntryPoint:    r.EntryPoint,
-		Files:         r.Files,
-		MissingFiles:  r.MissingFiles,
-		MissingDiscs:  r.MissingDiscs,
-		Reason:        r.Reason,
-		BundleReady:   r.BundleReady,
+		Status:        r.Status(),
+		EntryPoint:    r.EntryPoint(),
+		Files:         r.Files(),
+		MissingFiles:  r.MissingFiles(),
+		MissingDiscs:  r.MissingDiscs(),
+		Reason:        r.Reason(),
+		BundleReady:   r.BundleReady(),
 		Compatibility: compatibility,
 	}
 }
@@ -324,12 +325,12 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 	}
 	destination, err := platform.Destination()
 	if err != nil {
-		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name})
+		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name()})
 		return
 	}
-	games, err := h.catalogGames(r.Context(), platform.Slug, text, offset, limit+1)
+	games, err := h.catalogGames(r.Context(), platform.Slug(), text, offset, limit+1)
 	if err != nil {
-		h.catalogFail(w, r, err, http.StatusBadGateway, catalogPageData{Title: platform.Name, Platform: &platform})
+		h.catalogFail(w, r, err, http.StatusBadGateway, catalogPageData{Title: platform.Name(), Platform: &platform})
 		return
 	}
 	hasNext := len(games.Games) > limit
@@ -338,11 +339,11 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 	}
 	jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
 	if err != nil {
-		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name})
+		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name()})
 		return
 	}
 	h.catalogRender(w, http.StatusOK, catalogPageData{
-		Title:         platform.Name,
+		Title:         platform.Name(),
 		Platform:      &platform,
 		Listing:       true,
 		Games:         newGameViews(games.Games),
@@ -687,7 +688,7 @@ func newGameView(g rom.Game) gameView {
 	var compatible *bool
 	if platform, ok := rom.PlatformBySlug(g.Platform); ok {
 		result := rom.KnulliCompatibility(g, platform)
-		labels, compatible = result.Labels, &result.Compatible
+		labels, compatible = result.Labels(), new(result.Compatible())
 	}
 	return gameView{
 		Labels:     labels,
@@ -833,8 +834,8 @@ func (h *Handler) catalogCover(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cover unavailable", http.StatusBadGateway)
 		return
 	}
-	w.Header().Set("Content-Type", cover.ContentType)
+	w.Header().Set("Content-Type", cover.ContentType())
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "public, max-age=604800, immutable")
-	_, _ = w.Write(cover.Data)
+	_, _ = w.Write(cover.Data())
 }

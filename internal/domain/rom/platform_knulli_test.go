@@ -30,7 +30,7 @@ func TestDiscPlatformsAcceptAPlaylistThatKnulliLists(t *testing.T) {
 		if !ok {
 			t.Fatalf("platform %q is missing", slug)
 		}
-		if !AcceptsExtension(platform.Extensions, ".m3u") {
+		if !AcceptsExtension(platform.extensions, ".m3u") {
 			t.Errorf("%s does not accept .m3u", slug)
 		}
 	}

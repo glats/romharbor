@@ -59,9 +59,9 @@ func TestSearchAllGamesGroupsTheMatchesByPlatform(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, result.Platforms, 2)
-	assert.Equal(t, "nes", result.Platforms[0].Platform.Slug)
+	assert.Equal(t, "nes", result.Platforms[0].Platform.Slug())
 	assert.Equal(t, []string{"Super Mario Bros."}, gameTitles(result.Platforms[0].Games))
-	assert.Equal(t, "snes", result.Platforms[1].Platform.Slug)
+	assert.Equal(t, "snes", result.Platforms[1].Platform.Slug())
 	assert.Equal(t, []string{"Super Mario World"}, gameTitles(result.Platforms[1].Games))
 	assert.Empty(t, result.FailedPlatforms)
 }
@@ -103,7 +103,7 @@ func TestSearchAllGamesKeepsThePlatformsThatAnsweredWhenOneFails(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, result.Platforms, 1)
-	assert.Equal(t, "snes", result.Platforms[0].Platform.Slug)
+	assert.Equal(t, "snes", result.Platforms[0].Platform.Slug())
 	assert.Equal(t, []string{"nes"}, result.FailedPlatforms)
 }
 

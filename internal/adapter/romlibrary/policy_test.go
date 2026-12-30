@@ -31,7 +31,7 @@ func TestInstallRefusesTheLibraryRootAsTheFolder(t *testing.T) {
 	body := []byte("rom")
 	srv := serve(t, servedBody(body))
 	l, root := newLibrary(t)
-	inRoot := rom.Platform{Slug: "snes", Dir: ".", Extensions: []string{".sfc"}}
+	inRoot := rom.NewPlatform(rom.WithPlatformSlug("snes"), rom.WithPlatformDir("."), rom.WithPlatformExtensions([]string{".sfc"}))
 
 	_, err := l.Install(context.Background(), rom.InstallRequest{
 		Platform: inRoot,

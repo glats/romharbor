@@ -5,7 +5,7 @@ import "testing"
 func TestUnknownCompatibilityTagsRemainCompatible(t *testing.T) {
 	p, _ := PlatformBySlug("n64")
 	for _, tag := range []string{"[bonus]", "[BIOS]", "[HD]", "[Homebrew]"} {
-		if c := KnulliCompatibility(Game{Title: "Game " + tag}, p); !c.Compatible {
+		if c := KnulliCompatibility(Game{Title: "Game " + tag}, p); !c.compatible {
 			t.Errorf("%s: %+v", tag, c)
 		}
 	}

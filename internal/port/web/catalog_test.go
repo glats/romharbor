@@ -369,10 +369,15 @@ func newContractHandler(t *testing.T) http.Handler {
 			Size:     2048,
 			Files:    []rom.File{{Name: "One.sfc", Size: 2048, MD5: "0123456789abcdef0123456789abcdef"}},
 		}},
-		counts: []rom.PlatformCount{{
-			Platform: rom.Platform{Slug: "snes", Name: "Super Nintendo Entertainment System", Cores: []string{"snes9x"}, Extensions: []string{".sfc"}},
-			Count:    1,
-		}},
+		counts: []rom.PlatformCount{rom.NewPlatformCount(
+			rom.NewPlatform(
+				rom.WithPlatformSlug("snes"),
+				rom.WithPlatformName("Super Nintendo Entertainment System"),
+				rom.WithPlatformCores([]string{"snes9x"}),
+				rom.WithPlatformExtensions([]string{".sfc"}),
+			),
+			1,
+		)},
 	}
 	jobs := contractJobs{jobs: []rom.Job{{
 		ID:         "7",
