@@ -48,11 +48,10 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, rom.GamePage{Games: []rom.Game{game}}, games)
-	job, err := application.Command.StartDownload.Handle(ctx, command.StartDownload{
+	err = application.Command.StartDownload.Handle(ctx, command.StartDownload{
 		GameID: "warm",
 	})
 	require.ErrorIs(t, err, rom.ErrShuttingDown)
-	require.Empty(t, job, "closed downloads queued a job")
 	require.Empty(t, listJobs(t, jobs))
 }
 

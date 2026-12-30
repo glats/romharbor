@@ -152,12 +152,11 @@ func TestStartDownloadRejectsInvalidGamesBeforeQueueingAJob(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			fx := newDownloadFixture(t, snes, noFile)
 
-			job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
+			err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
 				GameID: tt.gameID,
 			})
 
 			require.ErrorIs(t, err, tt.wantErr)
-			assert.Empty(t, job, "rejected request reported a queued job")
 			jobs, listErr := fx.jobs.List(context.Background())
 			require.NoError(t, listErr)
 			assert.Empty(t, jobs)
@@ -171,47 +170,51 @@ func TestStartDownloadRejectsGamesOnUnknownPlatforms(t *testing.T) {
 	_, err := fx.listings.SearchSources(context.Background(), "nope", "")
 	require.NoError(t, err)
 
-	job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
+	err = NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
 		GameID: "odd",
 	})
 
 	require.ErrorIs(t, err, rom.ErrUnknownPlatform)
-	assert.Empty(t, job)
+	jobs, listErr := fx.jobs.List(context.Background())
+	require.NoError(t, listErr)
+	assert.Empty(t, jobs)
 }
 
 func TestStartDownloadQueuesAValidGame(t *testing.T) {
 	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", Size: 7, URL: "http://unused.invalid/g"}}}
 	fx := newDownloadFixture(t, game)
 
-	job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
+	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
 		GameID: "g",
 	})
 
 	require.NoError(t, err)
+	jobs, listErr := fx.jobs.List(context.Background())
+	require.NoError(t, listErr)
+	require.Len(t, jobs, 1)
+	job := jobs[0]
 	assert.Equal(t, "1", job.ID)
-	assert.Equal(t, rom.JobQueued, job.Status)
 	assert.Equal(t, "g", job.GameID)
 	assert.Equal(t, "G", job.Title)
 	assert.Equal(t, int64(7), job.Total)
 	awaitInstall(t, fx.library)
 }
 
-func TestStartDownloadReturnsTheQueuedJobItCreated(t *testing.T) {
+func TestStartDownloadPersistsTheQueuedJobInTheStore(t *testing.T) {
 	game := rom.Game{ID: "g", Platform: "snes", Title: "G", Files: []rom.File{{Name: "G.sfc", Size: 7, URL: "http://unused.invalid/g"}}}
 	fx := newDownloadFixture(t, game)
 
-	job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
+	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
 		GameID: "g",
 	})
 
 	require.NoError(t, err)
-	require.NotEmpty(t, job.ID)
-	stored, ok, err := fx.jobs.Get(context.Background(), job.ID)
+	stored, ok, err := fx.jobs.Get(context.Background(), "1")
 	require.NoError(t, err)
-	require.True(t, ok, "the returned job is not in the store")
-	assert.Equal(t, job.GameID, stored.GameID)
-	assert.Equal(t, job.Title, stored.Title)
-	assert.Equal(t, job.Total, stored.Total)
+	require.True(t, ok, "the queued job is not in the store")
+	assert.Equal(t, "g", stored.GameID)
+	assert.Equal(t, "G", stored.Title)
+	assert.Equal(t, int64(7), stored.Total)
 	awaitInstall(t, fx.library)
 }
 
@@ -220,12 +223,14 @@ func TestStartDownloadRejectsNewDownloadsAfterShutdownWithoutQueueingAJob(t *tes
 	fx := newDownloadFixture(t, game)
 	require.NoError(t, fx.downloads.Shutdown(context.Background()))
 
-	job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
+	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
 		GameID: "g",
 	})
 
 	require.ErrorIs(t, err, rom.ErrShuttingDown)
-	assert.Empty(t, job)
+	jobs, listErr := fx.jobs.List(context.Background())
+	require.NoError(t, listErr)
+	assert.Empty(t, jobs)
 }
 
 type failingListings struct {
@@ -260,11 +265,10 @@ func TestStartDownloadReportsListingFailuresInsteadOfGameNotFound(t *testing.T) 
 	cause := errors.New("source unavailable")
 	handler := NewStartDownloadHandler(failingListings{err: cause}, failingDownloads{err: errors.New("downloads not reached")}, metric.NoOp{})
 
-	job, err := handler.Handle(context.Background(), StartDownload{GameID: "g"})
+	err := handler.Handle(context.Background(), StartDownload{GameID: "g"})
 
 	require.ErrorIs(t, err, cause)
 	assert.NotErrorIs(t, err, rom.ErrGameNotFound)
-	assert.Empty(t, job, "a failed lookup reported a queued job")
 }
 
 func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
@@ -273,9 +277,9 @@ func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
 	metrics := &recordingMetrics{}
 	handler := NewStartDownloadHandler(fx.listings, fx.downloads, metrics)
 
-	_, err := handler.Handle(context.Background(), StartDownload{GameID: "missing"})
+	err := handler.Handle(context.Background(), StartDownload{GameID: "missing"})
 	require.ErrorIs(t, err, rom.ErrGameNotFound)
-	_, err = handler.Handle(context.Background(), StartDownload{GameID: "g"})
+	err = handler.Handle(context.Background(), StartDownload{GameID: "g"})
 	require.NoError(t, err)
 
 	assert.Contains(t, metrics.keys, "commands.startdownload.failure")
@@ -305,10 +309,9 @@ func assertSiblingDiscsQueued(t *testing.T, searchOnly bool) {
 		discGame("demo", "Driver 2 (USA) (Demo)"),
 	)
 
-	job, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{GameID: "d1"})
+	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{GameID: "d1"})
 
 	require.NoError(t, err)
-	assert.Equal(t, "d1", job.GameID)
 	assert.Eventually(t, func() bool {
 		jobs, listErr := fx.jobs.List(context.Background())
 		return listErr == nil && len(jobs) == 2
@@ -328,7 +331,7 @@ func TestStartDownloadOfASingleDiscGameQueuesNothingElse(t *testing.T) {
 		discGame("gt2", "Gran Turismo 2 (USA) (Disc 1)"),
 	)
 
-	_, err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{GameID: "gt"})
+	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{GameID: "gt"})
 
 	require.NoError(t, err)
 	time.Sleep(100 * time.Millisecond)

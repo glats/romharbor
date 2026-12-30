@@ -39,13 +39,104 @@ func NewJobStore(db bob.Executor) *JobStore {
 	return &JobStore{db: db, Now: time.Now}
 }
 
+type storedFile struct {
+	Name    string
+	Size    int64
+	MD5     string
+	SHA1    string
+	SHA256  string
+	URL     string
+	Archive bool
+}
+
+type storedGame struct {
+	ID          string
+	Source      string
+	Platform    string
+	Title       string
+	Region      string
+	Size        int64
+	Cover       string
+	Screenshots []string
+	PageURL     string
+	Files       []storedFile
+}
+
 type storedRequest struct {
-	Game rom.Game
-	File rom.File
+	Game storedGame
+	File storedFile
+}
+
+func toStoredFile(f rom.File) storedFile {
+	return storedFile{
+		Name:    f.Name,
+		Size:    f.Size,
+		MD5:     f.MD5,
+		SHA1:    f.SHA1,
+		SHA256:  f.SHA256,
+		URL:     f.URL,
+		Archive: f.Archive,
+	}
+}
+
+func fromStoredFile(f storedFile) rom.File {
+	return rom.File{
+		Name:    f.Name,
+		Size:    f.Size,
+		MD5:     f.MD5,
+		SHA1:    f.SHA1,
+		SHA256:  f.SHA256,
+		URL:     f.URL,
+		Archive: f.Archive,
+	}
+}
+
+func toStoredGame(g rom.Game) storedGame {
+	var files []storedFile
+	if g.Files != nil {
+		files = make([]storedFile, 0, len(g.Files))
+		for _, f := range g.Files {
+			files = append(files, toStoredFile(f))
+		}
+	}
+	return storedGame{
+		ID:          g.ID,
+		Source:      g.Source,
+		Platform:    g.Platform,
+		Title:       g.Title,
+		Region:      g.Region,
+		Size:        g.Size,
+		Cover:       g.Cover,
+		Screenshots: g.Screenshots,
+		PageURL:     g.PageURL,
+		Files:       files,
+	}
+}
+
+func fromStoredGame(g storedGame) rom.Game {
+	var files []rom.File
+	if g.Files != nil {
+		files = make([]rom.File, 0, len(g.Files))
+		for _, f := range g.Files {
+			files = append(files, fromStoredFile(f))
+		}
+	}
+	return rom.Game{
+		ID:          g.ID,
+		Source:      g.Source,
+		Platform:    g.Platform,
+		Title:       g.Title,
+		Region:      g.Region,
+		Size:        g.Size,
+		Cover:       g.Cover,
+		Screenshots: g.Screenshots,
+		PageURL:     g.PageURL,
+		Files:       files,
+	}
 }
 
 func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job, error) {
-	payload, err := json.Marshal(storedRequest{Game: req.Game, File: req.File})
+	payload, err := json.Marshal(storedRequest{Game: toStoredGame(req.Game), File: toStoredFile(req.File)})
 	if err != nil {
 		return rom.Job{}, fmt.Errorf("encode job request: %w", err)
 	}
@@ -159,11 +250,12 @@ func decodeRequest(payload string) (rom.InstallRequest, error) {
 	if err := json.Unmarshal([]byte(payload), &stored); err != nil {
 		return rom.InstallRequest{}, fmt.Errorf("decode stored job request: %w", err)
 	}
-	platform, ok := rom.PlatformBySlug(stored.Game.Platform)
+	game := fromStoredGame(stored.Game)
+	platform, ok := rom.PlatformBySlug(game.Platform)
 	if !ok {
 		return rom.InstallRequest{}, rom.ErrUnknownPlatform
 	}
-	return rom.InstallRequest{Game: stored.Game, File: stored.File, Platform: platform}, nil
+	return rom.InstallRequest{Game: game, File: fromStoredFile(stored.File), Platform: platform}, nil
 }
 
 func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
