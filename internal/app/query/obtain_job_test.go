@@ -12,7 +12,7 @@ import (
 )
 
 func TestObtainJobReadsTheStoredJob(t *testing.T) {
-	stored := rom.Job{ID: "1", Status: rom.JobDone, Total: 10, Downloaded: 10, Path: "/library/Game.sfc"}
+	stored := rom.NewJob(rom.WithJobID("1"), rom.WithJobStatus(rom.JobDone), rom.WithJobTotal(10), rom.WithJobDownloaded(10), rom.WithJobPath("/library/Game.sfc"))
 	handler := NewObtainJobHandler(fakeJobs{jobs: []rom.Job{stored}}, metric.NoOp{})
 	ctx := context.Background()
 

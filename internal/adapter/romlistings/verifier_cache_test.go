@@ -22,7 +22,7 @@ func TestVerifierCacheFailureAndStale(t *testing.T) {
 		var log bytes.Buffer
 		l.logger = slog.New(slog.NewTextHandler(&log, nil))
 		p, e := l.ObtainPlatformListing(context.Background(), "snes")
-		if e != nil || len(p.Games) != 1 {
+		if e != nil || len(p.Games()) != 1 {
 			t.Fatalf("%+v %v", p, e)
 		}
 		if strings.Contains(log.String(), "entry unusable") == errors.Is(load, fs.ErrNotExist) {
@@ -33,7 +33,7 @@ func TestVerifierCacheFailureAndStale(t *testing.T) {
 		}
 		s.err = errors.New("offline")
 		p, e = l.ObtainPlatformListing(context.Background(), "snes")
-		if e != nil || len(p.Games) != 1 || len(p.FailedSources) != 1 {
+		if e != nil || len(p.Games()) != 1 || len(p.FailedSources()) != 1 {
 			t.Fatalf("stale %+v %v", p, e)
 		}
 	}

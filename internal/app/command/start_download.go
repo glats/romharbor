@@ -38,14 +38,14 @@ func (c startDownloadCommand) Handle(ctx context.Context, cmd StartDownload) err
 	if !ok {
 		return rom.ErrNoDownloadFile
 	}
-	platform, ok := rom.PlatformBySlug(game.Platform)
+	platform, ok := rom.PlatformBySlug(game.Platform())
 	if !ok {
 		return rom.ErrUnknownPlatform
 	}
-	if _, err := c.downloads.Start(ctx, rom.InstallRequest{Game: game, File: file, Platform: platform}); err != nil {
+	if _, err := c.downloads.Start(ctx, rom.NewInstallRequest(game, file, platform)); err != nil {
 		return err
 	}
-	if _, _, multiDisc := rom.DiscOf(game.Title); multiDisc {
+	if _, _, multiDisc := rom.DiscOf(game.Title()); multiDisc {
 		go c.startOtherDiscs(context.WithoutCancel(ctx), game, platform)
 	}
 	return nil
@@ -60,19 +60,19 @@ const siblingLookupTimeout = 2 * time.Minute
 func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game rom.Game, platform rom.Platform) {
 	ctx, cancel := context.WithTimeout(ctx, siblingLookupTimeout)
 	defer cancel()
-	group, disc, _ := rom.DiscOf(game.Title)
+	group, disc, _ := rom.DiscOf(game.Title())
 	candidates := c.candidateDiscs(ctx, game)
 	queued := map[int]bool{disc: true}
 	for _, other := range candidates {
-		otherGroup, number, ok := rom.DiscOf(other.Title)
-		if !ok || queued[number] || otherGroup != group || other.Source != game.Source || other.Platform != game.Platform {
+		otherGroup, number, ok := rom.DiscOf(other.Title())
+		if !ok || queued[number] || otherGroup != group || other.Source() != game.Source() || other.Platform() != game.Platform() {
 			continue
 		}
 		file, ok := other.Main()
 		if !ok {
 			continue
 		}
-		if _, err := c.downloads.Start(ctx, rom.InstallRequest{Game: other, File: file, Platform: platform}); err == nil {
+		if _, err := c.downloads.Start(ctx, rom.NewInstallRequest(other, file, platform)); err == nil {
 			queued[number] = true
 		}
 	}
@@ -83,11 +83,11 @@ func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game rom.Game
 // listing sources.
 func (c startDownloadCommand) candidateDiscs(ctx context.Context, game rom.Game) []rom.Game {
 	var candidates []rom.Game
-	if page, err := c.listings.SearchSources(ctx, discSearchText(game.Title), game.Platform); err == nil {
-		candidates = append(candidates, page.Games...)
+	if page, err := c.listings.SearchSources(ctx, discSearchText(game.Title()), game.Platform()); err == nil {
+		candidates = append(candidates, page.Games()...)
 	}
-	if page, err := c.listings.ObtainPlatformListing(ctx, game.Platform); err == nil {
-		candidates = append(candidates, page.Games...)
+	if page, err := c.listings.ObtainPlatformListing(ctx, game.Platform()); err == nil {
+		candidates = append(candidates, page.Games()...)
 	}
 	return candidates
 }

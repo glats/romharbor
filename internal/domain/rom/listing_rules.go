@@ -14,7 +14,7 @@ func FilterByTitle(games []Game, text string) []Game {
 	needle := strings.ToLower(text)
 	out := make([]Game, 0, len(games))
 	for _, g := range games {
-		if strings.Contains(strings.ToLower(g.Title), needle) {
+		if strings.Contains(strings.ToLower(g.title), needle) {
 			out = append(out, g)
 		}
 	}
@@ -24,7 +24,7 @@ func FilterByTitle(games []Game, text string) []Game {
 // SortByTitle orders games by title, keeping games with equal titles in their
 // current order.
 func SortByTitle(games []Game) {
-	sort.SliceStable(games, func(i, j int) bool { return games[i].Title < games[j].Title })
+	sort.SliceStable(games, func(i, j int) bool { return games[i].title < games[j].title })
 }
 
 // MergeGames joins lists in the order given. When several games share an ID the
@@ -34,10 +34,10 @@ func MergeGames(lists ...[]Game) []Game {
 	seen := map[string]bool{}
 	for _, list := range lists {
 		for _, g := range list {
-			if seen[g.ID] {
+			if seen[g.id] {
 				continue
 			}
-			seen[g.ID] = true
+			seen[g.id] = true
 			out = append(out, g)
 		}
 	}

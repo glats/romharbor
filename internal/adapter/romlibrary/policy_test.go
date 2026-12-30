@@ -13,10 +13,11 @@ func TestInstallRefusesAFileThePlatformDoesNotAccept(t *testing.T) {
 	srv := serve(t, servedBody(body))
 	l, root := newLibrary(t)
 
-	_, err := l.Install(context.Background(), rom.InstallRequest{
-		Platform: snesPlatform,
-		File:     rom.File{Name: "Game.md", Size: int64(len(body)), URL: srv.URL},
-	}, nil)
+	_, err := l.Install(context.Background(), rom.NewInstallRequest(
+		rom.NewGame(),
+		rom.NewFile(rom.WithFileName("Game.md"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+		snesPlatform,
+	), nil)
 
 	if err == nil {
 		t.Fatal("Install() error = nil, want the file refused")
@@ -33,10 +34,11 @@ func TestInstallRefusesTheLibraryRootAsTheFolder(t *testing.T) {
 	l, root := newLibrary(t)
 	inRoot := rom.NewPlatform(rom.WithPlatformSlug("snes"), rom.WithPlatformDir("."), rom.WithPlatformExtensions([]string{".sfc"}))
 
-	_, err := l.Install(context.Background(), rom.InstallRequest{
-		Platform: inRoot,
-		File:     rom.File{Name: "Game.sfc", Size: int64(len(body)), URL: srv.URL},
-	}, nil)
+	_, err := l.Install(context.Background(), rom.NewInstallRequest(
+		rom.NewGame(),
+		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+		inRoot,
+	), nil)
 
 	if err == nil {
 		t.Fatal("Install() error = nil, want the library root refused as a folder")

@@ -82,7 +82,7 @@ type instantLibrary struct{}
 
 func (instantLibrary) Install(_ context.Context, _ rom.InstallRequest, progress func(int64, int64)) (rom.InstallResult, error) {
 	progress(42, 42)
-	return rom.InstallResult{Path: "snes/Instant.sfc", Size: 42}, nil
+	return rom.NewInstallResult("snes/Instant.sfc", 42, false, false), nil
 }
 
 func assertAcceptedInstantJob(t *testing.T, accepted map[string]any, id, gameID, title string) {
@@ -109,7 +109,7 @@ func assertAcceptedInstantJob(t *testing.T, accepted map[string]any, id, gameID,
 }
 
 func TestAcceptedDownloadReturnsLiveJobSnapshotWhenTheWorkerAdvances(t *testing.T) {
-	game := snesGame("fixture:instant", "Instant", rom.File{Name: "Instant.sfc", Size: 42})
+	game := snesGame("fixture:instant", "Instant", rom.NewFile(rom.WithFileName("Instant.sfc"), rom.WithFileSize(42)))
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:instant")
@@ -120,7 +120,7 @@ func TestAcceptedDownloadReturnsLiveJobSnapshotWhenTheWorkerAdvances(t *testing.
 }
 
 func TestAcceptedDownloadAnswersLiveJobSnapshot(t *testing.T) {
-	game := snesGame("fixture:snapshot", "Snapshot", rom.File{Name: "Snapshot.sfc", Size: 42})
+	game := snesGame("fixture:snapshot", "Snapshot", rom.NewFile(rom.WithFileName("Snapshot.sfc"), rom.WithFileSize(42)))
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:snapshot")

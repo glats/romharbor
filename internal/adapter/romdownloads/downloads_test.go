@@ -23,11 +23,11 @@ func TestStartQueuesAJobThatTheWorkerCompletes(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 
 	require.NoError(t, err)
-	assert.Equal(t, "1", job.ID)
-	assert.Equal(t, rom.JobQueued, job.Status)
-	done := waitForJob(t, store, job.ID, status(rom.JobDone))
-	assert.Equal(t, "/library/a.sfc", done.Path)
-	assert.False(t, done.Finished.IsZero())
+	assert.Equal(t, "1", job.ID())
+	assert.Equal(t, rom.JobQueued, job.Status())
+	done := waitForJob(t, store, job.ID(), status(rom.JobDone))
+	assert.Equal(t, "/library/a.sfc", done.Path())
+	assert.False(t, done.Finished().IsZero())
 }
 
 func TestStartingAnActiveGameReturnsTheSameJob(t *testing.T) {
@@ -44,8 +44,8 @@ func TestStartingAnActiveGameReturnsTheSameJob(t *testing.T) {
 	second, err := enqueuer.Start(context.Background(), gameRequest("a"))
 
 	require.NoError(t, err)
-	assert.Equal(t, first.ID, second.ID)
-	assert.Equal(t, rom.JobRunning, second.Status)
+	assert.Equal(t, first.ID(), second.ID())
+	assert.Equal(t, rom.JobRunning, second.Status())
 	assert.Equal(t, []string{"a"}, library.installed())
 }
 
@@ -65,7 +65,7 @@ func TestJobsRunOneAtATimeInQueueOrder(t *testing.T) {
 	for _, id := range []string{"a", "b", "c"} {
 		job, err := enqueuer.Start(context.Background(), gameRequest(id))
 		require.NoError(t, err)
-		ids = append(ids, job.ID)
+		ids = append(ids, job.ID())
 	}
 
 	require.NoError(t, runner.Resume(context.Background()))
@@ -92,10 +92,10 @@ func TestProgressIsPersistedWhileTheDownloadRuns(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	running := waitForJob(t, store, job.ID, func(j rom.Job) bool { return j.Status == rom.JobRunning && j.Downloaded == 40 })
-	assert.EqualValues(t, 100, running.Total)
+	running := waitForJob(t, store, job.ID(), func(j rom.Job) bool { return j.Status() == rom.JobRunning && j.Downloaded() == 40 })
+	assert.EqualValues(t, 100, running.Total())
 	close(release)
-	waitForJob(t, store, job.ID, status(rom.JobDone))
+	waitForJob(t, store, job.ID(), status(rom.JobDone))
 }
 
 func TestFailedAttemptsRetryThenSucceed(t *testing.T) {
@@ -114,9 +114,9 @@ func TestFailedAttemptsRetryThenSucceed(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	done := waitForJob(t, store, job.ID, status(rom.JobDone))
+	done := waitForJob(t, store, job.ID(), status(rom.JobDone))
 	assert.EqualValues(t, 3, calls.Load())
-	assert.Empty(t, done.Error)
+	assert.Empty(t, done.ErrorMessage())
 }
 
 func TestTheJobFailsAfterTheLastAttempt(t *testing.T) {
@@ -131,8 +131,8 @@ func TestTheJobFailsAfterTheLastAttempt(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	failed := waitForJob(t, store, job.ID, status(rom.JobFailed))
-	assert.Equal(t, "checksum mismatch", failed.Error)
+	failed := waitForJob(t, store, job.ID(), status(rom.JobFailed))
+	assert.Equal(t, "checksum mismatch", failed.ErrorMessage())
 	assert.Len(t, library.installed(), 3)
 }
 
@@ -152,10 +152,10 @@ func TestTheShutdownReleasesTheRunningJobAndTheQueueRefusesNewOnes(t *testing.T)
 	require.NoError(t, runner.Shutdown(shutdownCtx))
 	require.NoError(t, enqueuer.Shutdown(shutdownCtx))
 
-	got, _, err := store.Get(context.Background(), job.ID)
+	got, _, err := store.Get(context.Background(), job.ID())
 	require.NoError(t, err)
-	assert.Equal(t, rom.JobQueued, got.Status, "an interrupted download is resumable, not failed")
-	assert.Empty(t, got.Error)
+	assert.Equal(t, rom.JobQueued, got.Status(), "an interrupted download is resumable, not failed")
+	assert.Empty(t, got.ErrorMessage())
 	_, err = enqueuer.Start(context.Background(), gameRequest("b"))
 	assert.ErrorIs(t, err, rom.ErrShuttingDown)
 	jobs, err := store.List(context.Background())
@@ -177,8 +177,8 @@ func TestARestartResumesJobsLeftRunning(t *testing.T) {
 	runner := newTestRunner(t, library, storePorts(store))
 	require.NoError(t, runner.Resume(ctx))
 
-	done := waitForJob(t, store, queued.ID, status(rom.JobDone))
-	assert.Equal(t, "/library/a.sfc", done.Path)
+	done := waitForJob(t, store, queued.ID(), status(rom.JobDone))
+	assert.Equal(t, "/library/a.sfc", done.Path())
 	assert.Equal(t, []string{"a"}, library.installed())
 }
 
@@ -189,12 +189,12 @@ func TestResumePrunesOldFinishedJobs(t *testing.T) {
 	require.NoError(t, err)
 	claim, _, err := store.Claim(ctx, time.Hour)
 	require.NoError(t, err)
-	require.NoError(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/x", Size: 1}))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
 
 	runner := newTestRunner(t, &fakeLibrary{install: succeeds}, storePorts(store), WithClock(func() time.Time { return time.Now().Add(31 * 24 * time.Hour) }))
 	require.NoError(t, runner.Resume(ctx))
 
-	_, found, err := store.Get(ctx, old.ID)
+	_, found, err := store.Get(ctx, old.ID())
 	require.NoError(t, err)
 	assert.False(t, found)
 }
@@ -236,6 +236,6 @@ func TestAJobWhoseLeaseOutlivesTheRestartIsRecoveredWhenItExpires(t *testing.T) 
 	runner := newTestRunner(t, library, storePorts(store))
 	require.NoError(t, runner.Resume(ctx))
 
-	done := waitForJob(t, store, orphan.ID, status(rom.JobDone))
-	assert.Equal(t, "/library/a.sfc", done.Path)
+	done := waitForJob(t, store, orphan.ID(), status(rom.JobDone))
+	assert.Equal(t, "/library/a.sfc", done.Path())
 }

@@ -12,7 +12,10 @@ import (
 )
 
 func TestListJobsReturnsEveryStoredJob(t *testing.T) {
-	jobs := fakeJobs{jobs: []rom.Job{{ID: "2", Status: rom.JobDone}, {ID: "1", Status: rom.JobQueued}}}
+	jobs := fakeJobs{jobs: []rom.Job{
+		rom.NewJob(rom.WithJobID("2"), rom.WithJobStatus(rom.JobDone)),
+		rom.NewJob(rom.WithJobID("1"), rom.WithJobStatus(rom.JobQueued)),
+	}}
 
 	got, err := NewListJobsHandler(jobs, metric.NoOp{}).Handle(context.Background(), ListJobs{})
 

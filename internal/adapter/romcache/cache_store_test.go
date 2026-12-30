@@ -21,7 +21,7 @@ func TestStoreRemovesTheTemporaryFileWhenTheRenameFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := New(dir).Store("snes", rom.Listing{Fetched: time.Now(), Games: []rom.Game{{ID: "a"}}})
+	err := New(dir).Store("snes", rom.NewListing(time.Now(), []rom.Game{rom.NewGame(rom.WithGameID("a"))}))
 
 	if err == nil {
 		t.Fatal("Store() error = nil, want the failed rename reported")
@@ -45,7 +45,7 @@ func TestConcurrentStoreNeverPublishesAHalfWrittenListing(t *testing.T) {
 	title := strings.Repeat("t", 2048)
 	games := make([]rom.Game, gameCount)
 	for i := range games {
-		games[i] = rom.Game{ID: fmt.Sprintf("game-%04d", i), Title: title}
+		games[i] = rom.NewGame(rom.WithGameID(fmt.Sprintf("game-%04d", i)), rom.WithGameTitle(title))
 	}
 
 	stop := make(chan struct{})
@@ -57,8 +57,8 @@ func TestConcurrentStoreNeverPublishesAHalfWrittenListing(t *testing.T) {
 	for w := range writers {
 		wg.Go(func() {
 			for r := range rounds {
-				content := append([]rom.Game{{ID: fmt.Sprintf("writer-%d-%d", w, r)}}, games...)
-				if err := cache.Store("snes", rom.Listing{Fetched: time.Now(), Games: content}); err != nil {
+				content := append([]rom.Game{rom.NewGame(rom.WithGameID(fmt.Sprintf("writer-%d-%d", w, r)))}, games...)
+				if err := cache.Store("snes", rom.NewListing(time.Now(), content)); err != nil {
 					errs <- err
 				}
 			}

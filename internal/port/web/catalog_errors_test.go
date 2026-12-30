@@ -42,7 +42,7 @@ func (l *brokenListings) ObtainPlatformListing(_ context.Context, platform strin
 	if _, ok := rom.PlatformBySlug(platform); platform != "" && !ok {
 		return rom.GamePage{}, rom.ErrUnknownPlatform
 	}
-	return rom.GamePage{Games: l.games}, nil
+	return rom.NewGamePage(l.games, nil), nil
 }
 
 func (l *brokenListings) Game(_ context.Context, id string) (rom.Game, bool, error) {
@@ -50,7 +50,7 @@ func (l *brokenListings) Game(_ context.Context, id string) (rom.Game, bool, err
 		return rom.Game{}, false, l.gameErr
 	}
 	for _, game := range l.games {
-		if game.ID == id {
+		if game.ID() == id {
 			return game, true, nil
 		}
 	}
@@ -91,8 +91,8 @@ func newBrokenCatalogHandler(t *testing.T, listings *brokenListings, jobs broken
 
 func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 	cause := errors.New("upstream credential leaked")
-	game := rom.Game{ID: "fixture:one", Platform: "snes", Title: "One", Files: []rom.File{{Name: "One.sfc"}}}
-	gameRoute := "/game/" + encodeGameID(game.ID)
+	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("One"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("One.sfc"))}))
+	gameRoute := "/game/" + encodeGameID(game.ID())
 	withGame := &brokenListings{games: []rom.Game{game}}
 
 	tests := []struct {
@@ -112,7 +112,7 @@ func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 		{name: "game lookup", target: gameRoute, listings: &brokenListings{gameErr: cause}, wantStatus: http.StatusInternalServerError},
 		{name: "game jobs", target: gameRoute, listings: withGame, jobs: brokenJobs{listErr: cause}, wantStatus: http.StatusInternalServerError},
 		{name: "api games", target: "/api/games", listings: &brokenListings{gamesErr: cause}, wantStatus: http.StatusBadGateway, jsonBody: true},
-		{name: "api game", target: "/api/game?id=" + game.ID, listings: &brokenListings{gameErr: cause}, wantStatus: http.StatusInternalServerError, jsonBody: true},
+		{name: "api game", target: "/api/game?id=" + game.ID(), listings: &brokenListings{gameErr: cause}, wantStatus: http.StatusInternalServerError, jsonBody: true},
 		{name: "api jobs", target: "/api/jobs", listings: &brokenListings{}, jobs: brokenJobs{listErr: cause}, wantStatus: http.StatusInternalServerError, jsonBody: true},
 		{name: "api job", target: "/api/job?id=1", listings: &brokenListings{}, jobs: brokenJobs{getErr: cause}, wantStatus: http.StatusInternalServerError, jsonBody: true},
 		{name: "api download", target: "/api/download", post: true, listings: &brokenListings{gameErr: cause}, wantStatus: http.StatusInternalServerError, jsonBody: true},
@@ -124,7 +124,7 @@ func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 
 			var rec *httptest.ResponseRecorder
 			if tt.post {
-				rec = postDownload(t, handler, game.ID)
+				rec = postDownload(t, handler, game.ID())
 			} else {
 				rec = do(t, handler, http.MethodGet, tt.target)
 			}
@@ -143,8 +143,8 @@ func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 }
 
 func TestCatalogKeepsTheStatusAndTextOfEveryExpectedDomainError(t *testing.T) {
-	game := rom.Game{ID: "fixture:one", Platform: "snes", Title: "One", Files: []rom.File{{Name: "One.sfc"}}}
-	bare := rom.Game{ID: "fixture:bare", Platform: "snes", Title: "Bare"}
+	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("One"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("One.sfc"))}))
+	bare := rom.NewGame(rom.WithGameID("fixture:bare"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Bare"))
 
 	tests := []struct {
 		name       string
@@ -173,7 +173,7 @@ func TestCatalogKeepsTheStatusAndTextOfEveryExpectedDomainError(t *testing.T) {
 			if tt.post {
 				postID := tt.postID
 				if postID == "" {
-					postID = game.ID
+					postID = game.ID()
 				}
 				rec = postDownload(t, handler, postID)
 			} else {
@@ -213,13 +213,13 @@ func TestCatalogGamesRejectsInvalidPagingParameters(t *testing.T) {
 func TestCatalogGamesCapsTheLimitAtTheSourcePageSize(t *testing.T) {
 	var games []rom.Game
 	for i := range 300 {
-		games = append(games, rom.Game{ID: fmt.Sprintf("g%03d", i), Title: fmt.Sprintf("G%03d", i)})
+		games = append(games, rom.NewGame(rom.WithGameID(fmt.Sprintf("g%03d", i)), rom.WithGameTitle(fmt.Sprintf("G%03d", i))))
 	}
 	handler, _ := newBrokenCatalogHandler(t, &brokenListings{games: games}, brokenJobs{}, brokenLibrary{}, brokenDownloads{})
 	count := func(target string) (int, string) {
 		rec := do(t, handler, http.MethodGet, target)
 		require.Equal(t, http.StatusOK, rec.Code)
-		var body struct{ Games []rom.Game }
+		var body struct{ Games []struct{ ID string } }
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 		first := ""
 		if len(body.Games) > 0 {
@@ -261,10 +261,10 @@ func TestCatalogHomeDoesNotCountPlatformListings(t *testing.T) {
 }
 
 func TestCatalogGameOfAnUnknownPlatformFailsWithoutExposingTheCause(t *testing.T) {
-	game := rom.Game{ID: "fixture:one", Platform: "nowhere", Title: "One"}
+	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("nowhere"), rom.WithGameTitle("One"))
 	handler, logs := newBrokenCatalogHandler(t, &brokenListings{games: []rom.Game{game}}, brokenJobs{}, brokenLibrary{}, brokenDownloads{})
 
-	rec := do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID))
+	rec := do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID()))
 
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.NotContains(t, rec.Body.String(), rom.ErrNoLibraryFolder.Error())

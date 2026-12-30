@@ -32,14 +32,14 @@ type checksums struct {
 // newChecksums returns the digests the source published for the file.
 func newChecksums(file rom.File) *checksums {
 	c := &checksums{}
-	if file.MD5 != "" {
-		c.entries = append(c.entries, &checksum{algorithm: "md5", digest: md5.New(), expected: file.MD5})
+	if file.MD5() != "" {
+		c.entries = append(c.entries, &checksum{algorithm: "md5", digest: md5.New(), expected: file.MD5()})
 	}
-	if file.SHA1 != "" {
-		c.entries = append(c.entries, &checksum{algorithm: "sha1", digest: sha1.New(), expected: file.SHA1})
+	if file.SHA1() != "" {
+		c.entries = append(c.entries, &checksum{algorithm: "sha1", digest: sha1.New(), expected: file.SHA1()})
 	}
-	if file.SHA256 != "" {
-		c.entries = append(c.entries, &checksum{algorithm: "sha256", digest: sha256.New(), expected: file.SHA256})
+	if file.SHA256() != "" {
+		c.entries = append(c.entries, &checksum{algorithm: "sha256", digest: sha256.New(), expected: file.SHA256()})
 	}
 	return c
 }

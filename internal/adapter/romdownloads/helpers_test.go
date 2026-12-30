@@ -21,7 +21,7 @@ type fakeLibrary struct {
 
 func (f *fakeLibrary) Install(ctx context.Context, req rom.InstallRequest, progress func(int64, int64)) (rom.InstallResult, error) {
 	f.mu.Lock()
-	f.installs = append(f.installs, req.Game.ID)
+	f.installs = append(f.installs, req.Game().ID())
 	f.mu.Unlock()
 	return f.install(ctx, req, progress)
 }
@@ -33,7 +33,7 @@ func (f *fakeLibrary) installed() []string {
 }
 
 func succeeds(ctx context.Context, req rom.InstallRequest, _ func(int64, int64)) (rom.InstallResult, error) {
-	return rom.InstallResult{Path: "/library/" + req.File.Name, Size: req.File.Size}, nil
+	return rom.NewInstallResult("/library/"+req.File().Name(), req.File().Size(), false, false), nil
 }
 
 func blocksUntilCancelled(started chan<- struct{}) func(context.Context, rom.InstallRequest, func(int64, int64)) (rom.InstallResult, error) {
@@ -70,10 +70,10 @@ func newTestRunner(t *testing.T, library *fakeLibrary, jobs JobPorts, options ..
 }
 
 func gameRequest(id string) rom.InstallRequest {
-	file := rom.File{Name: id + ".sfc", Size: 100, URL: "http://unused.invalid/" + id}
-	game := rom.Game{ID: id, Platform: "snes", Title: "Title " + id, Files: []rom.File{file}}
+	file := rom.NewFile(rom.WithFileName(id+".sfc"), rom.WithFileSize(100), rom.WithFileURL("http://unused.invalid/"+id))
+	game := rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle("Title "+id), rom.WithGameFiles([]rom.File{file}))
 	platform, _ := rom.PlatformBySlug("snes")
-	return rom.InstallRequest{Game: game, File: file, Platform: platform}
+	return rom.NewInstallRequest(game, file, platform)
 }
 
 func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(rom.Job) bool) rom.Job {
@@ -93,5 +93,5 @@ func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(rom.Job
 }
 
 func status(want string) func(rom.Job) bool {
-	return func(j rom.Job) bool { return j.Status == want }
+	return func(j rom.Job) bool { return j.Status() == want }
 }

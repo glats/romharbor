@@ -35,22 +35,22 @@ func (l uiListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error)
 }
 
 func (l uiListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {
-	return rom.GamePage{Games: l.games}, nil
+	return rom.NewGamePage(l.games, nil), nil
 }
 
 func (l uiListings) SearchSources(_ context.Context, text, _ string) (rom.GamePage, error) {
 	var out []rom.Game
 	for _, g := range l.games {
-		if strings.Contains(strings.ToLower(g.Title), strings.ToLower(text)) {
+		if strings.Contains(strings.ToLower(g.Title()), strings.ToLower(text)) {
 			out = append(out, g)
 		}
 	}
-	return rom.GamePage{Games: out}, nil
+	return rom.NewGamePage(out, nil), nil
 }
 
 func (l uiListings) Game(_ context.Context, id string) (rom.Game, bool, error) {
 	for _, g := range l.games {
-		if g.ID == id {
+		if g.ID() == id {
 			return g, true, nil
 		}
 	}
@@ -63,7 +63,7 @@ type uiJobs struct {
 
 func (s uiJobs) Get(_ context.Context, id string) (rom.Job, bool, error) {
 	for _, j := range s.jobs {
-		if j.ID == id {
+		if j.ID() == id {
 			return j, true, nil
 		}
 	}
@@ -75,29 +75,29 @@ func (s uiJobs) List(context.Context) ([]rom.Job, error) {
 }
 
 func uiGame(id, title string) rom.Game {
-	return rom.Game{
-		ID:       id,
-		Source:   "fixture",
-		Platform: "snes",
-		Title:    title,
-		Region:   "USA",
-		Size:     2048,
-		Files:    []rom.File{{Name: title + ".sfc", Size: 2048}},
-	}
+	return rom.NewGame(
+		rom.WithGameID(id),
+		rom.WithGameSource("fixture"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle(title),
+		rom.WithGameRegion("USA"),
+		rom.WithGameSize(2048),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName(title+".sfc"), rom.WithFileSize(2048))}),
+	)
 }
 
 func uiJob(id, title, status string, downloaded, total int64, path, failure string) rom.Job {
-	return rom.Job{
-		ID:         id,
-		GameID:     "fixture:" + id,
-		Title:      title,
-		Status:     status,
-		Downloaded: downloaded,
-		Total:      total,
-		Path:       path,
-		Error:      failure,
-		Started:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-	}
+	return rom.NewJob(
+		rom.WithJobID(id),
+		rom.WithJobGameID("fixture:"+id),
+		rom.WithJobTitle(title),
+		rom.WithJobStatus(status),
+		rom.WithJobDownloaded(downloaded),
+		rom.WithJobTotal(total),
+		rom.WithJobPath(path),
+		rom.WithJobErrorMessage(failure),
+		rom.WithJobStarted(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
+	)
 }
 
 func newUIHandler(t *testing.T, jobs []rom.Job, games ...rom.Game) http.Handler {
@@ -168,7 +168,7 @@ func TestDownloadsPanelIsOnEveryCatalogPageAndReusesTheJobsEndpoint(t *testing.T
 	game := uiGame("fixture:one", "One")
 	h := newUIHandler(t, []rom.Job{uiJob("1", "One", "done", 10, 10, "snes/One.sfc", "")}, game)
 
-	targets := []string{"/", "/platform/snes", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID))}
+	targets := []string{"/", "/platform/snes", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID()))}
 
 	for _, target := range targets {
 		t.Run(target, func(t *testing.T) {
@@ -296,7 +296,7 @@ func TestCatalogPagesRenderOnlyTheirOwnSections(t *testing.T) {
 	assert.Contains(t, listing, `id="catalog-search"`)
 	assert.Contains(t, listing, `class="card"`)
 
-	detail := uiGet(t, h, "/game/"+base64.RawURLEncoding.EncodeToString([]byte(game.ID))).Body.String()
+	detail := uiGet(t, h, "/game/"+base64.RawURLEncoding.EncodeToString([]byte(game.ID()))).Body.String()
 	assert.Contains(t, detail, `id="dl"`)
 	assert.NotContains(t, detail, `class="card"`)
 	assert.NotContains(t, detail, `name="limit"`)
@@ -371,10 +371,24 @@ func TestCompatibilityBadgeRendersTheCompatibleState(t *testing.T) {
 }
 
 func TestCompatibilityBadgesComeFromTheClassifier(t *testing.T) {
-	clean := uiGame("fixture:clean", "Clean Game (USA)")
-	clean.Files = []rom.File{{Name: "Clean Game (USA).sfc", Size: 2048}}
-	translated := uiGame("fixture:translated", "Other Game (Europe) [T+Spa1.0_Someone]")
-	translated.Files = []rom.File{{Name: "Other Game (Europe) [T+Spa1.0_Someone].sfc", Size: 2048}}
+	clean := rom.NewGame(
+		rom.WithGameID("fixture:clean"),
+		rom.WithGameSource("fixture"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle("Clean Game (USA)"),
+		rom.WithGameRegion("USA"),
+		rom.WithGameSize(2048),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Clean Game (USA).sfc"), rom.WithFileSize(2048))}),
+	)
+	translated := rom.NewGame(
+		rom.WithGameID("fixture:translated"),
+		rom.WithGameSource("fixture"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle("Other Game (Europe) [T+Spa1.0_Someone]"),
+		rom.WithGameRegion("USA"),
+		rom.WithGameSize(2048),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Other Game (Europe) [T+Spa1.0_Someone].sfc"), rom.WithFileSize(2048))}),
+	)
 	h := newUIHandler(t, nil, clean, translated)
 
 	body := uiGet(t, h, "/platform/snes").Body.String()

@@ -45,7 +45,7 @@ func TestVerifierResume(t *testing.T) {
 					_, _ = w.Write([]byte("def"))
 				}
 			})
-			r, e := l.Install(context.Background(), rom.InstallRequest{Platform: snesPlatform, File: rom.File{Name: "Game.sfc", URL: s.URL, Size: 6}}, nil)
+			r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(s.URL), rom.WithFileSize(6)), snesPlatform), nil)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -53,7 +53,7 @@ func TestVerifierResume(t *testing.T) {
 			if mode == "changed" {
 				want = "uvwxyz"
 			}
-			b, _ := os.ReadFile(l.abs(r.Path))
+			b, _ := os.ReadFile(l.abs(r.Path()))
 			if string(b) != want {
 				t.Fatalf("%q want %q", b, want)
 			}
@@ -83,7 +83,7 @@ func TestVerifierSetCaps(t *testing.T) {
 				} else {
 					l.limits.bytes = 10
 				}
-				_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"})), File: rom.File{Name: "Game." + format, URL: s.URL}}, nil)
+				_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game."+format), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 				if e == nil {
 					t.Fatal("cap bypassed")
 				}

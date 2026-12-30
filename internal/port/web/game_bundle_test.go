@@ -30,7 +30,7 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.NoError(t, jobs.Complete(t.Context(), claim.Lease, rom.InstallResult{Path: "psx/Game"}))
+	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), rom.NewInstallResult("psx/Game", 0, false, false)))
 	original := filepath.Join(root, "psx", "Game")
 	const (
 		playlist = "Game.m3u"
@@ -49,7 +49,7 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	}
 	writeBundleTestFile(t, original, "unrelated.bin", "must not be exported")
 
-	target := "/api/job/bundle?id=" + job.ID
+	target := "/api/job/bundle?id=" + job.ID()
 	rec := get(t, h, target, "")
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "application/zip", rec.Header().Get("Content-Type"))
@@ -69,9 +69,9 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 		assert.Equal(t, expected, string(body))
 		writeBundleTestFile(t, extracted, member.Name, string(body))
 	}
-	copied := (&romlibrary.Library{Root: filepath.Dir(extracted)}).InspectGame(t.Context(), rom.Job{
-		Path: "psx/" + playlist, Title: job.Title, Status: rom.JobDone,
-	})
+	copied := (&romlibrary.Library{Root: filepath.Dir(extracted)}).InspectGame(t.Context(), rom.NewJob(
+		rom.WithJobPath("psx/"+playlist), rom.WithJobTitle(job.Title()), rom.WithJobStatus(rom.JobDone),
+	))
 	assert.Equal(t, rom.ReadinessComplete, copied.Status())
 	assert.Len(t, copied.Files(), len(contents))
 	assert.Empty(t, copied.MissingFiles())

@@ -38,7 +38,6 @@ func storedAttempts(t *testing.T, path, id string) (status string, attempts int,
 func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 4096)
 	sum := sha256.Sum256(data)
-	file := rom.File{Name: "g1.sfc", Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:])}
 	var (
 		mu     sync.Mutex
 		ranges []string
@@ -59,10 +58,10 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 		http.ServeContent(w, r, "g1", time.Time{}, bytes.NewReader(data))
 	}))
 	t.Cleanup(upstream.Close)
-	file.URL = upstream.URL
-	game := rom.Game{ID: "g1", Platform: "snes", Title: "G1", Files: []rom.File{file}}
+	file := rom.NewFile(rom.WithFileName("g1.sfc"), rom.WithFileSize(int64(len(data))), rom.WithFileSHA256(hex.EncodeToString(sum[:])), rom.WithFileURL(upstream.URL))
+	game := rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G1"), rom.WithGameFiles([]rom.File{file}))
 	platform, _ := rom.PlatformBySlug("snes")
-	request := rom.InstallRequest{Game: game, File: file, Platform: platform}
+	request := rom.NewInstallRequest(game, file, platform)
 
 	library := &romlibrary.Library{Root: t.TempDir(), Fetcher: romfetch.New(upstream.Client())}
 	store, path := openStore(t)
@@ -71,10 +70,10 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	require.NoError(t, first.Resume(context.Background()))
 	job, err := enqueuer.Start(context.Background(), request)
 	require.NoError(t, err)
-	waitForJob(t, store, job.ID, func(j rom.Job) bool { return j.Status == rom.JobRunning && j.Downloaded > 0 })
+	waitForJob(t, store, job.ID(), func(j rom.Job) bool { return j.Status() == rom.JobRunning && j.Downloaded() > 0 })
 	require.NoError(t, first.Shutdown(context.Background()))
 
-	state, attempts, errText := storedAttempts(t, path, job.ID)
+	state, attempts, errText := storedAttempts(t, path, job.ID())
 	assert.Equal(t, rom.JobQueued, state)
 	assert.Zero(t, attempts, "an interrupted download does not consume an attempt")
 	assert.Empty(t, errText)
@@ -87,8 +86,8 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	second := newTestRunner(t, &fakeLibrary{install: library.Install}, storePorts(reopened))
 	require.NoError(t, second.Resume(context.Background()))
 
-	done := waitForJob(t, reopened, job.ID, status(rom.JobDone))
-	installed, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(done.Path)))
+	done := waitForJob(t, reopened, job.ID(), status(rom.JobDone))
+	installed, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(done.Path())))
 	require.NoError(t, err)
 	got := sha256.Sum256(installed)
 	assert.Equal(t, hex.EncodeToString(sum[:]), hex.EncodeToString(got[:]))

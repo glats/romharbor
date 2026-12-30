@@ -41,14 +41,15 @@ func TestInstallRejectsAnImpossibleContentRange(t *testing.T) {
 				_, _ = w.Write([]byte("abcdef"))
 			})
 
-			res, err := l.Install(context.Background(), rom.InstallRequest{
-				Platform: snesPlatform,
-				File:     rom.File{Name: "Game.sfc", URL: srv.URL, Size: 6},
-			}, nil)
+			res, err := l.Install(context.Background(), rom.NewInstallRequest(
+				rom.NewGame(),
+				rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL), rom.WithFileSize(6)),
+				snesPlatform,
+			), nil)
 			if err != nil {
 				t.Fatalf("Install() error = %v", err)
 			}
-			if got := readFile(t, l.abs(res.Path)); string(got) != "abcdef" {
+			if got := readFile(t, l.abs(res.Path())); string(got) != "abcdef" {
 				t.Errorf("installed bytes = %q, want the whole file %q", got, "abcdef")
 			}
 			assertAbsent(t, filepath.Join(dir, "Game.sfc.part"))
@@ -75,14 +76,15 @@ func TestInstallAcceptsAContentRangeWithoutATotal(t *testing.T) {
 		_, _ = w.Write([]byte("abcdef"))
 	})
 
-	res, err := l.Install(context.Background(), rom.InstallRequest{
-		Platform: snesPlatform,
-		File:     rom.File{Name: "Game.sfc", URL: srv.URL},
-	}, nil)
+	res, err := l.Install(context.Background(), rom.NewInstallRequest(
+		rom.NewGame(),
+		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+		snesPlatform,
+	), nil)
 	if err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	if got := readFile(t, l.abs(res.Path)); string(got) != "abcdef" {
+	if got := readFile(t, l.abs(res.Path())); string(got) != "abcdef" {
 		t.Errorf("installed bytes = %q, want %q", got, "abcdef")
 	}
 }

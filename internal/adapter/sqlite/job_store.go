@@ -69,46 +69,46 @@ type storedRequest struct {
 
 func toStoredFile(f rom.File) storedFile {
 	return storedFile{
-		Name:    f.Name,
-		Size:    f.Size,
-		MD5:     f.MD5,
-		SHA1:    f.SHA1,
-		SHA256:  f.SHA256,
-		URL:     f.URL,
-		Archive: f.Archive,
+		Name:    f.Name(),
+		Size:    f.Size(),
+		MD5:     f.MD5(),
+		SHA1:    f.SHA1(),
+		SHA256:  f.SHA256(),
+		URL:     f.URL(),
+		Archive: f.Archive(),
 	}
 }
 
 func fromStoredFile(f storedFile) rom.File {
-	return rom.File{
-		Name:    f.Name,
-		Size:    f.Size,
-		MD5:     f.MD5,
-		SHA1:    f.SHA1,
-		SHA256:  f.SHA256,
-		URL:     f.URL,
-		Archive: f.Archive,
-	}
+	return rom.NewFile(
+		rom.WithFileName(f.Name),
+		rom.WithFileSize(f.Size),
+		rom.WithFileMD5(f.MD5),
+		rom.WithFileSHA1(f.SHA1),
+		rom.WithFileSHA256(f.SHA256),
+		rom.WithFileURL(f.URL),
+		rom.WithFileArchive(f.Archive),
+	)
 }
 
 func toStoredGame(g rom.Game) storedGame {
 	var files []storedFile
-	if g.Files != nil {
-		files = make([]storedFile, 0, len(g.Files))
-		for _, f := range g.Files {
+	if g.Files() != nil {
+		files = make([]storedFile, 0, len(g.Files()))
+		for _, f := range g.Files() {
 			files = append(files, toStoredFile(f))
 		}
 	}
 	return storedGame{
-		ID:          g.ID,
-		Source:      g.Source,
-		Platform:    g.Platform,
-		Title:       g.Title,
-		Region:      g.Region,
-		Size:        g.Size,
-		Cover:       g.Cover,
-		Screenshots: g.Screenshots,
-		PageURL:     g.PageURL,
+		ID:          g.ID(),
+		Source:      g.Source(),
+		Platform:    g.Platform(),
+		Title:       g.Title(),
+		Region:      g.Region(),
+		Size:        g.Size(),
+		Cover:       g.Cover(),
+		Screenshots: g.Screenshots(),
+		PageURL:     g.PageURL(),
 		Files:       files,
 	}
 }
@@ -121,22 +121,24 @@ func fromStoredGame(g storedGame) rom.Game {
 			files = append(files, fromStoredFile(f))
 		}
 	}
-	return rom.Game{
-		ID:          g.ID,
-		Source:      g.Source,
-		Platform:    g.Platform,
-		Title:       g.Title,
-		Region:      g.Region,
-		Size:        g.Size,
-		Cover:       g.Cover,
-		Screenshots: g.Screenshots,
-		PageURL:     g.PageURL,
-		Files:       files,
-	}
+	return rom.NewGame(
+		rom.WithGameID(g.ID),
+		rom.WithGameSource(g.Source),
+		rom.WithGamePlatform(g.Platform),
+		rom.WithGameTitle(g.Title),
+		rom.WithGameRegion(g.Region),
+		rom.WithGameSize(g.Size),
+		rom.WithGameCover(g.Cover),
+		rom.WithGameScreenshots(g.Screenshots),
+		rom.WithGamePageURL(g.PageURL),
+		rom.WithGameFiles(files),
+	)
 }
 
 func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job, error) {
-	payload, err := json.Marshal(storedRequest{Game: toStoredGame(req.Game), File: toStoredFile(req.File)})
+	game := req.Game()
+	file := req.File()
+	payload, err := json.Marshal(storedRequest{Game: toStoredGame(game), File: toStoredFile(file)})
 	if err != nil {
 		return rom.Job{}, fmt.Errorf("encode job request: %w", err)
 	}
@@ -150,17 +152,17 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 			 VALUES (?, ?, 'queued', ?, ?, ?, ?)
 			 ON CONFLICT DO NOTHING
 			 RETURNING id`,
-			req.Game.ID, req.Game.Title, max(req.File.Size, 0), string(payload), now, at.UnixNano(),
+			game.ID(), game.Title(), max(file.Size(), 0), string(payload), now, at.UnixNano(),
 		)
 		if err == nil {
-			return rom.Job{
-				ID:      strconv.FormatInt(id, 10),
-				GameID:  req.Game.ID,
-				Title:   req.Game.Title,
-				Status:  rom.JobQueued,
-				Total:   max(req.File.Size, 0),
-				Started: time.Unix(0, at.UnixNano()),
-			}, nil
+			return rom.NewJob(
+				rom.WithJobID(strconv.FormatInt(id, 10)),
+				rom.WithJobGameID(game.ID()),
+				rom.WithJobTitle(game.Title()),
+				rom.WithJobStatus(rom.JobQueued),
+				rom.WithJobTotal(max(file.Size(), 0)),
+				rom.WithJobStarted(time.Unix(0, at.UnixNano())),
+			), nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return rom.Job{}, fmt.Errorf("enqueue job: %w", err)
@@ -168,7 +170,7 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 
 		var active int64
 		err = s.scanOne(ctx, []any{&active},
-			`SELECT id FROM jobs WHERE game_id = ? AND status IN ('queued', 'running')`, req.Game.ID,
+			`SELECT id FROM jobs WHERE game_id = ? AND status IN ('queued', 'running')`, game.ID(),
 		)
 		if err == nil {
 			return s.mustGet(ctx, active)
@@ -210,7 +212,7 @@ func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim
 		if err != nil {
 			return rom.JobClaim{}, false, err
 		}
-		hold := rom.JobLease{JobID: job.ID, Until: time.UnixMilli(granted)}
+		hold := rom.NewJobLease(job.ID(), time.UnixMilli(granted))
 		install, err := decodeRequest(request)
 		if err != nil {
 			if failErr := s.Fail(ctx, hold, err); failErr != nil {
@@ -218,12 +220,7 @@ func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim
 			}
 			continue
 		}
-		return rom.JobClaim{
-			Job:     job,
-			Request: install,
-			Attempt: attempts,
-			Lease:   hold,
-		}, true, nil
+		return rom.NewJobClaim(job, install, attempts, hold), true, nil
 	}
 }
 
@@ -251,15 +248,15 @@ func decodeRequest(payload string) (rom.InstallRequest, error) {
 		return rom.InstallRequest{}, fmt.Errorf("decode stored job request: %w", err)
 	}
 	game := fromStoredGame(stored.Game)
-	platform, ok := rom.PlatformBySlug(game.Platform)
+	platform, ok := rom.PlatformBySlug(game.Platform())
 	if !ok {
 		return rom.InstallRequest{}, rom.ErrUnknownPlatform
 	}
-	return rom.InstallRequest{Game: game, File: fromStoredFile(stored.File), Platform: platform}, nil
+	return rom.NewInstallRequest(game, fromStoredFile(stored.File), platform), nil
 }
 
 func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
-	number, err := jobNumber(lease.JobID)
+	number, err := jobNumber(lease.JobID())
 	if err != nil {
 		return rom.JobLease{}, err
 	}
@@ -271,21 +268,21 @@ func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded
 		 lease_until = MAX(?, COALESCE(lease_until, 0) + 1)
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?
 		 RETURNING lease_until`,
-		downloaded, total, total, until, number, lease.Until.UnixMilli(), now.UnixMilli())
+		downloaded, total, total, until, number, lease.Until().UnixMilli(), now.UnixMilli())
 	if errors.Is(err, sql.ErrNoRows) {
-		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, rom.ErrLeaseLost)
+		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), rom.ErrLeaseLost)
 	}
 	if err != nil {
-		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID, err)
+		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), err)
 	}
-	return rom.JobLease{JobID: lease.JobID, Until: time.UnixMilli(granted)}, nil
+	return rom.NewJobLease(lease.JobID(), time.UnixMilli(granted)), nil
 }
 
 func (s *JobStore) Complete(ctx context.Context, lease rom.JobLease, result rom.InstallResult) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'done', path = ?, total = ?, error = '', lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
-		result.Path, result.Size, s.Now().UnixNano())
+		result.Path(), result.Size(), s.Now().UnixNano())
 }
 
 func (s *JobStore) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
@@ -370,18 +367,18 @@ func jobNumber(id string) (int64, error) {
 }
 
 func (s *JobStore) updateLeased(ctx context.Context, lease rom.JobLease, statement string, args ...any) error {
-	number, err := jobNumber(lease.JobID)
+	number, err := jobNumber(lease.JobID())
 	if err != nil {
 		return err
 	}
-	where := []any{number, lease.Until.UnixMilli(), s.Now().UnixMilli()}
+	where := []any{number, lease.Until().UnixMilli(), s.Now().UnixMilli()}
 	res, err := s.db.ExecContext(ctx, statement, append(args[:len(args):len(args)], where...)...)
-	rows, err := affected(res, err, fmt.Sprintf("update job %s", lease.JobID))
+	rows, err := affected(res, err, fmt.Sprintf("update job %s", lease.JobID()))
 	if err != nil {
 		return err
 	}
 	if rows == 0 {
-		return fmt.Errorf("update job %s: %w", lease.JobID, rom.ErrLeaseLost)
+		return fmt.Errorf("update job %s: %w", lease.JobID(), rom.ErrLeaseLost)
 	}
 	return nil
 }
@@ -398,19 +395,19 @@ func affected(res sql.Result, err error, what string) (int, error) {
 }
 
 func toJob(row *models.Job) rom.Job {
-	job := rom.Job{
-		ID:         strconv.FormatInt(row.ID, 10),
-		GameID:     row.GameID,
-		Title:      row.Title,
-		Status:     row.Status,
-		Downloaded: row.Downloaded,
-		Total:      row.Total,
-		Error:      row.Error,
-		Path:       row.Path,
-		Started:    time.Unix(0, row.Started),
+	opts := []rom.JobOption{
+		rom.WithJobID(strconv.FormatInt(row.ID, 10)),
+		rom.WithJobGameID(row.GameID),
+		rom.WithJobTitle(row.Title),
+		rom.WithJobStatus(row.Status),
+		rom.WithJobDownloaded(row.Downloaded),
+		rom.WithJobTotal(row.Total),
+		rom.WithJobErrorMessage(row.Error),
+		rom.WithJobPath(row.Path),
+		rom.WithJobStarted(time.Unix(0, row.Started)),
 	}
 	if row.Finished > 0 {
-		job.Finished = time.Unix(0, row.Finished)
+		opts = append(opts, rom.WithJobFinished(time.Unix(0, row.Finished)))
 	}
-	return job
+	return rom.NewJob(opts...)
 }

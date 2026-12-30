@@ -23,9 +23,11 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 		_, _ = w.Write(body)
 	})
 	l, _ := newLibrary(t)
-	valid := rom.InstallRequest{Platform: snesPlatform, File: rom.File{
-		Name: "Game.sfc", Size: int64(len(body)), URL: srv.URL,
-	}}
+	valid := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
+		rom.WithFileName("Game.sfc"),
+		rom.WithFileSize(int64(len(body))),
+		rom.WithFileURL(srv.URL),
+	), snesPlatform)
 	done := make(chan error, 1)
 	go func() {
 		_, err := l.Install(context.Background(), valid, nil)
@@ -40,12 +42,12 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 	}{
 		{
 			name: "no download URL",
-			req:  rom.InstallRequest{Platform: snesPlatform, File: rom.File{Name: "Game.sfc"}},
+			req:  rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc")), snesPlatform),
 			want: "has no download URL",
 		},
 		{
 			name: "a file the platform refuses",
-			req:  rom.InstallRequest{Platform: snesPlatform, File: rom.File{Name: "Game.md", URL: srv.URL}},
+			req:  rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.md"), rom.WithFileURL(srv.URL)), snesPlatform),
 			want: "is not a ROM",
 		},
 	}
@@ -76,10 +78,11 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 func TestInstallRefusesAnEmptyLibraryRoot(t *testing.T) {
 	l := &Library{}
 
-	_, err := l.Install(context.Background(), rom.InstallRequest{
-		Platform: snesPlatform,
-		File:     rom.File{Name: "Game.sfc", URL: "http://unused.invalid/game"},
-	}, nil)
+	_, err := l.Install(context.Background(), rom.NewInstallRequest(
+		rom.NewGame(),
+		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL("http://unused.invalid/game")),
+		snesPlatform,
+	), nil)
 
 	if err == nil || !strings.Contains(err.Error(), "library root is not set") {
 		t.Fatalf("Install() error = %v, want the empty root reported", err)

@@ -55,11 +55,11 @@ func TestIndependentProviderTranscript(t *testing.T) {
 				s := romsource.NewArchiveOrg(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
 				s.Sets = map[string][]string{"nes": {"set space&+"}}
-				value, err = s.Search(ctx, rom.Query{Platform: "nes"})
+				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
 			case "dl":
 				s := romsource.NewDlArchive(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
-				value, err = s.Search(ctx, rom.Query{Platform: "nes"})
+				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
 			case "file":
 				s := romsource.NewDlArchive(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
@@ -67,13 +67,13 @@ func TestIndependentProviderTranscript(t *testing.T) {
 			case "html":
 				s := romsource.NewLolRoms(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
-				value, err = s.Search(ctx, rom.Query{Text: "A &+/?", Platform: "nes"})
+				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryText("A &+/?"), rom.WithQueryPlatform("nes")))
 			}
 			if !body.closed {
 				t.Fatal("body not closed")
 			}
 			var typed *json.UnmarshalTypeError
-			raw, marshalErr := json.Marshal(value)
+			raw, marshalErr := marshalProbeValue(value)
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
 			}
@@ -100,8 +100,8 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 	})}
 	s := romsource.NewDlArchive(client)
 	for range 2 {
-		games, err := s.Search(context.Background(), rom.Query{Platform: "nes", Offset: 1, Limit: 1})
-		if err != nil || len(games) != 1 || games[0].ID != "dlarchive:2" {
+		games, err := s.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"), rom.WithQueryOffset(1), rom.WithQueryLimit(1)))
+		if err != nil || len(games) != 1 || games[0].ID() != "dlarchive:2" {
 			t.Fatalf("page: %+v %v", games, err)
 		}
 	}
@@ -117,11 +117,11 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 		case "archive":
 			a := romsource.NewArchiveOrg(c)
 			a.Sets = map[string][]string{"nes": {"x"}}
-			_, err = a.Search(ctx, rom.Query{Platform: "nes"})
+			_, err = a.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
 		case "dl":
-			_, err = romsource.NewDlArchive(c).Search(ctx, rom.Query{})
+			_, err = romsource.NewDlArchive(c).Search(ctx, rom.NewQuery())
 		case "html":
-			_, err = romsource.NewLolRoms(c).Search(ctx, rom.Query{Text: "A"})
+			_, err = romsource.NewLolRoms(c).Search(ctx, rom.NewQuery(rom.WithQueryText("A")))
 		}
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("%s cancellation: %v", provider, err)
@@ -134,15 +134,74 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 		case "archive":
 			a := romsource.NewArchiveOrg(c)
 			a.Sets = map[string][]string{"nes": {"x"}}
-			_, err = a.Search(context.Background(), rom.Query{Platform: "nes"})
+			_, err = a.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 		case "dl":
 			_, err = romsource.NewDlArchive(c).FileURL(context.Background(), "a b&+/?")
 		case "html":
-			_, err = romsource.NewLolRoms(c).Search(context.Background(), rom.Query{Text: "A"})
+			_, err = romsource.NewLolRoms(c).Search(context.Background(), rom.NewQuery(rom.WithQueryText("A")))
 		}
 		if err == nil || !body.closed {
 			t.Fatalf("status/closure %s: %v %t", provider, err, body.closed)
 		}
 		fmt.Printf("STATUS %s %v\n", provider, err)
 	}
+}
+
+func marshalProbeValue(value any) ([]byte, error) {
+	games, ok := value.([]rom.Game)
+	if !ok || games == nil {
+		return json.Marshal(value)
+	}
+	type fileView struct {
+		Name    string
+		Size    int64
+		MD5     string
+		SHA1    string
+		SHA256  string
+		URL     string
+		Archive bool
+	}
+	type gameView struct {
+		ID          string
+		Source      string
+		Platform    string
+		Title       string
+		Region      string
+		Size        int64
+		Cover       string
+		Screenshots []string
+		PageURL     string
+		Files       []fileView
+	}
+	views := make([]gameView, len(games))
+	for i, g := range games {
+		var files []fileView
+		if g.Files() != nil {
+			files = make([]fileView, len(g.Files()))
+			for j, f := range g.Files() {
+				files[j] = fileView{
+					Name:    f.Name(),
+					Size:    f.Size(),
+					MD5:     f.MD5(),
+					SHA1:    f.SHA1(),
+					SHA256:  f.SHA256(),
+					URL:     f.URL(),
+					Archive: f.Archive(),
+				}
+			}
+		}
+		views[i] = gameView{
+			ID:          g.ID(),
+			Source:      g.Source(),
+			Platform:    g.Platform(),
+			Title:       g.Title(),
+			Region:      g.Region(),
+			Size:        g.Size(),
+			Cover:       g.Cover(),
+			Screenshots: g.Screenshots(),
+			PageURL:     g.PageURL(),
+			Files:       files,
+		}
+	}
+	return json.Marshal(views)
 }

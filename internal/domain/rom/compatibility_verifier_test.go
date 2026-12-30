@@ -5,7 +5,7 @@ import "testing"
 func TestUnknownCompatibilityTagsRemainCompatible(t *testing.T) {
 	p, _ := PlatformBySlug("n64")
 	for _, tag := range []string{"[bonus]", "[BIOS]", "[HD]", "[Homebrew]"} {
-		if c := KnulliCompatibility(Game{Title: "Game " + tag}, p); !c.compatible {
+		if c := KnulliCompatibility(NewGame(WithGameTitle("Game "+tag)), p); !c.compatible {
 			t.Errorf("%s: %+v", tag, c)
 		}
 	}
@@ -18,11 +18,11 @@ func TestPreferredFormatWinsRegardlessOfInputOrder(t *testing.T) {
 	} {
 		p, _ := PlatformBySlug(tc.slug)
 		games := []Game{
-			{ID: "old", Title: "Game (USA)", Files: []File{{Name: tc.old}}},
-			{ID: "preferred", Title: "Game (USA)", Files: []File{{Name: tc.preferred}}},
+			NewGame(WithGameID("old"), WithGameTitle("Game (USA)"), WithGameFiles([]File{NewFile(WithFileName(tc.old))})),
+			NewGame(WithGameID("preferred"), WithGameTitle("Game (USA)"), WithGameFiles([]File{NewFile(WithFileName(tc.preferred))})),
 		}
 		got := PreferCompatible(games, p)
-		if len(got) != 1 || got[0].ID != "preferred" {
+		if len(got) != 1 || got[0].ID() != "preferred" {
 			t.Errorf("%s: %+v", tc.slug, got)
 		}
 	}

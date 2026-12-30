@@ -13,7 +13,6 @@ import (
 	"app.ddd/internal/adapter/romcache"
 
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -31,6 +30,18 @@ func TestIndependentConcurrentStartShutdown(t *testing.T) {
 		}
 		var wg sync.WaitGroup
 		start := make(chan struct{})
+		type jobPayload struct {
+			ID         string    `json:"id"`
+			GameID     string    `json:"game_id"`
+			Title      string    `json:"title"`
+			Status     string    `json:"status"`
+			Downloaded int64     `json:"downloaded"`
+			Total      int64     `json:"total"`
+			Error      string    `json:"error,omitempty"`
+			Path       string    `json:"path,omitempty"`
+			Started    time.Time `json:"started"`
+			Finished   time.Time `json:"finished,omitempty"`
+		}
 		type response struct {
 			code int
 			id   string
@@ -42,7 +53,7 @@ func TestIndependentConcurrentStartShutdown(t *testing.T) {
 				defer wg.Done()
 				<-start
 				w := independentRequest(h, "POST", "/api/download", `{"id":"ok"}`)
-				var job rom.Job
+				var job jobPayload
 				_ = json.Unmarshal(w.Body.Bytes(), &job)
 				responses <- response{code: w.Code, id: job.ID}
 			}()
@@ -71,11 +82,11 @@ func TestIndependentConcurrentStartShutdown(t *testing.T) {
 			t.Fatalf("accepted jobs=%d stored=%d", len(accepted), len(stored))
 		}
 		for _, job := range stored {
-			if !accepted[job.ID] {
-				t.Fatalf("stored job %s was never accepted", job.ID)
+			if !accepted[job.ID()] {
+				t.Fatalf("stored job %s was never accepted", job.ID())
 			}
-			if job.Status != "done" && job.Status != "queued" {
-				t.Fatalf("job left in %q after shutdown: %+v", job.Status, job)
+			if job.Status() != "done" && job.Status() != "queued" {
+				t.Fatalf("job left in %q after shutdown: %+v", job.Status(), job)
 			}
 		}
 	}

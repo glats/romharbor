@@ -178,9 +178,9 @@ func (r *Runner) run(claim rom.JobClaim) {
 	defer cancel()
 
 	var downloaded, total atomic.Int64
-	downloaded.Store(claim.Job.Downloaded)
-	total.Store(claim.Job.Total)
-	lease := &heldLease{current: claim.Lease}
+	downloaded.Store(claim.Job().Downloaded())
+	total.Store(claim.Job().Total())
+	lease := &heldLease{current: claim.Lease()}
 	stopBeat := make(chan struct{})
 	beatDone := make(chan struct{})
 	var lost atomic.Bool
@@ -189,7 +189,7 @@ func (r *Runner) run(claim rom.JobClaim) {
 		r.heartbeat(lease, &downloaded, &total, stopBeat, &lost, cancel)
 	}()
 
-	result, err := r.library.Install(ctx, claim.Request, func(done, size int64) {
+	result, err := r.library.Install(ctx, claim.Request(), func(done, size int64) {
 		downloaded.Store(done)
 		if size > 0 {
 			total.Store(size)
@@ -208,10 +208,10 @@ func (r *Runner) run(claim rom.JobClaim) {
 		renewed, beatErr := r.worker.Heartbeat(persist, lease.get(), downloaded.Load(), total.Load(), r.policy.Lease)
 		if beatErr != nil {
 			if errors.Is(beatErr, rom.ErrLeaseLost) {
-				r.logger.Warn("download lease lost", "job", claim.Job.ID, "error", beatErr)
+				r.logger.Warn("download lease lost", "job", claim.Job().ID(), "error", beatErr)
 				return
 			}
-			r.logger.Warn("record final download progress", "job", claim.Job.ID, "error", beatErr)
+			r.logger.Warn("record final download progress", "job", claim.Job().ID(), "error", beatErr)
 		} else {
 			lease.set(renewed)
 		}
@@ -220,7 +220,8 @@ func (r *Runner) run(claim rom.JobClaim) {
 }
 
 func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLease, result rom.InstallResult, err error) {
-	id := claim.Job.ID
+	job := claim.Job()
+	id := job.ID()
 	var persistErr error
 	switch {
 	case err == nil:
@@ -228,13 +229,13 @@ func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLe
 	case r.lifetime.Err() != nil:
 		persistErr = r.worker.Release(ctx, lease)
 	case errors.Is(err, rom.ErrNotRetryable):
-		r.logger.Error("download failed permanently", "game", claim.Job.Title, "attempt", claim.Attempt, "error", err)
+		r.logger.Error("download failed permanently", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Fail(ctx, lease, err)
-	case claim.Attempt < r.policy.MaxAttempts:
-		r.logger.Warn("download failed, retrying", "game", claim.Job.Title, "attempt", claim.Attempt, "error", err)
-		persistErr = r.worker.Retry(ctx, lease, err, r.now().Add(r.policy.Backoff(claim.Attempt)))
+	case claim.Attempt() < r.policy.MaxAttempts:
+		r.logger.Warn("download failed, retrying", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
+		persistErr = r.worker.Retry(ctx, lease, err, r.now().Add(r.policy.Backoff(claim.Attempt())))
 	default:
-		r.logger.Error("download failed", "game", claim.Job.Title, "attempt", claim.Attempt, "error", err)
+		r.logger.Error("download failed", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Fail(ctx, lease, err)
 	}
 	if persistErr != nil {
@@ -263,11 +264,11 @@ func (r *Runner) heartbeat(lease *heldLease, downloaded, total *atomic.Int64, st
 			}
 			if errors.Is(err, rom.ErrLeaseLost) {
 				lost.Store(true)
-				r.logger.Warn("download lease lost", "job", lease.get().JobID, "error", err)
+				r.logger.Warn("download lease lost", "job", lease.get().JobID(), "error", err)
 				cancel()
 				return
 			}
-			r.logger.Warn("record download progress", "job", lease.get().JobID, "error", err)
+			r.logger.Warn("record download progress", "job", lease.get().JobID(), "error", err)
 		}
 	}
 }

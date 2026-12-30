@@ -43,8 +43,8 @@ func TestThePolicyDecidesHowManyAttemptsAJobGets(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	failed := waitForJob(t, store, job.ID, status(rom.JobFailed))
-	assert.Equal(t, "connection reset", failed.Error)
+	failed := waitForJob(t, store, job.ID(), status(rom.JobFailed))
+	assert.Equal(t, "connection reset", failed.ErrorMessage())
 	assert.Len(t, library.installed(), 1, "the job gets a single attempt")
 }
 
@@ -55,7 +55,7 @@ func TestThePolicyDecidesWhenTheFinishedJobsArePruned(t *testing.T) {
 	require.NoError(t, err)
 	claim, _, err := store.Claim(ctx, time.Hour)
 	require.NoError(t, err)
-	require.NoError(t, store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/x", Size: 1}))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
 
 	policy := DefaultPolicy()
 	policy.Retention = 0
@@ -63,7 +63,7 @@ func TestThePolicyDecidesWhenTheFinishedJobsArePruned(t *testing.T) {
 	t.Cleanup(func() { _ = runner.Shutdown(context.Background()) })
 	require.NoError(t, runner.Resume(ctx))
 
-	_, found, err := store.Get(ctx, old.ID)
+	_, found, err := store.Get(ctx, old.ID())
 	require.NoError(t, err)
 	assert.False(t, found, "a retention of zero prunes the finished jobs")
 }

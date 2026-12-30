@@ -34,11 +34,11 @@ func TestUnknownPlatformRejectedBeforeSourcesAndCache(t *testing.T) {
 }
 
 func TestEmptyPlatformListsEverySource(t *testing.T) {
-	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{{ID: "g", Title: "G"}}}}, &memoryCache{}, time.Hour)
+	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}}}, &memoryCache{}, time.Hour)
 
 	page, err := listings.ObtainPlatformListing(context.Background(), "")
 
-	if err != nil || len(page.Games) != 1 {
+	if err != nil || len(page.Games()) != 1 {
 		t.Fatalf("ObtainPlatformListing() = %+v, %v", page, err)
 	}
 }
@@ -57,7 +57,7 @@ func TestSearchOnlySourceRetainsResultsWithoutPollutingListing(t *testing.T) {
 			source.BaseURL = upstream.URL
 			sources := []adapter.RomSource{source}
 			if mixed {
-				sources = append(sources, gameSource{games: []rom.Game{{ID: "listed", Title: "Mario Listed"}}})
+				sources = append(sources, gameSource{games: []rom.Game{rom.NewGame(rom.WithGameID("listed"), rom.WithGameTitle("Mario Listed"))}})
 			}
 			listings := NewListings(sources, &memoryCache{}, time.Hour)
 			page, err := listings.SearchSources(context.Background(), "mario", "snes")
@@ -65,18 +65,18 @@ func TestSearchOnlySourceRetainsResultsWithoutPollutingListing(t *testing.T) {
 			if mixed {
 				listed = 1
 			}
-			if err != nil || len(page.Games) != 1 {
+			if err != nil || len(page.Games()) != 1 {
 				t.Fatalf("ObtainPlatformListing() = %+v, %v", page, err)
 			}
 			count, err := listings.Count(context.Background(), "snes")
 			if err != nil || count != listed {
 				t.Fatalf("Count() = %d, %v; query polluted listing", count, err)
 			}
-			for _, game := range page.Games {
-				if game.Source != "lolroms" {
+			for _, game := range page.Games() {
+				if game.Source() != "lolroms" {
 					continue
 				}
-				if got, ok, err := listings.Game(context.Background(), game.ID); err != nil || !ok || got.ID != game.ID {
+				if got, ok, err := listings.Game(context.Background(), game.ID()); err != nil || !ok || got.ID() != game.ID() {
 					t.Fatalf("Game() = %+v, %v, %v", got, ok, err)
 				}
 			}
@@ -96,20 +96,20 @@ func TestStaleListingServedWhenSourcesFail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ObtainPlatformListing() error = %v, want stale fallback", err)
 	}
-	if len(page.Games) != 1 || page.Games[0].ID != "old" {
+	if len(page.Games()) != 1 || page.Games()[0].ID() != "old" {
 		t.Fatalf("ObtainPlatformListing() = %+v, want the stale listing", page)
 	}
 }
 
 func TestCacheWriteFailureKeepsTheFetchedGamesAndIsLogged(t *testing.T) {
 	logs := captureLogs(t)
-	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{{ID: "g", Title: "G"}}}}, failingStoreCache{}, time.Hour)
+	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}}}, failingStoreCache{}, time.Hour)
 
 	games, err := listings.ObtainPlatformListing(context.Background(), "snes")
 	if err != nil {
 		t.Fatalf("ObtainPlatformListing() error = %v, want the fetched games", err)
 	}
-	if len(games.Games) != 1 || games.Games[0].ID != "g" {
+	if len(games.Games()) != 1 || games.Games()[0].ID() != "g" {
 		t.Fatalf("ObtainPlatformListing() = %+v, want the fetched game", games)
 	}
 	count, err := listings.Count(context.Background(), "snes")
@@ -124,10 +124,10 @@ func TestCacheWriteFailureKeepsTheFetchedGamesAndIsLogged(t *testing.T) {
 func TestPlatformCountsLogsAFailingPlatformAndKeepsTheCachedCount(t *testing.T) {
 	logs := captureLogs(t)
 	cache := &listingCache{listings: map[string]rom.Listing{
-		"gb": {Fetched: time.Now().Add(-48 * time.Hour), Games: []rom.Game{{ID: "cached", Title: "Cached"}}},
+		"gb": rom.NewListing(time.Now().Add(-48*time.Hour), []rom.Game{rom.NewGame(rom.WithGameID("cached"), rom.WithGameTitle("Cached"))}),
 	}}
 	sources := []adapter.RomSource{
-		platformSource{platforms: []string{"snes"}, games: []rom.Game{{ID: "live", Title: "Live"}}},
+		platformSource{platforms: []string{"snes"}, games: []rom.Game{rom.NewGame(rom.WithGameID("live"), rom.WithGameTitle("Live"))}},
 		platformSource{platforms: []string{"gb"}, err: errors.New("upstream unavailable")},
 	}
 	listings := NewListings(sources, cache, time.Hour)
@@ -158,13 +158,13 @@ func TestPlatformCountsLogsAFailingPlatformAndKeepsTheCachedCount(t *testing.T) 
 func TestUnusableCacheEntryIsLoggedAndTreatedAsAMiss(t *testing.T) {
 	logs := captureLogs(t)
 	cache := &listingCache{loadErr: errors.New("cache entry is corrupt")}
-	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{{ID: "g", Title: "G"}}}}, cache, time.Hour)
+	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}}}, cache, time.Hour)
 
 	games, err := listings.ObtainPlatformListing(context.Background(), "snes")
 	if err != nil {
 		t.Fatalf("ObtainPlatformListing() error = %v, want the fetched games", err)
 	}
-	if len(games.Games) != 1 || games.Games[0].ID != "g" {
+	if len(games.Games()) != 1 || games.Games()[0].ID() != "g" {
 		t.Fatalf("ObtainPlatformListing() = %+v, want the fetched game", games)
 	}
 	if got := logLines(logs.String(), "cache entry is corrupt"); got != 1 {
@@ -174,11 +174,11 @@ func TestUnusableCacheEntryIsLoggedAndTreatedAsAMiss(t *testing.T) {
 
 func TestMissingCacheEntryIsNotLogged(t *testing.T) {
 	logs := captureLogs(t)
-	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{{ID: "g", Title: "G"}}}}, &listingCache{}, time.Hour)
+	listings := NewListings([]adapter.RomSource{gameSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}}}, &listingCache{}, time.Hour)
 
 	games, err := listings.ObtainPlatformListing(context.Background(), "snes")
 
-	if err != nil || len(games.Games) != 1 {
+	if err != nil || len(games.Games()) != 1 {
 		t.Fatalf("ObtainPlatformListing() = %+v, %v; want the fetched game", games, err)
 	}
 	if strings.Contains(logs.String(), "cache") {
@@ -193,7 +193,7 @@ type resolvingSource struct {
 
 func (resolvingSource) SearchOnly() bool { return true }
 
-func (r resolvingSource) ResolveGame(id string) (rom.Game, bool) { return r.game, id == r.game.ID }
+func (r resolvingSource) ResolveGame(id string) (rom.Game, bool) { return r.game, id == r.game.ID() }
 
 type stubCoverURL struct{}
 
@@ -202,15 +202,15 @@ func (stubCoverURL) CoverURL(platform rom.Platform, title string) string {
 }
 
 func TestGameIsResolvedByItsSourceWithoutAPriorSearch(t *testing.T) {
-	game := rom.Game{ID: "found:1", Platform: "snes", Title: "Found Game"}
+	game := rom.NewGame(rom.WithGameID("found:1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Found Game"))
 	listings := NewListings([]adapter.RomSource{resolvingSource{game: game}}, &memoryCache{}, time.Hour, WithCoverURLResolver(stubCoverURL{}))
 
-	got, ok, err := listings.Game(context.Background(), game.ID)
+	got, ok, err := listings.Game(context.Background(), game.ID())
 
-	if err != nil || !ok || got.ID != game.ID {
+	if err != nil || !ok || got.ID() != game.ID() {
 		t.Fatalf("Game() = %+v, %v, %v", got, ok, err)
 	}
-	if got.Cover == "" {
+	if got.Cover() == "" {
 		t.Errorf("Game() has no cover: %+v", got)
 	}
 	if _, ok, _ := listings.Game(context.Background(), "found:other"); ok {
@@ -281,7 +281,7 @@ func TestAnEmptyListingIsAskedAgainSoonInsteadOfStayingEmptyForTheWholeTTL(t *te
 		if err != nil {
 			t.Fatalf("ObtainPlatformListing() error = %v", err)
 		}
-		return len(page.Games)
+		return len(page.Games())
 	}
 
 	if got := obtain(); got != 0 {
@@ -293,7 +293,7 @@ func TestAnEmptyListingIsAskedAgainSoonInsteadOfStayingEmptyForTheWholeTTL(t *te
 		t.Fatalf("source asked %d times inside the empty TTL, want 1", source.calls)
 	}
 
-	source.games = []rom.Game{{ID: "a", Title: "A"}}
+	source.games = []rom.Game{rom.NewGame(rom.WithGameID("a"), rom.WithGameTitle("A"))}
 	now = now.Add(time.Second)
 	if got := obtain(); got != 1 {
 		t.Fatalf("got %d games once the empty TTL elapsed, want 1", got)
@@ -302,15 +302,15 @@ func TestAnEmptyListingIsAskedAgainSoonInsteadOfStayingEmptyForTheWholeTTL(t *te
 
 func TestAnEmptyListingStoredOnDiskIsNotTrustedForTheWholeTTL(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	cache := &storingCache{ok: true, listing: rom.Listing{Fetched: now.Add(-time.Hour)}}
-	source := &switchableSource{games: []rom.Game{{ID: "a", Title: "A"}}}
+	cache := &storingCache{ok: true, listing: rom.NewListing(now.Add(-time.Hour), nil)}
+	source := &switchableSource{games: []rom.Game{rom.NewGame(rom.WithGameID("a"), rom.WithGameTitle("A"))}}
 	listings := NewListings([]adapter.RomSource{source}, cache, 24*time.Hour, WithClock(func() time.Time { return now }))
 
 	page, err := listings.ObtainPlatformListing(context.Background(), "ps2")
 	if err != nil {
 		t.Fatalf("ObtainPlatformListing() error = %v", err)
 	}
-	if len(page.Games) != 1 || source.calls != 1 {
-		t.Fatalf("games = %d, source calls = %d; want the source asked again for 1 game", len(page.Games), source.calls)
+	if len(page.Games()) != 1 || source.calls != 1 {
+		t.Fatalf("games = %d, source calls = %d; want the source asked again for 1 game", len(page.Games()), source.calls)
 	}
 }

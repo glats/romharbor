@@ -28,7 +28,7 @@ func (s *verifierSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, e
 		return nil, ctx.Err()
 	case <-time.After(s.delay):
 	}
-	return []rom.Game{{ID: "same", Title: s.name}}, s.err
+	return []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGameTitle(s.name))}, s.err
 }
 
 type verifierCache struct{ stores int }
@@ -44,7 +44,7 @@ func TestVerifierPartialPriority(t *testing.T) {
 	l.sources.registry.timeout = 30 * time.Millisecond
 	for range 2 {
 		p, e := l.ObtainPlatformListing(context.Background(), "snes")
-		if e != nil || len(p.Games) != 1 || p.Games[0].Title != "first" || len(p.FailedSources) != 1 || p.FailedSources[0] != "timeout" {
+		if e != nil || len(p.Games()) != 1 || p.Games()[0].Title() != "first" || len(p.FailedSources()) != 1 || p.FailedSources()[0] != "timeout" {
 			t.Fatalf("%+v %v", p, e)
 		}
 	}

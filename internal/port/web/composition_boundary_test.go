@@ -28,17 +28,17 @@ import (
 func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 	ctx := context.Background()
 	cache := romcache.New(t.TempDir())
-	game := rom.Game{
-		ID: "warm", Platform: "snes", Title: "Warm",
-		Files: []rom.File{{Name: "Warm.sfc"}},
-	}
-	require.NoError(t, cache.Store("snes", rom.Listing{
-		Fetched: time.Now(), Games: []rom.Game{game},
-	}))
+	game := rom.NewGame(
+		rom.WithGameID("warm"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle("Warm"),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Warm.sfc"))}),
+	)
+	require.NoError(t, cache.Store("snes", rom.NewListing(time.Now(), []rom.Game{game})))
 	listings := romlistings.NewListings(nil, cache, time.Hour)
 	_, err := listings.ObtainPlatformListing(ctx, "snes")
 	require.NoError(t, err)
-	require.NoError(t, cache.Store("snes", rom.Listing{Fetched: time.Now()}))
+	require.NoError(t, cache.Store("snes", rom.NewListing(time.Now(), nil)))
 	jobs := newJobs(t)
 	downloads := newDownloads(t, nil, jobs, nil)
 	require.NoError(t, downloads.Shutdown(ctx))
@@ -47,7 +47,7 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 		Platform: "snes", Limit: 1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, rom.GamePage{Games: []rom.Game{game}}, games)
+	require.Equal(t, rom.NewGamePage([]rom.Game{game}, nil), games)
 	err = application.Command.StartDownload.Handle(ctx, command.StartDownload{
 		GameID: "warm",
 	})
@@ -59,12 +59,10 @@ func TestSharedCompositionServesUsersAndCachedCatalog(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	cache := romcache.New(root)
-	require.NoError(t, cache.Store("snes", rom.Listing{
-		Fetched: time.Now(),
-		Games: []rom.Game{{
-			ID: "fixture:one", Platform: "snes", Title: "Fixture",
-		}},
-	}))
+	require.NoError(t, cache.Store("snes", rom.NewListing(
+		time.Now(),
+		[]rom.Game{rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Fixture"))},
+	)))
 	repo := appmock.NewUserRepository(t)
 	repo.On("List", ctx).Return([]user.User{}, nil)
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))

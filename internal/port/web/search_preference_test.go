@@ -21,17 +21,24 @@ type platformListings struct {
 func (l platformListings) ObtainPlatformListing(_ context.Context, platform string) (rom.GamePage, error) {
 	var games []rom.Game
 	for _, g := range l.games {
-		if g.Platform == platform {
+		if g.Platform() == platform {
 			games = append(games, g)
 		}
 	}
-	return rom.GamePage{Games: games}, nil
+	return rom.NewGamePage(games, nil), nil
 }
 
 func TestGlobalSearchAppliesTheCompatibilityPreference(t *testing.T) {
 	clean := uiGame("fixture:clean", "Game (USA)")
-	beta := uiGame("fixture:beta", "Game (Beta)")
-	beta.Files = []rom.File{{Name: "Game (Beta).sfc", Size: 2048}}
+	beta := rom.NewGame(
+		rom.WithGameID("fixture:beta"),
+		rom.WithGameSource("fixture"),
+		rom.WithGamePlatform("snes"),
+		rom.WithGameTitle("Game (Beta)"),
+		rom.WithGameRegion("USA"),
+		rom.WithGameSize(2048),
+		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Game (Beta).sfc"), rom.WithFileSize(2048))}),
+	)
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	listings := platformListings{uiListings{games: []rom.Game{clean, beta}}}
 	h := NewHandler(service.NewApp(nil, listings, nil, uiJobs{}), WithLogger(quiet))

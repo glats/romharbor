@@ -62,7 +62,7 @@ func TestArchiveOrgRefusesAnAccessRestrictedItemInsteadOfListingGamesThatCannotB
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"locked"}}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "ps2"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "access-restricted")
@@ -83,11 +83,11 @@ func TestArchiveOrgKeepsTheGamesOfTheItemsThatAnsweredWhenAnotherItemFails(t *te
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"locked", "open", "missing"}}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "ps2"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
 
 	require.NoError(t, err)
 	require.Len(t, games, 1)
-	assert.Equal(t, "Open (USA)", games[0].Title)
+	assert.Equal(t, "Open (USA)", games[0].Title())
 }
 
 func TestArchiveOrgReportsAFailureWhenEveryItemOfThePlatformFails(t *testing.T) {
@@ -96,7 +96,7 @@ func TestArchiveOrgReportsAFailureWhenEveryItemOfThePlatformFails(t *testing.T) 
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"missing-a", "missing-b"}}
 
-	_, err := source.Search(context.Background(), rom.Query{Platform: "ps2"})
+	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
 
 	require.Error(t, err)
 }
@@ -123,21 +123,21 @@ func TestLolRomsListsAPlatformDirectoryWhenNoTextIsGiven(t *testing.T) {
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "lynx"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("lynx")))
 
 	require.NoError(t, err)
 	assert.Equal(t, "/Atari/Lynx/", requested)
 	require.Len(t, games, 2)
-	assert.Equal(t, "lynx", games[0].Platform)
-	assert.Equal(t, "lolroms", games[0].Source)
-	assert.Equal(t, "Klax (USA)", games[0].Title)
-	assert.True(t, games[0].Files[0].Archive)
+	assert.Equal(t, "lynx", games[0].Platform())
+	assert.Equal(t, "lolroms", games[0].Source())
+	assert.Equal(t, "Klax (USA)", games[0].Title())
+	assert.True(t, games[0].Files()[0].Archive())
 }
 
 func TestLolRomsStillRequiresATermForAPlatformItDoesNotBrowse(t *testing.T) {
 	source := NewLolRoms(nil)
 
-	_, err := source.Search(context.Background(), rom.Query{Platform: "snes"})
+	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes")))
 
 	require.Error(t, err)
 }

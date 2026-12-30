@@ -98,12 +98,13 @@ func TestInstallingBothDiscsOfAGameLeavesAPlaylistThatSwapsThem(t *testing.T) {
 			{name: base + ".bin", body: "data " + disc},
 		})
 		srv := serve(t, servedBody(archive))
-		result, err := l.Install(context.Background(), rom.InstallRequest{
-			Platform: psx,
-			File:     rom.File{Name: base + ".zip", Size: int64(len(archive)), URL: srv.URL, Archive: true},
-		}, nil)
+		result, err := l.Install(context.Background(), rom.NewInstallRequest(
+			rom.NewGame(),
+			rom.NewFile(rom.WithFileName(base+".zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+			psx,
+		), nil)
 		require.NoError(t, err)
-		assert.Equal(t, "psx/"+base, result.Path)
+		assert.Equal(t, "psx/"+base, result.Path())
 	}
 
 	assert.Equal(t,

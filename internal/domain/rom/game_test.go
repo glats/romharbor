@@ -6,7 +6,7 @@ import (
 )
 
 func TestPageReturnsTheRequestedSliceOfResults(t *testing.T) {
-	games := []Game{{ID: "1"}, {ID: "2"}, {ID: "3"}}
+	games := []Game{NewGame(WithGameID("1")), NewGame(WithGameID("2")), NewGame(WithGameID("3"))}
 
 	tests := []struct {
 		name   string
@@ -26,7 +26,7 @@ func TestPageReturnsTheRequestedSliceOfResults(t *testing.T) {
 			got := Page(games, tt.offset, tt.limit)
 			ids := make([]string, 0, len(got))
 			for _, game := range got {
-				ids = append(ids, game.ID)
+				ids = append(ids, game.ID())
 			}
 			if !reflect.DeepEqual(ids, tt.want) {
 				t.Errorf("Page(%d, %d) = %v, want %v", tt.offset, tt.limit, ids, tt.want)

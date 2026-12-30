@@ -20,11 +20,11 @@ func TestVerifierArchiveContracts(t *testing.T) {
 			a := zipArchive(t, []zipEntry{{name: "Game.sfc", body: "rom"}})
 			s := serve(t, servedBody(a))
 			l, _ := newLibrary(t)
-			r, e := l.Install(context.Background(), rom.InstallRequest{Platform: tc.platform, File: rom.File{Name: "Game." + tc.ext, URL: s.URL}}, nil)
+			r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game."+tc.ext), rom.WithFileURL(s.URL)), tc.platform), nil)
 			if e != nil {
 				t.Fatal(e)
 			}
-			got, _ := os.ReadFile(l.abs(r.Path))
+			got, _ := os.ReadFile(l.abs(r.Path()))
 			if tc.want == "rom" && string(got) != "rom" || tc.want == "archive" && string(got) != string(a) {
 				t.Fatal("wrong bytes")
 			}
@@ -37,7 +37,7 @@ func TestVerifierChecksumCancel(t *testing.T) {
 	_ = os.WriteFile(p, []byte("abc"), 0o600)
 	ctx, c := context.WithCancel(context.Background())
 	c()
-	if e := newChecksums(rom.File{MD5: "bad"}).hashFile(ctx, p); !errors.Is(e, context.Canceled) {
+	if e := newChecksums(rom.NewFile(rom.WithFileMD5("bad"))).hashFile(ctx, p); !errors.Is(e, context.Canceled) {
 		t.Fatal(e)
 	}
 }

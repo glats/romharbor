@@ -157,8 +157,8 @@ func (s *sizeValue) UnmarshalJSON(data []byte) error {
 
 // Search returns the games of the curated sets that match the query.
 func (a *ArchiveOrg) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
-	platforms := []string{q.Platform}
-	if q.Platform == "" {
+	platforms := []string{q.Platform()}
+	if q.Platform() == "" {
 		platforms = a.Platforms()
 	}
 
@@ -185,9 +185,9 @@ func (a *ArchiveOrg) Search(ctx context.Context, q rom.Query) ([]rom.Game, error
 		}
 	}
 
-	games = rom.FilterByTitle(games, q.Text)
+	games = rom.FilterByTitle(games, q.Text())
 	rom.SortByTitle(games)
-	return rom.Page(games, q.Offset, q.Limit), nil
+	return rom.Page(games, q.Offset(), q.Limit()), nil
 }
 
 func (a *ArchiveOrg) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
@@ -244,23 +244,23 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 			continue
 		}
 		title := rom.CleanTitle(name)
-		games = append(games, rom.Game{
-			ID:       "archive.org:" + item + "/" + f.Name,
-			Source:   "archive.org",
-			Platform: slug,
-			Title:    title,
-			Region:   rom.RegionOf(title),
-			Size:     int64(size),
-			PageURL:  a.BaseURL + "/details/" + item,
-			Files: []rom.File{{
-				Name:    f.Name,
-				Size:    int64(size),
-				MD5:     f.Md5,
-				SHA1:    f.Sha1,
-				URL:     a.BaseURL + "/download/" + item + "/" + url.PathEscape(f.Name),
-				Archive: rom.IsArchive(name),
-			}},
-		})
+		games = append(games, rom.NewGame(
+			rom.WithGameID("archive.org:"+item+"/"+f.Name),
+			rom.WithGameSource("archive.org"),
+			rom.WithGamePlatform(slug),
+			rom.WithGameTitle(title),
+			rom.WithGameRegion(rom.RegionOf(title)),
+			rom.WithGameSize(int64(size)),
+			rom.WithGamePageURL(a.BaseURL+"/details/"+item),
+			rom.WithGameFiles([]rom.File{rom.NewFile(
+				rom.WithFileName(f.Name),
+				rom.WithFileSize(int64(size)),
+				rom.WithFileMD5(f.Md5),
+				rom.WithFileSHA1(f.Sha1),
+				rom.WithFileURL(a.BaseURL+"/download/"+item+"/"+url.PathEscape(f.Name)),
+				rom.WithFileArchive(rom.IsArchive(name)),
+			)}),
+		))
 	}
 	return games, nil
 }

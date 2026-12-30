@@ -15,7 +15,7 @@ func TestVerifierSetInputs(t *testing.T) {
 			a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"" + ref + "\" BINARY\n"}, {name: "one.bin", body: "track"}})
 			s := serve(t, servedBody(a))
 			l, _ := newLibrary(t)
-			_, e := l.Install(context.Background(), rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"})), File: rom.File{Name: "Game.zip", URL: s.URL}}, nil)
+			_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 			if e == nil {
 				t.Fatal("unsafe reference accepted")
 			}
@@ -41,19 +41,19 @@ func TestVerifierSetInputs(t *testing.T) {
 			}
 			s := serve(t, servedBody(a))
 			l, _ := newLibrary(t)
-			req := rom.InstallRequest{Platform: rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".gdi", ".m3u", ".bin"})), File: rom.File{Name: "Game." + ext, URL: s.URL}}
+			req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game."+ext), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".gdi", ".m3u", ".bin"})))
 			r, e := l.Install(context.Background(), req, nil)
 			if e != nil {
 				t.Fatal(e)
 			}
 			for _, entry := range entries {
-				got, e := os.ReadFile(filepath.Join(l.abs(r.Path), entry.name))
+				got, e := os.ReadFile(filepath.Join(l.abs(r.Path()), entry.name))
 				if e != nil || string(got) != entry.body {
 					t.Fatalf("%s %q %v", entry.name, got, e)
 				}
 			}
 			r, e = l.Install(context.Background(), req, nil)
-			if e != nil || !r.Skipped {
+			if e != nil || !r.Skipped() {
 				t.Fatalf("skip %+v %v", r, e)
 			}
 		})

@@ -31,14 +31,14 @@ func TestVerifierSourceErrors(t *testing.T) {
 				a := NewArchiveOrg(s.Client())
 				a.BaseURL = s.URL
 				a.Sets = map[string][]string{"nes": {"fixture"}}
-				g, e := a.Search(context.Background(), rom.Query{Platform: "nes"})
-				if e != nil || len(g) != 1 || g[0].Size != 12 {
+				g, e := a.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+				if e != nil || len(g) != 1 || g[0].Size() != 12 {
 					t.Fatalf("%+v %v", g, e)
 				}
 			} else {
 				a := NewLolRoms(s.Client())
 				a.BaseURL = s.URL
-				_, e := a.Search(context.Background(), rom.Query{Platform: "nes", Text: "bad"})
+				_, e := a.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"), rom.WithQueryText("bad")))
 				if e == nil {
 					t.Fatal("invalid response accepted")
 				}

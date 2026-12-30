@@ -13,11 +13,11 @@ import (
 )
 
 func TestObtainGameFindsListedGamesOnly(t *testing.T) {
-	handler := NewObtainGameHandler(newListings(rom.Game{ID: "1", Platform: "snes", Title: "Zelda"}), metric.NoOp{})
+	handler := NewObtainGameHandler(newListings(rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda"))), metric.NoOp{})
 
 	game, err := handler.Handle(context.Background(), ObtainGame{ID: "1"})
 	require.NoError(t, err)
-	assert.Equal(t, "Zelda", game.Title)
+	assert.Equal(t, "Zelda", game.Title())
 
 	_, err = handler.Handle(context.Background(), ObtainGame{ID: "missing"})
 	assert.ErrorIs(t, err, rom.ErrGameNotFound)

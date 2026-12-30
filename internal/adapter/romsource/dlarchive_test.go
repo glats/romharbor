@@ -48,7 +48,7 @@ func TestDlArchiveSearch(t *testing.T) {
 	source := NewDlArchive(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "snes"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -56,16 +56,16 @@ func TestDlArchiveSearch(t *testing.T) {
 		t.Fatalf("got %d games, want 1: %+v", len(games), games)
 	}
 	game := games[0]
-	if game.Title != "Super Mario World (U) [!]" {
-		t.Errorf("title = %q", game.Title)
+	if game.Title() != "Super Mario World (U) [!]" {
+		t.Errorf("title = %q", game.Title())
 	}
-	if game.Platform != "snes" {
-		t.Errorf("platform = %q", game.Platform)
+	if game.Platform() != "snes" {
+		t.Errorf("platform = %q", game.Platform())
 	}
-	if game.Files[0].URL != "https://example.invalid/smw.zip" {
-		t.Errorf("url = %q", game.Files[0].URL)
+	if game.Files()[0].URL() != "https://example.invalid/smw.zip" {
+		t.Errorf("url = %q", game.Files()[0].URL())
 	}
-	if !game.Files[0].Archive {
+	if !game.Files()[0].Archive() {
 		t.Error("zip must be marked as archive")
 	}
 }
@@ -85,7 +85,7 @@ func TestDlArchiveRefusedPageIsAnErrorAndIsNeverCached(t *testing.T) {
 	source.BaseURL = server.URL
 
 	for range 2 {
-		games, err := source.Search(context.Background(), rom.Query{Platform: "nes"})
+		games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 		if err == nil {
 			t.Fatalf("Search() = %+v, want the refusal of the provider", games)
 		}
@@ -125,7 +125,7 @@ func TestDlArchiveConcurrentSearchesShareOneIndexFetch(t *testing.T) {
 			defer wg.Done()
 			ready.Done()
 			<-start
-			games[i], errs[i] = source.Search(context.Background(), rom.Query{Platform: "nes"})
+			games[i], errs[i] = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 		}()
 	}
 	ready.Wait()
@@ -139,7 +139,7 @@ func TestDlArchiveConcurrentSearchesShareOneIndexFetch(t *testing.T) {
 		if errs[i] != nil {
 			t.Fatalf("caller %d error = %v", i, errs[i])
 		}
-		if len(games[i]) != 1 || games[i][0].ID != "dlarchive:a1" {
+		if len(games[i]) != 1 || games[i][0].ID() != "dlarchive:a1" {
 			t.Fatalf("caller %d = %+v, want the shared index", i, games[i])
 		}
 	}
@@ -169,7 +169,7 @@ func TestDlArchiveConcurrentSearchesShareOneFailedFetch(t *testing.T) {
 			defer wg.Done()
 			ready.Done()
 			<-start
-			_, errs[i] = source.Search(context.Background(), rom.Query{Platform: "nes"})
+			_, errs[i] = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 		}()
 	}
 	ready.Wait()
@@ -207,7 +207,7 @@ func TestDlArchiveCallerWithACancelledContextDoesNotWaitForTheFetch(t *testing.T
 	fetching := make(chan struct{})
 	go func() {
 		defer close(fetching)
-		_, _ = source.Search(context.Background(), rom.Query{Platform: "nes"})
+		_, _ = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 	}()
 	<-arrived
 
@@ -215,7 +215,7 @@ func TestDlArchiveCallerWithACancelledContextDoesNotWaitForTheFetch(t *testing.T
 	cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := source.Search(ctx, rom.Query{Platform: "nes"})
+		_, err := source.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
 		done <- err
 	}()
 	select {
@@ -243,7 +243,7 @@ func TestDlArchiveEmptyIndexIsNeverCached(t *testing.T) {
 	source.BaseURL = server.URL
 
 	for range 2 {
-		games, err := source.Search(context.Background(), rom.Query{Platform: "nes"})
+		games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 		if err != nil {
 			t.Fatalf("Search() error = %v", err)
 		}
@@ -266,7 +266,7 @@ func TestDlArchiveCancelledCallerNeverReachesTheProvider(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := source.Search(ctx, rom.Query{Platform: "nes"})
+	_, err := source.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Search() error = %v, want the cancelled context", err)
@@ -290,15 +290,15 @@ func TestDlArchiveCancelledCallerDoesNotStopTheOthers(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := source.Search(cancelled, rom.Query{Platform: "nes"}); !errors.Is(err, context.Canceled) {
+	if _, err := source.Search(cancelled, rom.NewQuery(rom.WithQueryPlatform("nes"))); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Search() error = %v, want the cancelled context", err)
 	}
 
-	games, err := source.Search(context.Background(), rom.Query{Platform: "nes"})
+	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("Search() error = %v, want the index of the live caller", err)
 	}
-	if len(games) != 1 || games[0].ID != "dlarchive:a1" {
+	if len(games) != 1 || games[0].ID() != "dlarchive:a1" {
 		t.Fatalf("Search() = %+v, want the index of the live caller", games)
 	}
 	if got := requests.Load(); got != 1 {

@@ -124,13 +124,13 @@ func newCatalogFileResponses(files []rom.File) []catalogFileResponse {
 	out := make([]catalogFileResponse, 0, len(files))
 	for _, f := range files {
 		out = append(out, catalogFileResponse{
-			Name:    f.Name,
-			Size:    f.Size,
-			MD5:     f.MD5,
-			SHA1:    f.SHA1,
-			SHA256:  f.SHA256,
-			URL:     f.URL,
-			Archive: f.Archive,
+			Name:    f.Name(),
+			Size:    f.Size(),
+			MD5:     f.MD5(),
+			SHA1:    f.SHA1(),
+			SHA256:  f.SHA256(),
+			URL:     f.URL(),
+			Archive: f.Archive(),
 		})
 	}
 	return out
@@ -138,16 +138,16 @@ func newCatalogFileResponses(files []rom.File) []catalogFileResponse {
 
 func newCatalogGameResponse(g rom.Game) catalogGameResponse {
 	return catalogGameResponse{
-		ID:          g.ID,
-		Source:      g.Source,
-		Platform:    g.Platform,
-		Title:       g.Title,
-		Region:      g.Region,
-		Size:        g.Size,
-		Cover:       g.Cover,
-		Screenshots: g.Screenshots,
-		PageURL:     g.PageURL,
-		Files:       newCatalogFileResponses(g.Files),
+		ID:          g.ID(),
+		Source:      g.Source(),
+		Platform:    g.Platform(),
+		Title:       g.Title(),
+		Region:      g.Region(),
+		Size:        g.Size(),
+		Cover:       g.Cover(),
+		Screenshots: g.Screenshots(),
+		PageURL:     g.PageURL(),
+		Files:       newCatalogFileResponses(g.Files()),
 	}
 }
 
@@ -196,16 +196,16 @@ type gameReadinessResponse struct {
 
 func newJobResponse(j rom.Job) jobResponse {
 	return jobResponse{
-		ID:         j.ID,
-		GameID:     j.GameID,
-		Title:      j.Title,
-		Status:     j.Status,
-		Downloaded: j.Downloaded,
-		Total:      j.Total,
-		Error:      j.Error,
-		Path:       j.Path,
-		Started:    j.Started,
-		Finished:   j.Finished,
+		ID:         j.ID(),
+		GameID:     j.GameID(),
+		Title:      j.Title(),
+		Status:     j.Status(),
+		Downloaded: j.Downloaded(),
+		Total:      j.Total(),
+		Error:      j.ErrorMessage(),
+		Path:       j.Path(),
+		Started:    j.Started(),
+		Finished:   j.Finished(),
 	}
 }
 
@@ -333,9 +333,10 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		h.catalogFail(w, r, err, http.StatusBadGateway, catalogPageData{Title: platform.Name(), Platform: &platform})
 		return
 	}
-	hasNext := len(games.Games) > limit
+	gamesList := games.Games()
+	hasNext := len(gamesList) > limit
 	if hasNext {
-		games.Games = games.Games[:limit]
+		gamesList = gamesList[:limit]
 	}
 	jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
 	if err != nil {
@@ -346,10 +347,10 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		Title:         platform.Name(),
 		Platform:      &platform,
 		Listing:       true,
-		Games:         newGameViews(games.Games),
-		FailedSources: games.FailedSources,
+		Games:         newGameViews(gamesList),
+		FailedSources: games.FailedSources(),
 		Query:         text,
-		Total:         len(games.Games),
+		Total:         len(gamesList),
 		Jobs:          newJobViews(jobs),
 		ActiveJobs:    activeJobs(jobs),
 		Destination:   destination,
@@ -377,15 +378,15 @@ func (h *Handler) catalogGame(w http.ResponseWriter, r *http.Request) {
 		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: "Game"})
 		return
 	}
-	platform, found := rom.PlatformBySlug(game.Platform)
+	platform, found := rom.PlatformBySlug(game.Platform())
 	destination, err := platform.Destination()
 	if err != nil {
-		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: game.Title})
+		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: game.Title()})
 		return
 	}
 	jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
 	if err != nil {
-		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: game.Title})
+		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: game.Title()})
 		return
 	}
 	var platformView *rom.Platform
@@ -394,7 +395,7 @@ func (h *Handler) catalogGame(w http.ResponseWriter, r *http.Request) {
 	}
 	view := newGameView(game)
 	h.catalogRender(w, http.StatusOK, catalogPageData{
-		Title:       game.Title,
+		Title:       game.Title(),
 		Platform:    platformView,
 		Game:        &view,
 		Jobs:        newJobViews(jobs),
@@ -455,7 +456,7 @@ func (h *Handler) catalogAPIGames(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusBadGateway, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: newCatalogGameResponses(games.Games), FailedSources: games.FailedSources})
+	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: newCatalogGameResponses(games.Games()), FailedSources: games.FailedSources()})
 }
 
 func (h *Handler) catalogAPIGame(w http.ResponseWriter, r *http.Request) {
@@ -571,10 +572,10 @@ func latestJobForGame(jobs []rom.Job, gameID string) (rom.Job, bool) {
 	var latest rom.Job
 	found := false
 	for _, j := range jobs {
-		if j.GameID != gameID {
+		if j.GameID() != gameID {
 			continue
 		}
-		if !found || jobNumber(j.ID) > jobNumber(latest.ID) {
+		if !found || jobNumber(j.ID()) > jobNumber(latest.ID()) {
 			latest = j
 			found = true
 		}
@@ -686,22 +687,22 @@ func compatibilityLabel(compatible *bool) string {
 func newGameView(g rom.Game) gameView {
 	var labels []string
 	var compatible *bool
-	if platform, ok := rom.PlatformBySlug(g.Platform); ok {
+	if platform, ok := rom.PlatformBySlug(g.Platform()); ok {
 		result := rom.KnulliCompatibility(g, platform)
 		labels, compatible = result.Labels(), new(result.Compatible())
 	}
 	return gameView{
 		Labels:     labels,
 		Compatible: compatible,
-		ID:         g.ID,
-		Title:      g.Title,
-		Region:     g.Region,
-		Size:       g.Size,
+		ID:         g.ID(),
+		Title:      g.Title(),
+		Region:     g.Region(),
+		Size:       g.Size(),
 		Cover:      coverURL(g),
-		Source:     g.Source,
-		Platform:   g.Platform,
-		PageURL:    g.PageURL,
-		Files:      g.Files,
+		Source:     g.Source(),
+		Platform:   g.Platform(),
+		PageURL:    g.PageURL(),
+		Files:      g.Files(),
 	}
 }
 
@@ -717,15 +718,15 @@ func newGameViews(games []rom.Game) []gameView {
 // newJobView turns a download job into the view the panel renders.
 func newJobView(j rom.Job) jobView {
 	return jobView{
-		ID:         j.ID,
-		Title:      j.Title,
-		Status:     j.Status,
-		Platform:   jobPlatform(j.Path),
-		Downloaded: j.Downloaded,
-		Total:      j.Total,
+		ID:         j.ID(),
+		Title:      j.Title(),
+		Status:     j.Status(),
+		Platform:   jobPlatform(j.Path()),
+		Downloaded: j.Downloaded(),
+		Total:      j.Total(),
 		Percent:    jobPercent(j),
-		Error:      j.Error,
-		Path:       j.Path,
+		Error:      j.ErrorMessage(),
+		Path:       j.Path(),
 	}
 }
 
@@ -746,7 +747,7 @@ func newJobViews(jobs []rom.Job) []jobView {
 func activeJobs(jobs []rom.Job) int {
 	count := 0
 	for _, j := range jobs {
-		if j.Status == rom.JobQueued || j.Status == rom.JobRunning {
+		if j.Status() == rom.JobQueued || j.Status() == rom.JobRunning {
 			count++
 		}
 	}
@@ -765,13 +766,13 @@ func jobPlatform(path string) string {
 
 // jobPercent reports how much of a download is done, in percent.
 func jobPercent(j rom.Job) int {
-	if j.Status == rom.JobDone {
+	if j.Status() == rom.JobDone {
 		return 100
 	}
-	if j.Total <= 0 {
+	if j.Total() <= 0 {
 		return 0
 	}
-	percent := int(math.Round(float64(j.Downloaded) / float64(j.Total) * 100))
+	percent := int(math.Round(float64(j.Downloaded()) / float64(j.Total()) * 100))
 	if percent < 0 {
 		return 0
 	}
@@ -805,10 +806,10 @@ func decodeID(encoded string) (string, error) {
 const maxCoverTitleBytes = 300
 
 func coverURL(g rom.Game) string {
-	if g.Cover == "" || g.Platform == "" || g.Title == "" {
+	if g.Cover() == "" || g.Platform() == "" || g.Title() == "" {
 		return ""
 	}
-	return "/cover?" + url.Values{"platform": {g.Platform}, "title": {g.Title}}.Encode()
+	return "/cover?" + url.Values{"platform": {g.Platform()}, "title": {g.Title()}}.Encode()
 }
 
 func (h *Handler) catalogCover(w http.ResponseWriter, r *http.Request) {

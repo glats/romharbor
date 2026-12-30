@@ -47,7 +47,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		other.Add(1)
 		t.Logf("unexpected error: %v", err)
 	}
-	held := rom.JobLease{JobID: "1", Until: time.Now()}
+	held := rom.NewJobLease("1", time.Now())
 	deadline := time.Now().Add(1500 * time.Millisecond)
 	var wg sync.WaitGroup
 	run := func(workers int, work func(i int)) {
@@ -64,7 +64,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		claim, ok, err := store.Claim(ctx, time.Minute)
 		check(err)
 		if ok {
-			check(store.Complete(ctx, claim.Lease, rom.InstallResult{Path: "/x", Size: 1}))
+			check(store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
 		}
 	})
 	run(2, func(i int) { _, err := store.Enqueue(ctx, installRequest(fmt.Sprintf("n%d", i))); check(err) })

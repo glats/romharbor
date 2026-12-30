@@ -8,7 +8,7 @@ import (
 func variantTitles(games []Game) []string {
 	out := make([]string, 0, len(games))
 	for _, g := range games {
-		out = append(out, g.Title)
+		out = append(out, g.Title())
 	}
 	return out
 }
@@ -24,65 +24,65 @@ func TestPreferCompatibleKeepsTheBestVariantOfEveryTitle(t *testing.T) {
 		{
 			name: "the united states release wins over the japanese and the european one",
 			games: []Game{
-				{Title: "Super Mario 64 (Japan) (Rev A)"},
-				{Title: "Super Mario 64 (Europe)"},
-				{Title: "Super Mario 64 (USA)"},
+				NewGame(WithGameTitle("Super Mario 64 (Japan) (Rev A)")),
+				NewGame(WithGameTitle("Super Mario 64 (Europe)")),
+				NewGame(WithGameTitle("Super Mario 64 (USA)")),
 			},
 			want: []string{"Super Mario 64 (USA)"},
 		},
 		{
 			name: "the world release wins over the european one",
 			games: []Game{
-				{Title: "Game (Europe)"},
-				{Title: "Game (World)"},
+				NewGame(WithGameTitle("Game (Europe)")),
+				NewGame(WithGameTitle("Game (World)")),
 			},
 			want: []string{"Game (World)"},
 		},
 		{
 			name: "the clean release wins over the translation",
 			games: []Game{
-				{Title: "Game (USA) [T+Spa1.0_Trans]"},
-				{Title: "Game (USA)"},
+				NewGame(WithGameTitle("Game (USA) [T+Spa1.0_Trans]")),
+				NewGame(WithGameTitle("Game (USA)")),
 			},
 			want: []string{"Game (USA)"},
 		},
 		{
 			name: "a pal release wins over a translation of the united states release",
 			games: []Game{
-				{Title: "Game (USA) [T+Spa1.0_Trans]"},
-				{Title: "Game (Europe)"},
+				NewGame(WithGameTitle("Game (USA) [T+Spa1.0_Trans]")),
+				NewGame(WithGameTitle("Game (Europe)")),
 			},
 			want: []string{"Game (Europe)"},
 		},
 		{
 			name: "the verified dump wins over the plain one",
 			games: []Game{
-				{Title: "Game (USA)"},
-				{Title: "Game (USA) [!]"},
+				NewGame(WithGameTitle("Game (USA)")),
+				NewGame(WithGameTitle("Game (USA) [!]")),
 			},
 			want: []string{"Game (USA) [!]"},
 		},
 		{
 			name: "a different title is kept apart",
 			games: []Game{
-				{Title: "Game (USA)"},
-				{Title: "Other Game (USA)"},
+				NewGame(WithGameTitle("Game (USA)")),
+				NewGame(WithGameTitle("Other Game (USA)")),
 			},
 			want: []string{"Game (USA)", "Other Game (USA)"},
 		},
 		{
 			name: "the discs of a multi disc title are kept apart",
 			games: []Game{
-				{Title: "Final Fantasy IX (USA) (Disc 1)"},
-				{Title: "Final Fantasy IX (USA) (Disc 2)"},
+				NewGame(WithGameTitle("Final Fantasy IX (USA) (Disc 1)")),
+				NewGame(WithGameTitle("Final Fantasy IX (USA) (Disc 2)")),
 			},
 			want: []string{"Final Fantasy IX (USA) (Disc 1)", "Final Fantasy IX (USA) (Disc 2)"},
 		},
 		{
 			name: "every variant is kept when none of them is compatible",
 			games: []Game{
-				{Title: "Game (USA) (Beta)"},
-				{Title: "Game (USA) (Proto)"},
+				NewGame(WithGameTitle("Game (USA) (Beta)")),
+				NewGame(WithGameTitle("Game (USA) (Proto)")),
 			},
 			want: []string{"Game (USA) (Beta)", "Game (USA) (Proto)"},
 		},
@@ -106,9 +106,9 @@ func TestPreferCompatibleKeepsTheBestVariantOfEveryTitle(t *testing.T) {
 func TestPreferCompatibleKeepsTheOrderOfTheListing(t *testing.T) {
 	snes := platformOf(t, "snes")
 	games := []Game{
-		{Title: "Zelda (USA)"},
-		{Title: "Mario (USA)"},
-		{Title: "Mario (Europe)"},
+		NewGame(WithGameTitle("Zelda (USA)")),
+		NewGame(WithGameTitle("Mario (USA)")),
+		NewGame(WithGameTitle("Mario (Europe)")),
 	}
 
 	got := PreferCompatible(games, snes)
@@ -122,8 +122,8 @@ func TestPreferCompatibleKeepsTheOrderOfTheListing(t *testing.T) {
 func TestPreferCompatibleDoesNotModifyItsInput(t *testing.T) {
 	snes := platformOf(t, "snes")
 	games := []Game{
-		{Title: "Mario (Europe)"},
-		{Title: "Mario (USA)"},
+		NewGame(WithGameTitle("Mario (Europe)")),
+		NewGame(WithGameTitle("Mario (USA)")),
 	}
 
 	_ = PreferCompatible(games, snes)

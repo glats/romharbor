@@ -21,8 +21,8 @@ func (r *recordingMetrics) Inc(key string, _ int) {
 
 func TestListPlatformsCountsEachPlatformListing(t *testing.T) {
 	platforms, err := NewListPlatformsHandler(newListings(
-		rom.Game{ID: "1", Platform: "snes", Title: "Zelda"},
-		rom.Game{ID: "2", Platform: "snes", Title: "Mario"},
+		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
+		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario")),
 	), metric.NoOp{}).Handle(context.Background(), ListPlatforms{})
 
 	require.NoError(t, err)
@@ -36,8 +36,8 @@ func TestListPlatformsCountsEachPlatformListing(t *testing.T) {
 
 func TestCatalogQueriesReportDecoratorMetrics(t *testing.T) {
 	ctx := context.Background()
-	listings := newListings(rom.Game{ID: "1", Platform: "snes", Title: "Zelda"})
-	jobs := fakeJobs{jobs: []rom.Job{{ID: "1"}}}
+	listings := newListings(rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")))
+	jobs := fakeJobs{jobs: []rom.Job{rom.NewJob(rom.WithJobID("1"))}}
 	metrics := &recordingMetrics{}
 
 	calls := map[string]func() error{

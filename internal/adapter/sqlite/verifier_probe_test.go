@@ -27,18 +27,18 @@ func TestVerifierQueueRace(t *testing.T) {
 			case 1:
 				_, _, _ = s.Claim(ctx, time.Second)
 			case 2:
-				_, _ = s.Heartbeat(ctx, claim.Lease, 1, 2, time.Second)
+				_, _ = s.Heartbeat(ctx, claim.Lease(), 1, 2, time.Second)
 			case 3:
-				_ = s.Complete(ctx, claim.Lease, rom.InstallResult{Path: "done"})
+				_ = s.Complete(ctx, claim.Lease(), rom.NewInstallResult("done", 0, false, false))
 			case 4:
-				_ = s.Fail(ctx, claim.Lease, errors.New("failed"))
+				_ = s.Fail(ctx, claim.Lease(), errors.New("failed"))
 			}
 		}(i)
 	}
 	wg.Wait()
-	got, ok, e := s.Get(ctx, j.ID)
+	got, ok, e := s.Get(ctx, j.ID())
 	if !ok || e != nil {
 		t.Fatal(e)
 	}
-	t.Logf("final status %s", got.Status)
+	t.Logf("final status %s", got.Status())
 }

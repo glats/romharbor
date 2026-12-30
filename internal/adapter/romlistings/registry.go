@@ -55,19 +55,19 @@ func (r *registry) search(ctx context.Context, q rom.Query) (rom.GamePage, error
 	}
 	wg.Wait()
 
-	page := rom.GamePage{}
+	var failedSources []string
 	var lists [][]rom.Game
 	var errs []error
 	for _, result := range results {
 		if result.err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", result.name, result.err))
-			page.FailedSources = append(page.FailedSources, result.name)
+			failedSources = append(failedSources, result.name)
 			r.logger.Error("source search failed", "source", result.name, "error", result.err)
 			continue
 		}
 		lists = append(lists, result.games)
 	}
-	page.Games = rom.MergeGames(lists...)
+	page := rom.NewGamePage(rom.MergeGames(lists...), failedSources)
 	if len(queried) > 0 && len(errs) == len(queried) {
 		return page, errs[0]
 	}
@@ -78,7 +78,7 @@ func (r *registry) search(ctx context.Context, q rom.Query) (rom.GamePage, error
 func (r *registry) queried(q rom.Query) []adapter.RomSource {
 	var out []adapter.RomSource
 	for _, s := range r.sources {
-		if !serves(s, q.Platform) {
+		if !serves(s, q.Platform()) {
 			continue
 		}
 		if !asked(s, q) {
@@ -95,13 +95,13 @@ func (r *registry) queried(q rom.Query) []adapter.RomSource {
 func asked(s adapter.RomSource, q rom.Query) bool {
 	searchOnly, ok := s.(adapter.RomSearchOnlySource)
 	if !ok || !searchOnly.SearchOnly() {
-		return q.Text == ""
+		return q.Text() == ""
 	}
-	if q.Text != "" {
+	if q.Text() != "" {
 		return true
 	}
 	lister, ok := s.(adapter.RomPlatformLister)
-	return ok && lister.Lists(q.Platform)
+	return ok && lister.Lists(q.Platform())
 }
 
 func serves(s adapter.RomSource, platform string) bool {

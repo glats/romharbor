@@ -26,7 +26,7 @@ func (p InstallPlan) Archive() bool  { return p.archive }
 func (p InstallPlan) Size() int64    { return p.size }
 
 func (p Platform) PlanInstall(file File) (InstallPlan, error) {
-	base, ext, err := SplitFileName(file.Name)
+	base, ext, err := SplitFileName(file.name)
 	if err != nil {
 		return InstallPlan{}, err
 	}
@@ -34,17 +34,17 @@ func (p Platform) PlanInstall(file File) (InstallPlan, error) {
 	if err != nil {
 		return InstallPlan{}, permanent(err)
 	}
-	plan := InstallPlan{folder: folder, base: base, ext: ext, size: file.Size}
+	plan := InstallPlan{folder: folder, base: base, ext: ext, size: file.size}
 	switch {
 	case ArchiveExtension(ext):
 		plan.archive = !AcceptsExtension(p.extensions, ext)
 		return plan, nil
-	case file.Archive:
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: unsupported archive format for %s", file.Name))
+	case file.archive:
+		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: unsupported archive format for %s", file.name))
 	case ext == "":
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s has no extension to install under", file.Name))
+		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s has no extension to install under", file.name))
 	case !AcceptsExtension(p.extensions, ext):
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s is not a ROM for the %s library", file.Name, folder))
+		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s is not a ROM for the %s library", file.name, folder))
 	}
 	return plan, nil
 }
