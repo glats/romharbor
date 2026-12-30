@@ -537,7 +537,7 @@ func (h *Handler) catalogAPIDownload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid request body"})
 		return
 	}
-	job, err := h.app.Command.StartDownload.Handle(r.Context(), command.StartDownload{
+	err := h.app.Command.StartDownload.Handle(r.Context(), command.StartDownload{
 		GameID: body.ID,
 	})
 	switch {
@@ -552,8 +552,33 @@ func (h *Handler) catalogAPIDownload(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.failJSON(w, r, http.StatusInternalServerError, err)
 	default:
+		jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
+		if err != nil {
+			h.failJSON(w, r, http.StatusInternalServerError, err)
+			return
+		}
+		job, ok := latestJobForGame(jobs, body.ID)
+		if !ok {
+			h.failJSON(w, r, http.StatusInternalServerError, rom.ErrJobNotFound)
+			return
+		}
 		writeJSON(w, http.StatusAccepted, newJobResponse(job))
 	}
+}
+
+func latestJobForGame(jobs []rom.Job, gameID string) (rom.Job, bool) {
+	var latest rom.Job
+	found := false
+	for _, j := range jobs {
+		if j.GameID != gameID {
+			continue
+		}
+		if !found || jobNumber(j.ID) > jobNumber(latest.ID) {
+			latest = j
+			found = true
+		}
+	}
+	return latest, found
 }
 
 func (h *Handler) catalogFail(w http.ResponseWriter, r *http.Request, err error, status int, data catalogPageData) {

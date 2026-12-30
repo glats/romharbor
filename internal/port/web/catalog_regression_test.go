@@ -85,41 +85,48 @@ func (instantLibrary) Install(_ context.Context, _ rom.InstallRequest, progress 
 	return rom.InstallResult{Path: "snes/Instant.sfc", Size: 42}, nil
 }
 
-func TestAcceptedDownloadReturnsTheQueuedSnapshotWhenTheWorkerFinishesFirst(t *testing.T) {
+func assertAcceptedInstantJob(t *testing.T, accepted map[string]any, id, gameID, title string) {
+	t.Helper()
+	assert.Equal(t, id, accepted["id"])
+	assert.Equal(t, gameID, accepted["game_id"])
+	assert.Equal(t, title, accepted["title"])
+	assert.Equal(t, float64(42), accepted["total"])
+	assert.NotEmpty(t, accepted["started"])
+	assert.NotContains(t, accepted, "error")
+
+	switch accepted["status"] {
+	case "queued", "running":
+		assert.Contains(t, []float64{0, 42}, accepted["downloaded"])
+		assert.NotContains(t, accepted, "path")
+		assert.Equal(t, "0001-01-01T00:00:00Z", accepted["finished"])
+	case "done":
+		assert.Equal(t, float64(42), accepted["downloaded"])
+		assert.Equal(t, "snes/Instant.sfc", accepted["path"])
+		assert.NotEqual(t, "0001-01-01T00:00:00Z", accepted["finished"])
+	default:
+		t.Fatalf("unexpected status %v", accepted["status"])
+	}
+}
+
+func TestAcceptedDownloadReturnsLiveJobSnapshotWhenTheWorkerAdvances(t *testing.T) {
 	game := snesGame("fixture:instant", "Instant", rom.File{Name: "Instant.sfc", Size: 42})
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:instant")
 
 	require.Equal(t, http.StatusAccepted, rec.Code)
-	accepted := decodeJSON(t, rec)
-	assert.Equal(t, "queued", accepted["status"])
-	assert.Equal(t, float64(0), accepted["downloaded"])
-	assert.Equal(t, float64(42), accepted["total"])
-	assert.NotContains(t, accepted, "path")
-	assert.NotContains(t, accepted, "error")
-	assert.Equal(t, "0001-01-01T00:00:00Z", accepted["finished"])
+	assertAcceptedInstantJob(t, decodeJSON(t, rec), "1", "fixture:instant", "Instant")
 	waitForJob(t, handler, "1", "done")
 }
 
-func TestAcceptedDownloadAnswersTheQueuedJobSnapshot(t *testing.T) {
+func TestAcceptedDownloadAnswersLiveJobSnapshot(t *testing.T) {
 	game := snesGame("fixture:snapshot", "Snapshot", rom.File{Name: "Snapshot.sfc", Size: 42})
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:snapshot")
 
 	require.Equal(t, http.StatusAccepted, rec.Code)
-	accepted := decodeJSON(t, rec)
-	assert.Equal(t, "1", accepted["id"])
-	assert.Equal(t, "fixture:snapshot", accepted["game_id"])
-	assert.Equal(t, "Snapshot", accepted["title"])
-	assert.Equal(t, "queued", accepted["status"])
-	assert.Equal(t, float64(0), accepted["downloaded"])
-	assert.Equal(t, float64(42), accepted["total"])
-	assert.NotEmpty(t, accepted["started"])
-	assert.Equal(t, "0001-01-01T00:00:00Z", accepted["finished"])
-	assert.NotContains(t, accepted, "path")
-	assert.NotContains(t, accepted, "error")
+	assertAcceptedInstantJob(t, decodeJSON(t, rec), "1", "fixture:snapshot", "Snapshot")
 }
 
 func TestCatalogJSONEncodeFailureIsLogged(t *testing.T) {

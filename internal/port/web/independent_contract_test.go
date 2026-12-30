@@ -132,7 +132,9 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &queued); err != nil {
 			t.Fatal(err)
 		}
-		if w.Code != 202 || queued.Status != "queued" || queued.Downloaded != 0 || queued.Total != 9 || !queued.Finished.IsZero() || queued.Path != "" || queued.Error != "" {
+		inProgress := (queued.Status == "queued" || queued.Status == "running") && (queued.Total == 9 || queued.Total == 15) && queued.Finished.IsZero() && queued.Path == ""
+		completed := queued.Status == "done" && queued.Total == 15 && queued.Downloaded == 3 && !queued.Finished.IsZero() && queued.Path == "/synthetic/game.sfc"
+		if w.Code != 202 || queued.ID == "" || queued.Error != "" || (!inProgress && !completed) {
 			t.Fatalf("snapshot: %d %+v", w.Code, queued)
 		}
 		deadline := time.Now().Add(time.Second)

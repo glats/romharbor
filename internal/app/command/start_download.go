@@ -15,7 +15,7 @@ type StartDownload struct {
 	GameID string
 }
 
-type StartDownloadHandler decorator.CommandResultHandler[StartDownload, rom.Job]
+type StartDownloadHandler decorator.CommandHandler[StartDownload]
 
 type startDownloadCommand struct {
 	listings  adapter.RomListings
@@ -23,33 +23,32 @@ type startDownloadCommand struct {
 }
 
 func NewStartDownloadHandler(listings adapter.RomListings, downloads adapter.RomDownloads, metric decorator.MetricsClient) StartDownloadHandler {
-	return decorator.ApplyCommandResultDecorators[StartDownload, rom.Job](startDownloadCommand{listings: listings, downloads: downloads}, metric)
+	return decorator.ApplyCommandDecorators[StartDownload](startDownloadCommand{listings: listings, downloads: downloads}, metric)
 }
 
-func (c startDownloadCommand) Handle(ctx context.Context, cmd StartDownload) (rom.Job, error) {
+func (c startDownloadCommand) Handle(ctx context.Context, cmd StartDownload) error {
 	game, ok, err := c.listings.Game(ctx, cmd.GameID)
 	if err != nil {
-		return rom.Job{}, fmt.Errorf("look up game %q: %w", cmd.GameID, err)
+		return fmt.Errorf("look up game %q: %w", cmd.GameID, err)
 	}
 	if !ok {
-		return rom.Job{}, rom.ErrGameNotFound
+		return rom.ErrGameNotFound
 	}
 	file, ok := game.Main()
 	if !ok {
-		return rom.Job{}, rom.ErrNoDownloadFile
+		return rom.ErrNoDownloadFile
 	}
 	platform, ok := rom.PlatformBySlug(game.Platform)
 	if !ok {
-		return rom.Job{}, rom.ErrUnknownPlatform
+		return rom.ErrUnknownPlatform
 	}
-	job, err := c.downloads.Start(ctx, rom.InstallRequest{Game: game, File: file, Platform: platform})
-	if err != nil {
-		return rom.Job{}, err
+	if _, err := c.downloads.Start(ctx, rom.InstallRequest{Game: game, File: file, Platform: platform}); err != nil {
+		return err
 	}
 	if _, _, multiDisc := rom.DiscOf(game.Title); multiDisc {
 		go c.startOtherDiscs(context.WithoutCancel(ctx), game, platform)
 	}
-	return job, nil
+	return nil
 }
 
 const siblingLookupTimeout = 2 * time.Minute
