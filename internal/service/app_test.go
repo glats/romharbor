@@ -15,10 +15,8 @@ import (
 	"app.ddd/internal/adapter/romdownloads"
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/app"
-	"app.ddd/internal/app/command"
-	"app.ddd/internal/app/mock"
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/user"
+	"app.ddd/internal/domain/rom"
 )
 
 func TestNewAppIsTheOnlyApplicationConstructor(t *testing.T) {
@@ -38,23 +36,19 @@ func TestNewAppOnlyReturnsApplication(t *testing.T) {
 	constructor := reflect.TypeOf(NewApp)
 	assert.Equal(t, 1, constructor.NumOut())
 	assert.Equal(t, reflect.TypeFor[*app.Application](), constructor.Out(0))
-	assert.Equal(t, reflect.TypeFor[func(adapter.UserRepository, adapter.RomListings, adapter.RomDownloads, adapter.RomJobStore, ...Option) *app.Application](), constructor)
+	assert.Equal(t, reflect.TypeFor[func(adapter.RomListings, adapter.RomDownloads, adapter.RomJobStore, ...Option) *app.Application](), constructor)
 }
 
 func TestNewAppWiresEveryHandler(t *testing.T) {
 	downloads := romdownloads.NewEnqueuer(nil)
-	application := NewApp(mock.NewUserRepository(t), romlistings.NewListings(nil, nil, 0), downloads, nil)
+	application := NewApp(romlistings.NewListings(nil, nil, 0), downloads, nil)
 	t.Cleanup(func() { assert.NoError(t, downloads.Shutdown(context.Background())) })
 
-	assert.NotNil(t, application.Command.CreateUser)
-	assert.NotNil(t, application.Command.UpdateUser)
-	assert.NotNil(t, application.Command.DeleteUser)
-	assert.NotNil(t, application.Query.ObtainUser)
-	assert.NotNil(t, application.Query.ListUsers)
 	assert.NotNil(t, application.Command.StartDownload)
 	assert.NotNil(t, application.Query.ListPlatforms)
 	assert.NotNil(t, application.Query.BrowsePlatformGames)
 	assert.NotNil(t, application.Query.SearchGames)
+	assert.NotNil(t, application.Query.SearchAllGames)
 	assert.NotNil(t, application.Query.ObtainGame)
 	assert.NotNil(t, application.Query.ListJobs)
 	assert.NotNil(t, application.Query.ObtainJob)
@@ -73,30 +67,40 @@ func TestApplicationHasNoParallelCatalogService(t *testing.T) {
 	}
 }
 
-func TestNewAppHandlersUseTheGivenRepository(t *testing.T) {
-	ctx := context.Background()
-	ada := user.New(user.WithID("u1"), user.WithName("Ada"), user.WithEmail("ada@example.com"))
-	repo := mock.NewUserRepository(t)
-	repo.EXPECT().FindByID(ctx, "u1").Return(ada, nil).Times(2)
-	repo.EXPECT().Delete(ctx, "u1").Return(nil).Once()
-	repo.EXPECT().List(ctx).Return([]user.User{ada}, nil).Once()
+type stubJobStore struct {
+	jobs []rom.Job
+}
 
+func (s stubJobStore) Get(_ context.Context, id string) (rom.Job, bool, error) {
+	for _, j := range s.jobs {
+		if j.ID() == id {
+			return j, true, nil
+		}
+	}
+	return rom.Job{}, false, nil
+}
+
+func (s stubJobStore) List(_ context.Context) ([]rom.Job, error) {
+	return s.jobs, nil
+}
+
+func TestNewAppHandlersUseTheGivenCollaborators(t *testing.T) {
+	ctx := context.Background()
+	job := rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("g1"), rom.WithJobTitle("Game"), rom.WithJobStatus(rom.JobQueued))
 	downloads := romdownloads.NewEnqueuer(nil)
-	application := NewApp(repo, romlistings.NewListings(nil, nil, 0), downloads, nil)
+	application := NewApp(romlistings.NewListings(nil, nil, 0), downloads, stubJobStore{jobs: []rom.Job{job}})
 	t.Cleanup(func() { assert.NoError(t, downloads.Shutdown(ctx)) })
 
-	got, err := application.Query.ObtainUser.Handle(ctx, query.ObtainUser{ID: "u1"})
+	got, err := application.Query.ObtainJob.Handle(ctx, query.ObtainJob{ID: "1"})
 	assert.NoError(t, err)
-	assert.Equal(t, ada, got)
+	assert.Equal(t, job, got)
 
-	users, err := application.Query.ListUsers.Handle(ctx, query.ListUsers{})
+	jobs, err := application.Query.ListJobs.Handle(ctx, query.ListJobs{})
 	assert.NoError(t, err)
-	assert.Equal(t, []user.User{ada}, users)
-
-	assert.NoError(t, application.Command.DeleteUser.Handle(ctx, command.DeleteUser{ID: "u1"}))
+	assert.Equal(t, []rom.Job{job}, jobs)
 }
 
 func TestWithCoversWiresTheCoverQueryAndNothingElseDoes(t *testing.T) {
-	assert.Nil(t, NewApp(nil, nil, nil, nil).Query.ObtainCover)
-	assert.NotNil(t, NewApp(nil, nil, nil, nil, WithCovers(nil)).Query.ObtainCover)
+	assert.Nil(t, NewApp(nil, nil, nil).Query.ObtainCover)
+	assert.NotNil(t, NewApp(nil, nil, nil, WithCovers(nil)).Query.ObtainCover)
 }

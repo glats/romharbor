@@ -104,7 +104,7 @@ func newUIHandler(t *testing.T, jobs []rom.Job, games ...rom.Game) http.Handler 
 	t.Helper()
 
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	application := service.NewApp(nil, uiListings{games: games}, nil, uiJobs{jobs: jobs})
+	application := service.NewApp(uiListings{games: games}, nil, uiJobs{jobs: jobs})
 	return NewHandler(application, WithLogger(quiet))
 }
 

@@ -33,7 +33,7 @@ func newCoverHandler(covers *coverStub) http.Handler {
 	if covers != nil {
 		options = append(options, service.WithCovers(covers))
 	}
-	return NewHandler(service.NewApp(nil, uiListings{games: []rom.Game{coverGame()}}, nil, uiJobs{}, options...), WithLogger(quiet))
+	return NewHandler(service.NewApp(uiListings{games: []rom.Game{coverGame()}}, nil, uiJobs{}, options...), WithLogger(quiet))
 }
 
 func coverGame() rom.Game {

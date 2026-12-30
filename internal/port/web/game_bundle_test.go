@@ -24,7 +24,7 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	root := t.TempDir()
 	jobs := newJobs(t)
 	library := &romlibrary.Library{Root: root}
-	h := web.NewHandler(service.NewApp(nil, nil, nil, jobs,
+	h := web.NewHandler(service.NewApp(nil, nil, jobs,
 		service.WithGameInspector(jobs, library)))
 	job := queueJob(t, jobs, "Game (Disc 1 of 2)")
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)

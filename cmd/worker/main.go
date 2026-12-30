@@ -84,8 +84,12 @@ func run(ctx context.Context, cfg config.Config) error {
 	if err := ctx.Err(); err != nil {
 		return nil
 	}
-	if err := sqlite.EnsureSchema(ctx, cfg.Database.Path); err != nil {
+	schemaReady, err := sqlite.SchemaReady(ctx, cfg.Database.Path)
+	if err != nil {
 		return stopped(ctx, err)
+	}
+	if !schemaReady {
+		return stopped(ctx, errors.New("database schema is not up to date; run cmd/migrate first"))
 	}
 
 	db, err := sqlite.Open(ctx, cfg.Database.Path)
@@ -93,12 +97,6 @@ func run(ctx context.Context, cfg config.Config) error {
 		return stopped(ctx, err)
 	}
 	defer func() { _ = db.Close() }()
-
-	if cfg.Seed.Enabled {
-		if err := sqlite.Seed(ctx, db); err != nil {
-			return stopped(ctx, err)
-		}
-	}
 
 	jobs := sqlite.NewJobStore(db)
 	library := &romlibrary.Library{Root: cfg.ROM.Library, Fetcher: romfetch.New(nil)}

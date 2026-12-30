@@ -71,12 +71,18 @@ tasks:
     cmds:
       - test -f .env || cp env.dist .env
 
+  migrate:
+    desc: Apply pending database migrations
+    cmds:
+      - go run ./cmd/migrate
+
   dev:
     desc: Run the web server and the download worker
     deps: [dev-bootstrap]
     cmds:
       - |
         set -eu
+        go run ./cmd/migrate
         go run ./cmd/web &
         web_pid=$!
         go run ./cmd/worker &

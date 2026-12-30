@@ -56,7 +56,7 @@ func TestIndependentRequestCancellationInstall(t *testing.T) {
 	library := &romlibrary.Library{Root: root + "/roms", Fetcher: romfetch.New(nil)}
 	listings := romlistings.NewListings([]adapter.RomSource{payloadSource{upstream.URL}}, romcache.New(root+"/cache"), 0)
 	downloads := newDownloads(t, library, jobs, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	a := service.NewApp(nil, listings, downloads, jobs)
+	a := service.NewApp(listings, downloads, jobs)
 	stop := downloads.Shutdown
 	defer func() { _ = stop(context.Background()) }()
 	h := web.NewHandler(a)

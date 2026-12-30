@@ -11,20 +11,14 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/domain/rom"
-	"app.ddd/internal/domain/user"
 )
 
 func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
-	store, _, path := newJobStore(t)
+	store, _, _ := newJobStore(t)
 	store.Now = time.Now
 	ctx := context.Background()
-	db, err := Open(t.Context(), path)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	users := NewUserRepository(db)
 	for i := range 20 {
 		mustEnqueue(t, store, fmt.Sprintf("seed%d", i))
 	}
@@ -72,9 +66,6 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 	run(1, func(int) { check(store.Retry(ctx, held, errors.New("e"), time.Now())) })
 	run(3, func(int) { _, err := store.List(ctx); check(err) })
 	run(3, func(int) { _, _, err := store.Get(ctx, "1"); check(err) })
-	run(2, func(i int) {
-		check(users.Create(ctx, user.New(user.WithID(fmt.Sprintf("u%d", i)), user.WithName("n"), user.WithEmail(fmt.Sprintf("e%d@x.test", i)))))
-	})
 	wg.Wait()
 
 	assert.Positive(t, operations.Load())

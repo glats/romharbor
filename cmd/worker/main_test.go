@@ -102,7 +102,7 @@ func waitForJob(t *testing.T, store *sqlite.JobStore, id string) rom.Job {
 func TestTheWorkerClaimsAndCompletesAQueuedJob(t *testing.T) {
 	server := romServer(t)
 	cfg := workerConfig(t)
-	require.NoError(t, sqlite.EnsureSchema(t.Context(), cfg.Database.Path))
+	require.NoError(t, sqlite.Migrate(t.Context(), cfg.Database.Path))
 	db, err := sqlite.Open(t.Context(), cfg.Database.Path)
 	require.NoError(t, err)
 	jobs := sqlite.NewJobStore(db)
@@ -122,15 +122,24 @@ func TestTheWorkerClaimsAndCompletesAQueuedJob(t *testing.T) {
 
 func TestTheWorkerShutsDownGracefullyWhenTheContextIsCancelled(t *testing.T) {
 	cfg := workerConfig(t)
+	require.NoError(t, sqlite.Migrate(t.Context(), cfg.Database.Path))
 	stop := startWorker(t, cfg)
 
 	require.NoError(t, stop())
 }
 
+func TestTheWorkerFailsWhenDatabaseIsNotMigrated(t *testing.T) {
+	cfg := workerConfig(t)
+
+	err := run(context.Background(), cfg)
+
+	assert.ErrorContains(t, err, "run cmd/migrate first")
+}
+
 func TestTheWebAndTheWorkerShareTheDatabase(t *testing.T) {
 	server := romServer(t)
 	cfg := workerConfig(t)
-	require.NoError(t, sqlite.EnsureSchema(t.Context(), cfg.Database.Path))
+	require.NoError(t, sqlite.Migrate(t.Context(), cfg.Database.Path))
 
 	web, err := sqlite.Open(t.Context(), cfg.Database.Path)
 	require.NoError(t, err)

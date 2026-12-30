@@ -22,7 +22,7 @@ import (
 func TestJobReadinessReportsFilesThatAreMissingNow(t *testing.T) {
 	root := t.TempDir()
 	jobs := newJobs(t)
-	application := service.NewApp(nil, nil, nil, jobs, service.WithGameInspector(jobs, &romlibrary.Library{Root: root}))
+	application := service.NewApp(nil, nil, jobs, service.WithGameInspector(jobs, &romlibrary.Library{Root: root}))
 	h := web.NewHandler(application)
 	job := queueJob(t, jobs, "Game (Disc 1 of 2)")
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)
@@ -82,7 +82,7 @@ func assertDestinationStatuses(t *testing.T, report map[string]any, knulli, pcsx
 func newPollingHandler(t *testing.T) (http.Handler, *sqlite.JobStore) {
 	t.Helper()
 	jobs := newJobs(t)
-	application := service.NewApp(nil, nil, nil, jobs)
+	application := service.NewApp(nil, nil, jobs)
 	return web.NewHandler(application), jobs
 }
 

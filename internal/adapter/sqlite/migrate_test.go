@@ -50,8 +50,8 @@ func TestMigrateCreatesTheSchemaAndIsIdempotent(t *testing.T) {
 	require.NoError(t, Migrate(t.Context(), path))
 	require.NoError(t, Migrate(t.Context(), path))
 
-	assert.Equal(t, []string{"jobs", "schema_migrations", "users"}, tableNames(t, path))
-	assert.Equal(t, 2, appliedMigrations(t, path))
+	assert.Equal(t, []string{"jobs", "schema_migrations"}, tableNames(t, path))
+	assert.Equal(t, 3, appliedMigrations(t, path))
 }
 
 func TestRollbackRemovesTheLastMigrationAndMigrateRestoresIt(t *testing.T) {
@@ -59,15 +59,16 @@ func TestRollbackRemovesTheLastMigrationAndMigrateRestoresIt(t *testing.T) {
 	require.NoError(t, Migrate(t.Context(), path))
 
 	require.NoError(t, Rollback(t.Context(), path))
-	assert.Equal(t, []string{"schema_migrations", "users"}, tableNames(t, path))
+	assert.Equal(t, []string{"jobs", "schema_migrations", "users"}, tableNames(t, path))
 
 	require.NoError(t, Migrate(t.Context(), path))
-	assert.Equal(t, []string{"jobs", "schema_migrations", "users"}, tableNames(t, path))
+	assert.Equal(t, []string{"jobs", "schema_migrations"}, tableNames(t, path))
 }
 
 func TestRollbackFailsWhenNothingIsApplied(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "app.db")
 	require.NoError(t, Migrate(t.Context(), path))
+	require.NoError(t, Rollback(t.Context(), path))
 	require.NoError(t, Rollback(t.Context(), path))
 	require.NoError(t, Rollback(t.Context(), path))
 
