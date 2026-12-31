@@ -24,7 +24,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	cfg, rollback, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
+	baseCfg, err := config.Parse()
+	if err != nil {
+		slog.Error("parse configuration", "error", err)
+		os.Exit(1)
+	}
+
+	cfg, rollback, err := parseFlags(os.Args[1:], baseCfg, os.Stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}

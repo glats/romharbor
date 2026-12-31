@@ -22,7 +22,7 @@ import (
 func TestJobReadinessReportsFilesThatAreMissingNow(t *testing.T) {
 	root := t.TempDir()
 	jobs := newJobs(t)
-	application := service.NewApp(nil, nil, jobs, service.WithGameInspector(jobs, &romlibrary.Library{Root: root}))
+	application := service.NewApp(nil, nil, jobs, service.WithGameInspector(jobs, romlibrary.New(root)))
 	h := web.NewHandler(application)
 	job := queueJob(t, jobs, "Game (Disc 1 of 2)")
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)

@@ -32,7 +32,13 @@ var ErrLeaseLost error = leaseLostError{}
 
 type JobStore struct {
 	db  bob.Executor
-	Now func() time.Time
+	now func() time.Time
+}
+
+type JobStoreOption func(*JobStore)
+
+func WithClock(now func() time.Time) JobStoreOption {
+	return func(s *JobStore) { s.now = now }
 }
 
 var (
@@ -42,8 +48,12 @@ var (
 	_ adapter.RomJobMaintenance = (*JobStore)(nil)
 )
 
-func NewJobStore(db bob.Executor) *JobStore {
-	return &JobStore{db: db, Now: time.Now}
+func NewJobStore(db bob.Executor, options ...JobStoreOption) *JobStore {
+	s := &JobStore{db: db, now: time.Now}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 type storedFile struct {
@@ -149,7 +159,7 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 	if err != nil {
 		return rom.Job{}, fmt.Errorf("encode job request: %w", err)
 	}
-	at := s.Now()
+	at := s.now()
 	now := at.UnixMilli()
 
 	for range enqueueAttempts {
@@ -191,7 +201,7 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 
 func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim, bool, error) {
 	for {
-		now := s.Now()
+		now := s.now()
 		until := now.Add(lease).UnixMilli()
 		var (
 			id       int64
@@ -267,7 +277,7 @@ func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded
 	if err != nil {
 		return rom.JobLease{}, err
 	}
-	now := s.Now()
+	now := s.now()
 	until := now.Add(duration).UnixMilli()
 	var granted int64
 	err = s.scanOne(ctx, []any{&granted},
@@ -289,7 +299,7 @@ func (s *JobStore) Complete(ctx context.Context, lease rom.JobLease, result rom.
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'done', path = ?, total = ?, error = '', lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
-		result.Path(), result.Size(), s.Now().UnixNano())
+		result.Path(), result.Size(), s.now().UnixNano())
 }
 
 func (s *JobStore) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
@@ -303,18 +313,18 @@ func (s *JobStore) Fail(ctx context.Context, lease rom.JobLease, cause error) er
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'failed', error = ?, lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
-		cause.Error(), s.Now().UnixNano())
+		cause.Error(), s.now().UnixNano())
 }
 
 func (s *JobStore) Release(ctx context.Context, lease rom.JobLease) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'queued', attempts = MAX(attempts - 1, 0), run_at = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
-		s.Now().UnixMilli())
+		s.now().UnixMilli())
 }
 
 func (s *JobStore) Recover(ctx context.Context) (int, error) {
-	now := s.Now().UnixMilli()
+	now := s.now().UnixMilli()
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE jobs SET status = 'queued', run_at = ?
 		 WHERE status = 'running' AND lease_until < ?`, now, now)
@@ -378,7 +388,7 @@ func (s *JobStore) updateLeased(ctx context.Context, lease rom.JobLease, stateme
 	if err != nil {
 		return err
 	}
-	where := []any{number, lease.Until().UnixMilli(), s.Now().UnixMilli()}
+	where := []any{number, lease.Until().UnixMilli(), s.now().UnixMilli()}
 	res, err := s.db.ExecContext(ctx, statement, append(args[:len(args):len(args)], where...)...)
 	rows, err := affected(res, err, fmt.Sprintf("update job %s", lease.JobID()))
 	if err != nil {

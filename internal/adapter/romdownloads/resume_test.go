@@ -63,7 +63,7 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	platform, _ := rom.PlatformBySlug("snes")
 	request := rom.NewInstallRequest(game, file, platform)
 
-	library := &romlibrary.Library{Root: t.TempDir(), Fetcher: romfetch.New(upstream.Client())}
+	library := romlibrary.New(t.TempDir(), romlibrary.WithFetcher(romfetch.New(upstream.Client())))
 	store, path := openStore(t)
 	enqueuer := NewEnqueuer(store)
 	first := newTestRunner(t, &fakeLibrary{install: library.Install}, storePorts(store))

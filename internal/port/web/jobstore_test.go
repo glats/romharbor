@@ -37,7 +37,6 @@ func newDownloadsWithRunner(t *testing.T, library adapter.RomLibrary, jobs *sqli
 	policy.Poll = 5 * time.Millisecond
 	policy.Backoff = func(int) time.Duration { return time.Millisecond }
 	runner := romdownloads.NewRunner(library, romdownloads.JobPorts{
-		Producer:    jobs,
 		Worker:      jobs,
 		Maintenance: jobs,
 	}, policy)

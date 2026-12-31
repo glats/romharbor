@@ -8,6 +8,7 @@ const (
 	defaultProgressEvery = time.Second
 	defaultPoll          = 5 * time.Second
 	defaultMaxAttempts   = 3
+	defaultRetryDelay    = 30 * time.Second
 	defaultRetention     = 30 * 24 * time.Hour
 	defaultTimeout       = 6 * time.Hour
 )
@@ -24,6 +25,18 @@ type Policy struct {
 	Timeout       time.Duration
 }
 
+func DefaultBackoff(baseDelay time.Duration) func(attempt int) time.Duration {
+	if baseDelay <= 0 {
+		baseDelay = defaultRetryDelay
+	}
+	return func(attempt int) time.Duration {
+		if attempt <= 1 {
+			return baseDelay
+		}
+		return 4 * baseDelay
+	}
+}
+
 // DefaultPolicy is the policy the download runner works with.
 func DefaultPolicy() Policy {
 	return Policy{
@@ -32,7 +45,7 @@ func DefaultPolicy() Policy {
 		ProgressEvery: defaultProgressEvery,
 		Poll:          defaultPoll,
 		MaxAttempts:   defaultMaxAttempts,
-		Backoff:       defaultBackoff,
+		Backoff:       DefaultBackoff(defaultRetryDelay),
 		Retention:     defaultRetention,
 		Timeout:       defaultTimeout,
 	}

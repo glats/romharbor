@@ -71,12 +71,3 @@ func (j JobsConfig) validate() error {
 
 	return nil
 }
-
-func Get() Config {
-	cfg, err := Parse()
-	if err != nil {
-		panic(err)
-	}
-
-	return cfg
-}

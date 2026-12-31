@@ -3,8 +3,6 @@ package app
 import (
 	"app.ddd/internal/app/command"
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
 )
 
 type Application struct {
@@ -13,18 +11,18 @@ type Application struct {
 }
 
 type Command struct {
-	StartDownload decorator.CommandHandler[command.StartDownload]
+	StartDownload command.StartDownloadHandler
 }
 
 type Query struct {
-	ListPlatforms       decorator.QueryHandler[query.ListPlatforms, []rom.PlatformCount]
-	BrowsePlatformGames decorator.QueryHandler[query.BrowsePlatformGames, rom.GamePage]
-	SearchGames         decorator.QueryHandler[query.SearchGames, rom.GamePage]
-	SearchAllGames      decorator.QueryHandler[query.SearchAllGames, query.SearchAllGamesResult]
-	ObtainGame          decorator.QueryHandler[query.ObtainGame, rom.Game]
-	ListJobs            decorator.QueryHandler[query.ListJobs, []rom.Job]
-	ObtainJob           decorator.QueryHandler[query.ObtainJob, rom.Job]
-	ObtainCover         decorator.QueryHandler[query.ObtainCover, rom.Cover]
-	ObtainGameReadiness decorator.QueryHandler[query.ObtainGameReadiness, rom.GameReadiness]
-	ObtainGameBundle    decorator.QueryHandler[query.ObtainGameBundle, query.GameBundle]
+	ListPlatforms       query.ListPlatformsHandler
+	BrowsePlatformGames query.BrowsePlatformGamesHandler
+	SearchGames         query.SearchGamesHandler
+	SearchAllGames      query.SearchAllGamesHandler
+	ObtainGame          query.ObtainGameHandler
+	ListJobs            query.ListJobsHandler
+	ObtainJob           query.ObtainJobHandler
+	ObtainCover         query.ObtainCoverHandler
+	ObtainGameReadiness query.ObtainGameReadinessHandler
+	ObtainGameBundle    query.ObtainGameBundleHandler
 }

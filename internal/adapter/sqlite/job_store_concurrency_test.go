@@ -17,7 +17,7 @@ import (
 
 func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 	store, _, _ := newJobStore(t)
-	store.Now = time.Now
+	store.now = time.Now
 	ctx := context.Background()
 	for i := range 20 {
 		mustEnqueue(t, store, fmt.Sprintf("seed%d", i))

@@ -33,10 +33,20 @@ type LolRoms struct {
 	BaseURL    string
 }
 
+type LolRomsOption func(*LolRoms)
+
+func WithLolRomsBaseURL(baseURL string) LolRomsOption {
+	return func(l *LolRoms) { l.BaseURL = baseURL }
+}
+
 // NewLolRoms returns the lolroms source. A nil doer is not replaced by a
 // default client; Search reports that no client is configured.
-func NewLolRoms(doer lolromsapi.HttpRequestDoer) *LolRoms {
-	return &LolRoms{HTTPClient: doer, BaseURL: "https://lolroms.com"}
+func NewLolRoms(doer lolromsapi.HttpRequestDoer, options ...LolRomsOption) *LolRoms {
+	l := &LolRoms{HTTPClient: doer, BaseURL: "https://lolroms.com"}
+	for _, option := range options {
+		option(l)
+	}
+	return l
 }
 
 // Name identifies the source.

@@ -133,8 +133,7 @@ func TestOnlyOneOfTwoHandlesClaimsTheSameJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	other := NewJobStore(db)
-	other.Now = s.Now
+	other := NewJobStore(db, WithClock(s.now))
 	start := make(chan struct{})
 	results := make(chan bool, 2)
 	var wg sync.WaitGroup

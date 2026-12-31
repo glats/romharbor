@@ -69,8 +69,7 @@ func newJobStore(t *testing.T) (*JobStore, *clock, string) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	clk := &clock{now: time.Date(2026, 11, 16, 12, 0, 0, 0, time.Local)}
-	store := NewJobStore(db)
-	store.Now = clk.Now
+	store := NewJobStore(db, WithClock(clk.Now))
 	return store, clk, path
 }
 
@@ -320,9 +319,8 @@ func TestJobsSurviveReopeningTheDatabase(t *testing.T) {
 	db, err := Open(t.Context(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
-	reopened := NewJobStore(db)
+	reopened := NewJobStore(db, WithClock(clk.Now))
 	clk.Advance(time.Minute)
-	reopened.Now = clk.Now
 	recovered, err := reopened.Recover(ctx)
 
 	require.NoError(t, err)

@@ -76,7 +76,7 @@ func newCatalogHandler(t *testing.T, library string, games ...rom.Game) http.Han
 
 func newCatalogHandlerWithCache(t *testing.T, cache, library string, games ...rom.Game) http.Handler {
 	t.Helper()
-	return newCatalogHandlerWithLibrary(t, cache, &romlibrary.Library{Root: library, Fetcher: romfetch.New(nil)}, games...)
+	return newCatalogHandlerWithLibrary(t, cache, romlibrary.New(library, romlibrary.WithFetcher(romfetch.New(nil))), games...)
 }
 
 func newCatalogHandlerWithLibrary(t *testing.T, cache string, library adapter.RomLibrary, games ...rom.Game) http.Handler {

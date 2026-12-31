@@ -23,7 +23,7 @@ import (
 func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	root := t.TempDir()
 	jobs := newJobs(t)
-	library := &romlibrary.Library{Root: root}
+	library := romlibrary.New(root)
 	h := web.NewHandler(service.NewApp(nil, nil, jobs,
 		service.WithGameInspector(jobs, library)))
 	job := queueJob(t, jobs, "Game (Disc 1 of 2)")
@@ -69,7 +69,7 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 		assert.Equal(t, expected, string(body))
 		writeBundleTestFile(t, extracted, member.Name, string(body))
 	}
-	copied := (&romlibrary.Library{Root: filepath.Dir(extracted)}).InspectGame(t.Context(), rom.NewJob(
+	copied := romlibrary.New(filepath.Dir(extracted)).InspectGame(t.Context(), rom.NewJob(
 		rom.WithJobPath("psx/"+playlist), rom.WithJobTitle(job.Title()), rom.WithJobStatus(rom.JobDone),
 	))
 	assert.Equal(t, rom.ReadinessComplete, copied.Status())

@@ -38,6 +38,20 @@ type Library struct {
 	Fetcher     adapter.RomFetcher
 }
 
+type Option func(*Library)
+
+func WithFetcher(fetcher adapter.RomFetcher) Option {
+	return func(l *Library) { l.Fetcher = fetcher }
+}
+
+func New(root string, options ...Option) *Library {
+	l := &Library{Root: root}
+	for _, option := range options {
+		option(l)
+	}
+	return l
+}
+
 var (
 	_ adapter.RomLibrary       = (*Library)(nil)
 	_ adapter.RomGameInspector = (*Library)(nil)

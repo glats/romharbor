@@ -12,12 +12,14 @@ type ObtainGameReadiness struct {
 	ID string
 }
 
+type ObtainGameReadinessHandler decorator.QueryHandler[ObtainGameReadiness, rom.GameReadiness]
+
 type obtainGameReadinessQuery struct {
 	jobs      obtainJobQuery
 	inspector adapter.RomGameInspector
 }
 
-func NewObtainGameReadinessHandler(jobs adapter.RomJobStore, inspector adapter.RomGameInspector, metrics decorator.MetricsClient) decorator.QueryHandler[ObtainGameReadiness, rom.GameReadiness] {
+func NewObtainGameReadinessHandler(jobs adapter.RomJobStore, inspector adapter.RomGameInspector, metrics decorator.MetricsClient) ObtainGameReadinessHandler {
 	return decorator.ApplyQueryDecorators[ObtainGameReadiness, rom.GameReadiness](obtainGameReadinessQuery{
 		jobs: obtainJobQuery{jobs: jobs}, inspector: inspector,
 	}, metrics)

@@ -55,7 +55,7 @@ func openStore(t *testing.T) (*sqlite.JobStore, string) {
 }
 
 func storePorts(store *sqlite.JobStore) JobPorts {
-	return JobPorts{Producer: store, Worker: store, Maintenance: store}
+	return JobPorts{Worker: store, Maintenance: store}
 }
 
 func newTestRunner(t *testing.T, library *fakeLibrary, jobs JobPorts, options ...Option) *Runner {

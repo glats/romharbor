@@ -11,6 +11,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
+	"golang.org/x/sync/singleflight"
 )
 
 // Listings serves the games of the configured sources and keeps what they
@@ -25,7 +26,7 @@ type Listings struct {
 	mu       sync.RWMutex
 	listings map[string]rom.Listing
 
-	flights singleflight[rom.GamePage]
+	flights singleflight.Group
 }
 
 var _ adapter.RomListings = (*Listings)(nil)
@@ -161,9 +162,21 @@ func (l *Listings) listing(ctx context.Context, platform string) (rom.GamePage, 
 	if ok && l.fresh(cached) {
 		return rom.NewGamePage(cached.Games(), nil), nil
 	}
-	return l.flights.do(ctx, platform, func(ctx context.Context) (rom.GamePage, error) {
+	if err := ctx.Err(); err != nil {
+		return rom.GamePage{}, err
+	}
+	ch := l.flights.DoChan(platform, func() (any, error) {
 		return l.refresh(ctx, platform)
 	})
+	select {
+	case res := <-ch:
+		if res.Err != nil {
+			return rom.GamePage{}, res.Err
+		}
+		return res.Val.(rom.GamePage), nil
+	case <-ctx.Done():
+		return rom.GamePage{}, ctx.Err()
+	}
 }
 
 func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, error) {
