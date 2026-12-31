@@ -6,7 +6,7 @@ buildGo127Module {
   pname = "romharbor";
   version = "0-unstable";
   src = lib.cleanSource ../.;
-  vendorHash = "sha256-Xc/TBVIL23nR+qqGOI/1WxlhvHn8gj48nVDhQhIKwx8=";
+  vendorHash = "sha256-h8RllvxqK/Hr3W/ULYhIe999NYtHovKncltX5s+/d9s=";
   subPackages = [
     "cmd/web"
     "cmd/worker"
