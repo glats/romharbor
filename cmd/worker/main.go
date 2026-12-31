@@ -30,7 +30,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	cfg, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
+	baseCfg, err := config.Parse()
+	if err != nil {
+		slog.Error("parse configuration", "error", err)
+		os.Exit(1)
+	}
+
+	cfg, err := parseFlags(os.Args[1:], baseCfg, os.Stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}
@@ -71,13 +77,7 @@ func policyFrom(jobs config.JobsConfig) romdownloads.Policy {
 	policy.MaxAttempts = jobs.MaxAttempts
 	policy.Retention = jobs.Retention
 	policy.Timeout = jobs.Timeout
-	policy.Backoff = func(attempt int) time.Duration {
-		if attempt <= 1 {
-			return jobs.RetryDelay
-		}
-
-		return 4 * jobs.RetryDelay
-	}
+	policy.Backoff = romdownloads.DefaultBackoff(jobs.RetryDelay)
 
 	return policy
 }
@@ -102,9 +102,8 @@ func run(ctx context.Context, cfg config.Config) error {
 	defer func() { _ = db.Close() }()
 
 	jobs := sqlite.NewJobStore(db)
-	library := &romlibrary.Library{Root: cfg.ROM.Library, Fetcher: romfetch.New(nil)}
+	library := romlibrary.New(cfg.ROM.Library, romlibrary.WithFetcher(romfetch.New(nil)))
 	runner := romdownloads.NewRunner(library, romdownloads.JobPorts{
-		Producer:    jobs,
 		Worker:      jobs,
 		Maintenance: jobs,
 	}, policyFrom(cfg.Jobs))

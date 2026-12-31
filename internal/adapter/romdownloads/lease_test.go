@@ -72,7 +72,7 @@ func (q *fakeQueue) Release(ctx context.Context, lease rom.JobLease) error {
 }
 
 func fakePorts(queue *fakeQueue) JobPorts {
-	return JobPorts{Producer: queue, Worker: queue, Maintenance: queue}
+	return JobPorts{Worker: queue, Maintenance: queue}
 }
 
 func (q *fakeQueue) counts() (heartbeats, completes, retries, fails, releases int) {

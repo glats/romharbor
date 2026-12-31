@@ -46,7 +46,7 @@ func (c startDownloadCommand) Handle(ctx context.Context, cmd StartDownload) err
 		return err
 	}
 	if _, _, multiDisc := rom.DiscOf(game.Title()); multiDisc {
-		go c.startOtherDiscs(context.WithoutCancel(ctx), game, platform)
+		c.startOtherDiscs(ctx, game, platform)
 	}
 	return nil
 }

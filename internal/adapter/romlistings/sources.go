@@ -13,10 +13,6 @@ type sourceListings struct {
 	covers   adapter.RomCoverURLResolver
 }
 
-type gamePlatformResolver interface {
-	ResolvePlatform(ctx context.Context, id string) (string, bool, error)
-}
-
 func (s *sourceListings) fetch(ctx context.Context, platform string) (rom.GamePage, error) {
 	page, err := s.registry.search(ctx, rom.NewQuery(rom.WithQueryPlatform(platform)))
 	if err != nil {
@@ -31,7 +27,7 @@ func (s *sourceListings) fetch(ctx context.Context, platform string) (rom.GamePa
 
 func (s *sourceListings) resolvePlatform(ctx context.Context, id string) (string, bool, error) {
 	for _, source := range s.registry.sources {
-		resolver, ok := source.(gamePlatformResolver)
+		resolver, ok := source.(adapter.RomPlatformResolver)
 		if !ok {
 			continue
 		}

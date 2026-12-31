@@ -17,7 +17,6 @@ const persistTimeout = 3 * time.Second
 
 // JobPorts are the job queue ports the download runner uses.
 type JobPorts struct {
-	Producer    adapter.RomJobProducer
 	Worker      adapter.RomJobWorker
 	Maintenance adapter.RomJobMaintenance
 }
@@ -67,13 +66,6 @@ func NewRunner(library adapter.RomLibrary, jobs JobPorts, policy Policy, options
 		option(r)
 	}
 	return r
-}
-
-func defaultBackoff(attempt int) time.Duration {
-	if attempt <= 1 {
-		return 30 * time.Second
-	}
-	return 2 * time.Minute
 }
 
 func (r *Runner) Resume(ctx context.Context) error {

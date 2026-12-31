@@ -43,7 +43,7 @@ func newPartialCatalogHandler(t *testing.T, sources ...adapter.RomSource) http.H
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := newJobs(t)
 	listings := romlistings.NewListings(sources, romcache.New(t.TempDir()), time.Hour)
-	library := &romlibrary.Library{Root: t.TempDir(), Fetcher: romfetch.New(nil)}
+	library := romlibrary.New(t.TempDir(), romlibrary.WithFetcher(romfetch.New(nil)))
 	downloads := newDownloads(t, library, jobs, quiet)
 	application := service.NewApp(listings, downloads, jobs)
 	t.Cleanup(func() { _ = downloads.Shutdown(context.Background()) })

@@ -114,7 +114,6 @@ func newSourceFixture(t *testing.T, searchOnly bool, games ...rom.Game) download
 	policy.Poll = 5 * time.Millisecond
 	downloads := romdownloads.NewEnqueuer(jobs)
 	runner := romdownloads.NewRunner(library, romdownloads.JobPorts{
-		Producer:    jobs,
 		Worker:      jobs,
 		Maintenance: jobs,
 	}, policy)

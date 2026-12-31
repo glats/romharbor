@@ -63,16 +63,6 @@ func TestParseRejectsInvalidBooleanSettings(t *testing.T) {
 	assert.ErrorContains(t, err, "invalid")
 }
 
-func TestGetReturnsTheParsedConfiguration(t *testing.T) {
-	t.Setenv("HTTP_ADDR", ":7000")
-	unsetEnv(t, "DATABASE_PATH")
-
-	cfg := Get()
-
-	assert.Equal(t, ":7000", cfg.HTTP.Addr)
-	assert.Equal(t, "./data/app.db", cfg.Database.Path)
-}
-
 func TestParseUsesTheJobDefaults(t *testing.T) {
 	unsetEnv(t, "JOBS_MAX_ATTEMPTS", "JOBS_RETRY_DELAY", "JOBS_RETENTION", "JOBS_TIMEOUT")
 

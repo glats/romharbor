@@ -47,7 +47,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	cfg, err := parseFlags(os.Args[1:], config.Get(), os.Stderr)
+	baseCfg, err := config.Parse()
+	if err != nil {
+		slog.Error("parse configuration", "error", err)
+		os.Exit(1)
+	}
+
+	cfg, err := parseFlags(os.Args[1:], baseCfg, os.Stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return
 	}
@@ -126,7 +132,7 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 	downloads := romdownloads.NewEnqueuer(jobs)
 	application := service.NewApp(listings, downloads, jobs,
 		service.WithCovers(covers),
-		service.WithGameInspector(jobs, &romlibrary.Library{Root: cfg.ROM.Library}),
+		service.WithGameInspector(jobs, romlibrary.New(cfg.ROM.Library)),
 	)
 	stopDownloads := func() error {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)

@@ -17,12 +17,14 @@ type GameBundle struct {
 	WriteZIP func(context.Context, io.Writer) error
 }
 
+type ObtainGameBundleHandler decorator.QueryHandler[ObtainGameBundle, GameBundle]
+
 type obtainGameBundleQuery struct {
 	jobs      obtainJobQuery
 	inspector adapter.RomGameInspector
 }
 
-func NewObtainGameBundleHandler(jobs adapter.RomJobStore, inspector adapter.RomGameInspector, metrics decorator.MetricsClient) decorator.QueryHandler[ObtainGameBundle, GameBundle] {
+func NewObtainGameBundleHandler(jobs adapter.RomJobStore, inspector adapter.RomGameInspector, metrics decorator.MetricsClient) ObtainGameBundleHandler {
 	return decorator.ApplyQueryDecorators[ObtainGameBundle, GameBundle](obtainGameBundleQuery{
 		jobs: obtainJobQuery{jobs: jobs}, inspector: inspector,
 	}, metrics)

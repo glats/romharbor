@@ -20,7 +20,10 @@ import (
 	"app.ddd/internal/domain/rom"
 )
 
-var _ adapter.RomSource = (*ArchiveOrg)(nil)
+var (
+	_ adapter.RomSource           = (*ArchiveOrg)(nil)
+	_ adapter.RomPlatformResolver = (*ArchiveOrg)(nil)
+)
 
 const archiveOrgMaxMetadataBytes = 64 << 20
 
@@ -76,9 +79,19 @@ type ArchiveOrg struct {
 	Sets map[string][]string
 }
 
+type ArchiveOrgOption func(*ArchiveOrg)
+
+func WithArchiveOrgBaseURL(baseURL string) ArchiveOrgOption {
+	return func(a *ArchiveOrg) { a.BaseURL = baseURL }
+}
+
+func WithArchiveOrgSets(sets map[string][]string) ArchiveOrgOption {
+	return func(a *ArchiveOrg) { a.Sets = sets }
+}
+
 // NewArchiveOrg returns the Internet Archive source with the curated sets.
-func NewArchiveOrg(client archiveorgapi.HttpRequestDoer) *ArchiveOrg {
-	return &ArchiveOrg{
+func NewArchiveOrg(client archiveorgapi.HttpRequestDoer, options ...ArchiveOrgOption) *ArchiveOrg {
+	a := &ArchiveOrg{
 		HTTPClient: client,
 		BaseURL:    "https://archive.org",
 		Sets: map[string][]string{
@@ -105,6 +118,10 @@ func NewArchiveOrg(client archiveorgapi.HttpRequestDoer) *ArchiveOrg {
 			"atari2600": {"nointro.atari-2600"},
 		},
 	}
+	for _, option := range options {
+		option(a)
+	}
+	return a
 }
 
 // Name identifies the source.

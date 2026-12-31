@@ -68,6 +68,17 @@ func TestThePolicyDecidesWhenTheFinishedJobsArePruned(t *testing.T) {
 	assert.False(t, found, "a retention of zero prunes the finished jobs")
 }
 
+func TestDefaultBackoffScalesAfterFirstAttempt(t *testing.T) {
+	backoff := DefaultBackoff(time.Minute)
+	assert.Equal(t, time.Minute, backoff(1))
+	assert.Equal(t, 4*time.Minute, backoff(2))
+	assert.Equal(t, 4*time.Minute, backoff(3))
+
+	fallback := DefaultBackoff(0)
+	assert.Equal(t, 30*time.Second, fallback(1))
+	assert.Equal(t, 2*time.Minute, fallback(2))
+}
+
 func TestTheDownloadRunnerHasNoExportedFields(t *testing.T) {
 	runner := reflect.TypeFor[Runner]()
 	for i := range runner.NumField() {

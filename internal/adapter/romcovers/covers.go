@@ -17,6 +17,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/domain/rom"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -43,8 +44,7 @@ type Store struct {
 
 	maxBytes int64
 
-	mu       sync.Mutex
-	inflight map[string]*fetch
+	flights singleflight.Group
 
 	pruneMu sync.Mutex
 	sized   bool
@@ -55,12 +55,6 @@ var (
 	_ adapter.RomCovers           = (*Store)(nil)
 	_ adapter.RomCoverURLResolver = (*Store)(nil)
 )
-
-type fetch struct {
-	done  chan struct{}
-	cover rom.Cover
-	err   error
-}
 
 type Option func(*Store)
 
@@ -86,7 +80,6 @@ func New(dir string, options ...Option) *Store {
 		now:      time.Now,
 		maxBytes: defaultMaxBytes,
 		slots:    make(chan struct{}, upstreamSlots),
-		inflight: map[string]*fetch{},
 	}
 	for _, option := range options {
 		option(s)
@@ -156,36 +149,23 @@ func (s *Store) remembered(key string) error {
 }
 
 func (s *Store) share(ctx context.Context, key, upstream string) (rom.Cover, error) {
-	s.mu.Lock()
-	call, running := s.inflight[key]
-	if !running {
-		call = &fetch{done: make(chan struct{})}
-		s.inflight[key] = call
-		go s.run(key, upstream, call)
-	}
-	s.mu.Unlock()
+	ch := s.flights.DoChan(key, func() (any, error) {
+		s.slots <- struct{}{}
+		defer func() { <-s.slots }()
 
+		fetchCtx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+		defer cancel()
+		return s.download(fetchCtx, key, upstream)
+	})
 	select {
-	case <-call.done:
-		return call.cover, call.err
+	case res := <-ch:
+		if res.Err != nil {
+			return rom.Cover{}, res.Err
+		}
+		return res.Val.(rom.Cover), nil
 	case <-ctx.Done():
 		return rom.Cover{}, ctx.Err()
 	}
-}
-
-func (s *Store) run(key, upstream string, call *fetch) {
-	defer func() {
-		s.mu.Lock()
-		delete(s.inflight, key)
-		s.mu.Unlock()
-		close(call.done)
-	}()
-	s.slots <- struct{}{}
-	defer func() { <-s.slots }()
-
-	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
-	defer cancel()
-	call.cover, call.err = s.download(ctx, key, upstream)
 }
 
 func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, error) {

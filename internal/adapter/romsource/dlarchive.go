@@ -13,58 +13,13 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romsource/dlarchiveapi"
 	"app.ddd/internal/domain/rom"
+	"golang.org/x/sync/singleflight"
 )
 
-var _ adapter.RomSource = (*DlArchive)(nil)
-
-type dlArchiveFlight[T any] struct {
-	done  chan struct{}
-	value T
-	err   error
-}
-
-type singleflight[T any] struct {
-	mu    sync.Mutex
-	calls map[string]*dlArchiveFlight[T]
-}
-
-func (s *singleflight[T]) do(ctx context.Context, key string, fn func(context.Context) (T, error)) (T, error) {
-	if err := ctx.Err(); err != nil {
-		var zero T
-		return zero, err
-	}
-	s.mu.Lock()
-	if s.calls == nil {
-		s.calls = map[string]*dlArchiveFlight[T]{}
-	}
-	if call, ok := s.calls[key]; ok {
-		s.mu.Unlock()
-		select {
-		case <-call.done:
-			return call.value, call.err
-		case <-ctx.Done():
-			var zero T
-			return zero, ctx.Err()
-		}
-	}
-	call := &dlArchiveFlight[T]{done: make(chan struct{})}
-	s.calls[key] = call
-	s.mu.Unlock()
-
-	call.err = errFlightAborted
-	func() {
-		defer func() {
-			s.mu.Lock()
-			delete(s.calls, key)
-			s.mu.Unlock()
-			close(call.done)
-		}()
-		call.value, call.err = fn(ctx)
-	}()
-	return call.value, call.err
-}
-
-var errFlightAborted = errors.New("dlarchive: the fetch ended without a result")
+var (
+	_ adapter.RomSource           = (*DlArchive)(nil)
+	_ adapter.RomPlatformResolver = (*DlArchive)(nil)
+)
 
 const dlArchiveMaxResponseBytes = 8 << 20
 
@@ -82,16 +37,30 @@ type DlArchive struct {
 	index   []dlarchiveapi.DlArchiveItem
 	fetched time.Time
 
-	flights singleflight[[]dlarchiveapi.DlArchiveItem]
+	flights singleflight.Group
+}
+
+type DlArchiveOption func(*DlArchive)
+
+func WithDlArchiveBaseURL(baseURL string) DlArchiveOption {
+	return func(d *DlArchive) { d.BaseURL = baseURL }
+}
+
+func WithDlArchiveTTL(ttl time.Duration) DlArchiveOption {
+	return func(d *DlArchive) { d.TTL = ttl }
 }
 
 // NewDlArchive returns the dlarchive source.
-func NewDlArchive(client dlarchiveapi.HttpRequestDoer) *DlArchive {
-	return &DlArchive{
+func NewDlArchive(client dlarchiveapi.HttpRequestDoer, options ...DlArchiveOption) *DlArchive {
+	d := &DlArchive{
 		HTTPClient: client,
 		BaseURL:    "https://uptobox.dlarchive.my.id",
 		TTL:        12 * time.Hour,
 	}
+	for _, option := range options {
+		option(d)
+	}
+	return d
 }
 
 // Name identifies the source.
@@ -175,7 +144,21 @@ func (d *DlArchive) items(ctx context.Context) ([]dlarchiveapi.DlArchiveItem, er
 	if index, ok := d.cachedItems(); ok {
 		return index, nil
 	}
-	return d.flights.do(ctx, "index", d.fetchItems)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	ch := d.flights.DoChan("index", func() (any, error) {
+		return d.fetchItems(ctx)
+	})
+	select {
+	case res := <-ch:
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		return res.Val.([]dlarchiveapi.DlArchiveItem), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (d *DlArchive) cachedItems() ([]dlarchiveapi.DlArchiveItem, bool) {
