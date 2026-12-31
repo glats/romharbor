@@ -15,6 +15,10 @@ docker run --rm --entrypoint sh "$image" -c '
   test "$(id -u)" = 10001
   test -s /etc/ssl/certs/ca-certificates.crt
 '
+docker run --rm --read-only --tmpfs /tmp \
+  --cap-drop ALL --security-opt no-new-privileges:true \
+  --mount "type=volume,source=$volume,target=/data" \
+  --entrypoint /app/migrate "$image"
 start() {
   docker run -d --name "$name" --read-only --tmpfs /tmp \
     --cap-drop ALL --security-opt no-new-privileges:true \
@@ -23,19 +27,17 @@ start() {
   port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}' "$name")
   url="http://127.0.0.1:$port"
   curl --fail --silent --show-error --retry 20 --retry-connrefused \
-    --retry-delay 1 --retry-max-time 60 --max-time 5 "$url/users" > "$scratch/users.html"
+    --retry-delay 1 --retry-max-time 60 --max-time 5 "$url/api/jobs" > "$scratch/jobs.json"
 }
 start
 status=$(curl --silent --show-error --output "$scratch/rejected.json" \
   --write-out '%{http_code}' "$url/api/games?platform=..%2Foutside")
 test "$status" = 400
 grep -F '"error":"unknown platform"' "$scratch/rejected.json"
-status=$(curl --silent --show-error --output "$scratch/created.html" \
-  --write-out '%{http_code}' --data 'name=ContainerSmoke&email=smoke@example.invalid' "$url/users")
-test "$status" = 201
 docker exec "$name" sh -c 'test -s /data/app.db && test -w /data/roms && test -w /data/romcache && test ! -e /outside.json'
 docker stop --time 35 "$name" > /dev/null
 docker rm "$name" > /dev/null
+# The web server refuses an unmigrated database, so a second start without
+# migrating again proves that the database persisted in the volume.
 start
-grep -F ContainerSmoke "$scratch/users.html" > /dev/null
-printf 'Container smoke passed: non-root runtime, tools, rejection, SQLite persistence. Evidence: %s\n' "$scratch"
+printf 'Container smoke passed: non-root runtime, migration, rejection, SQLite persistence. Evidence: %s\n' "$scratch"

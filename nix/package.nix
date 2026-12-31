@@ -8,6 +8,7 @@ buildGo127Module {
   src = lib.cleanSource ../.;
   vendorHash = "sha256-h8RllvxqK/Hr3W/ULYhIe999NYtHovKncltX5s+/d9s=";
   subPackages = [
+    "cmd/migrate"
     "cmd/web"
     "cmd/worker"
   ];
@@ -20,6 +21,7 @@ buildGo127Module {
   '';
 
   postInstall = ''
+    mv "$out/bin/migrate" "$out/bin/romharbor-migrate"
     mv "$out/bin/web" "$out/bin/romharbor"
     mv "$out/bin/worker" "$out/bin/romharbor-worker"
   '';

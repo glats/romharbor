@@ -1,7 +1,26 @@
 services:
+  romharbor-migrate:
+    image: ${ROMHARBOR_IMAGE:-romharbor:local}
+    build: .
+    entrypoint: ["/app/migrate"]
+    volumes:
+      - romharbor-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    restart: "no"
+
   romharbor:
     image: ${ROMHARBOR_IMAGE:-romharbor:local}
     build: .
+    depends_on:
+      romharbor-migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${ROMHARBOR_PORT:-8080}:8080"
     volumes:
@@ -20,6 +39,9 @@ services:
   romharbor-worker:
     image: ${ROMHARBOR_IMAGE:-romharbor:local}
     entrypoint: ["/app/worker"]
+    depends_on:
+      romharbor-migrate:
+        condition: service_completed_successfully
     volumes:
       - romharbor-data:/data
     read_only: true
