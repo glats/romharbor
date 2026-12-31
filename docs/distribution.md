@@ -17,18 +17,20 @@ only `127.0.0.1:8080` and stores the SQLite database, cache and library in the n
 `romharbor-data`. The process runs as UID/GID `10001:10001`, with a read-only root filesystem.
 The image includes trusted CA certificates. Do not delete the volume during upgrades.
 
-Compose starts two services from the same image: `romharbor` serves the web interface and
-`romharbor-worker` runs the queued downloads. Both mount the same volume and use the same
-database; only the web service publishes a port. Without the worker service, downloads are queued
-and never start.
+Compose first runs `romharbor-migrate`, which applies the database migrations and exits. It then starts
+two services from the same image: `romharbor` serves the web interface and `romharbor-worker` runs the
+queued downloads. All of them mount the same volume and use the same database; only the web service
+publishes a port. Without the worker service, downloads are queued and never start.
 
 To build and run without Compose, including with Podman, use the Dockerfile and the equivalent
 command in the main README, replacing `docker` with `podman` where appropriate. Podman is an
 intended OCI-compatible path; do not infer runtime verification from the Docker tests.
 
-The image ships two executables: `/app/web` is the default entry point and `/app/worker` is the
-download worker. Run both against the same `/data` volume. A container that only runs the web
-entry point queues downloads that no worker claims.
+The image ships three executables: `/app/web` is the default entry point, `/app/worker` is the
+download worker and `/app/migrate` applies the database migrations. Run all of them against the same
+`/data` volume, `/app/migrate` first and again after every update: the other two refuse to start on a
+database with pending migrations. A container that only runs the web entry point queues downloads that
+no worker claims.
 
 After a versioned public image actually exists, replace `X.Y.Z` with that released version:
 
@@ -57,9 +59,10 @@ nix build .#romharbor
 nix run .# -- --help
 ```
 
-The package ships two executables: `bin/romharbor` is the web server and `bin/romharbor-worker`
-is the download worker. `nix run .#` starts the web server; run the worker binary as a second
-process against the same database to execute the queued downloads.
+The package ships three executables: `bin/romharbor` is the web server, `bin/romharbor-worker`
+is the download worker and `bin/romharbor-migrate` applies the database migrations. Run
+`nix shell .# -c romharbor-migrate` first. `nix run .#` starts the web server; run the worker binary as
+a second process against the same database to execute the queued downloads.
 
 Outputs are declared for `x86_64-linux` and `aarch64-linux`. CI builds them on native runners.
 An evaluation is not a runtime test, and Darwin is not a supported flake target in this delivery.
@@ -114,16 +117,17 @@ module does not take ownership of an existing library. Storage paths must be abs
 sandbox protects home directories, so use a location such as `/srv` or a mounted media directory,
 not a directory under `/home`. External mounts must be available when the service starts.
 
-Enabling the module starts two units that share the user, group, storage paths and database:
-`romharbor.service` serves the web interface and `romharbor-worker.service` claims the queued
-downloads and runs them. Neither unit depends on the other, so either can be restarted on its own.
+Enabling the module starts units that share the user, group, storage paths and database:
+`romharbor-migrate.service` applies the database migrations, `romharbor.service` serves the web interface
+and `romharbor-worker.service` claims the queued downloads and runs them. The last two require the
+migration unit but not each other, so either can be restarted on its own.
 The worker needs no HTTP address and no ROM source list. Its retry and retention policy comes from
 `JOBS_MAX_ATTEMPTS`, `JOBS_RETRY_DELAY`, `JOBS_RETENTION` and `JOBS_TIMEOUT` (see the README table);
 set them for the NixOS unit with `systemd.services.romharbor-worker.environment`.
 
 No firewall port, domain or authentication provider is configured automatically. Keep the default
-loopback binding unless a trusted authenticated reverse proxy is configured. The inherited `/users`
-example is still present; do not expose an unauthenticated installation to the public Internet.
+loopback binding unless a trusted authenticated reverse proxy is configured. Do not expose an
+unauthenticated installation to the public Internet.
 
 ## Verification and publishing
 
@@ -146,7 +150,7 @@ nix build --no-link .#default
 nix build --no-link .#checks.x86_64-linux.service
 ```
 
-The smoke test uses synthetic local user data, never upstream listings or ROM payloads. It rejects
+The smoke test uses an empty local database, never upstream listings or ROM payloads. It rejects
 an invalid-platform request with HTTP 400 without touching a neighboring JSON file. Valid platform
 and empty-platform API requests retain their prior behavior.
 

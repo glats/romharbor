@@ -94,10 +94,40 @@ in
     };
     users.groups = mkIf (cfg.group == "romharbor") { romharbor = { }; };
 
+    systemd.services.romharbor-migrate = {
+      description = "ROMHarbor database migrations";
+      environment = {
+        DATABASE_PATH = cfg.databasePath;
+        LOG_PRETTY = "false";
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${cfg.package}/bin/romharbor-migrate";
+        User = cfg.user;
+        Group = cfg.group;
+        WorkingDirectory = "/var/lib/romharbor";
+        StateDirectory = "romharbor";
+        StateDirectoryMode = "0750";
+        UMask = "0027";
+        PrivateTmp = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        NoNewPrivileges = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        ReadWritePaths = [ "-${builtins.dirOf cfg.databasePath}" ];
+      };
+    };
+
     systemd.services.romharbor = {
       description = "ROMHarbor catalog and downloads";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
+      requires = [ "romharbor-migrate.service" ];
+      after = [
+        "network.target"
+        "romharbor-migrate.service"
+      ];
       environment = {
         HTTP_ADDR = cfg.address;
         DATABASE_PATH = cfg.databasePath;
@@ -136,7 +166,11 @@ in
     systemd.services.romharbor-worker = {
       description = "ROMHarbor download worker";
       wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
+      requires = [ "romharbor-migrate.service" ];
+      after = [
+        "network.target"
+        "romharbor-migrate.service"
+      ];
       environment = {
         DATABASE_PATH = cfg.databasePath;
         ROM_LIBRARY_PATH = cfg.libraryPath;
