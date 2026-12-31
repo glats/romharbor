@@ -294,3 +294,39 @@ func TestExpiredMissingMarkersAreSweptWhenTheCachePrunes(t *testing.T) {
 
 	assert.NoFileExists(t, stale)
 }
+
+func TestShutdownCancelsInFlightFetchWithoutWritingMarker(t *testing.T) {
+	started := make(chan struct{})
+	_, rewrite := upstream(t, func(_ http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	})
+	dir := t.TempDir()
+	store := New(dir, rewrite)
+
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := store.Cover(context.Background(), "snes", "Slow")
+		errCh <- err
+	}()
+	<-started
+
+	require.NoError(t, store.Shutdown(context.Background()))
+	assert.ErrorIs(t, <-errCh, rom.ErrShuttingDown)
+	assert.NoFileExists(t, store.markerPath(cacheKey("snes", "Slow")))
+	assert.NoError(t, store.Shutdown(context.Background()))
+}
+
+func TestCoverAfterShutdownReturnsShuttingDownWithoutCallingUpstream(t *testing.T) {
+	var requests atomic.Int32
+	_, rewrite := upstream(t, func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = w.Write(pngBytes)
+	})
+	store := New(t.TempDir(), rewrite)
+	require.NoError(t, store.Shutdown(context.Background()))
+
+	_, err := store.Cover(context.Background(), "snes", "After")
+	assert.ErrorIs(t, err, rom.ErrShuttingDown)
+	assert.Zero(t, requests.Load())
+}

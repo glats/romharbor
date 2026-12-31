@@ -86,7 +86,7 @@ func OpenWeb(ctx context.Context, cfg config.Config) (*WebRuntime, error) {
 		App:     application,
 		Sources: sourceNames(sources),
 		closeFn: func(shutdownCtx context.Context) error {
-			return errors.Join(downloads.Shutdown(shutdownCtx), db.Close())
+			return errors.Join(downloads.Shutdown(shutdownCtx), covers.Shutdown(shutdownCtx), db.Close())
 		},
 	}, nil
 }

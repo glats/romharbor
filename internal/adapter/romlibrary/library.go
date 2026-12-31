@@ -18,30 +18,42 @@ import (
 	"app.ddd/internal/domain/rom"
 )
 
-// The HTTP statuses a retry cannot fix.
 const (
-	statusBadRequest   = 400
-	statusUnauthorized = 401
-	statusForbidden    = 403
-	statusNotFound     = 404
-	statusGone         = 410
+	statusBadRequest     = 400
+	statusUnauthorized   = 401
+	statusForbidden      = 403
+	statusNotFound       = 404
+	statusGone           = 410
+	defaultMaxConcurrent = 4
 )
 
 // errRestart asks for the download to start again from its first byte.
 var errRestart = errors.New("restart the download")
 
+type keyGate struct {
+	ch   chan struct{}
+	refs int
+}
+
 type Library struct {
-	installOnce sync.Once
-	installGate chan struct{}
-	limits      extractLimits
-	Root        string
-	Fetcher     adapter.RomFetcher
+	installOnce   sync.Once
+	installGate   chan struct{}
+	destMu        sync.Mutex
+	destLocks     map[string]*keyGate
+	maxConcurrent int
+	limits        extractLimits
+	Root          string
+	Fetcher       adapter.RomFetcher
 }
 
 type Option func(*Library)
 
 func WithFetcher(fetcher adapter.RomFetcher) Option {
 	return func(l *Library) { l.Fetcher = fetcher }
+}
+
+func WithMaxConcurrent(n int) Option {
+	return func(l *Library) { l.maxConcurrent = n }
 }
 
 func New(root string, options ...Option) *Library {
@@ -60,23 +72,17 @@ var (
 // Install downloads the file into the library and reports where it landed as a
 // slash-separated path relative to the library root.
 func (l *Library) Install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
-	result, err := l.install(ctx, req, progress)
-	if err != nil {
-		return result, err
-	}
-	relative, err := filepath.Rel(filepath.Clean(l.Root), result.Path())
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return rom.InstallResult{}, notRetryable(fmt.Errorf("installed path %q is outside the library root %q", result.Path(), l.Root))
-	}
-	if err := writePlaylist(result.Path()); err != nil {
-		slog.Warn("refresh disc playlist", "path", result.Path(), "error", err)
-	}
-	return result.WithPath(filepath.ToSlash(relative)), nil
+	return l.install(ctx, req, progress)
 }
 
 func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
 	l.installOnce.Do(func() {
-		l.installGate = make(chan struct{}, 1)
+		concurrency := l.maxConcurrent
+		if concurrency <= 0 {
+			concurrency = defaultMaxConcurrent
+		}
+		l.installGate = make(chan struct{}, concurrency)
+		l.destLocks = map[string]*keyGate{}
 		if l.limits == (extractLimits{}) {
 			l.limits = defaultExtractLimits
 		}
@@ -96,6 +102,11 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if err != nil {
 		return rom.InstallResult{}, err
 	}
+	releaseDest, err := l.acquireDestination(ctx, installLockKey(plan))
+	if err != nil {
+		return rom.InstallResult{}, err
+	}
+	defer releaseDest()
 	select {
 	case l.installGate <- struct{}{}:
 		defer func() { <-l.installGate }()
@@ -105,6 +116,21 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	if err := ctx.Err(); err != nil {
 		return rom.InstallResult{}, err
 	}
+	result, err := l.installLocked(ctx, file, platform, plan, progress)
+	if err != nil {
+		return result, err
+	}
+	relative, err := filepath.Rel(filepath.Clean(l.Root), result.Path())
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return rom.InstallResult{}, notRetryable(fmt.Errorf("installed path %q is outside the library root %q", result.Path(), l.Root))
+	}
+	if err := writePlaylist(result.Path()); err != nil {
+		slog.Warn("refresh disc playlist", "path", result.Path(), "error", err)
+	}
+	return result.WithPath(filepath.ToSlash(relative)), nil
+}
+
+func (l *Library) installLocked(ctx context.Context, file rom.File, platform rom.Platform, plan rom.InstallPlan, progress func(downloaded, total int64)) (rom.InstallResult, error) {
 	dir := filepath.Join(l.Root, plan.Folder())
 	target, err := l.targetPath(plan.Folder(), plan.Base()+plan.Ext())
 	if err != nil {
@@ -230,6 +256,44 @@ func (l *Library) installSet(ctx context.Context, plan rom.InstallPlan, dir stri
 	}
 	discard(archivePath)
 	return installedSetResult(folder, false, true)
+}
+
+func installLockKey(plan rom.InstallPlan) string {
+	if group, _, ok := rom.DiscOf(plan.Base()); ok {
+		return plan.Folder() + "/" + group
+	}
+	return plan.Folder() + "/" + plan.Base()
+}
+
+func (l *Library) acquireDestination(ctx context.Context, key string) (func(), error) {
+	l.destMu.Lock()
+	gate, ok := l.destLocks[key]
+	if !ok {
+		gate = &keyGate{ch: make(chan struct{}, 1)}
+		l.destLocks[key] = gate
+	}
+	gate.refs++
+	l.destMu.Unlock()
+
+	select {
+	case gate.ch <- struct{}{}:
+		return func() {
+			<-gate.ch
+			l.releaseDestination(key, gate)
+		}, nil
+	case <-ctx.Done():
+		l.releaseDestination(key, gate)
+		return nil, ctx.Err()
+	}
+}
+
+func (l *Library) releaseDestination(key string, gate *keyGate) {
+	l.destMu.Lock()
+	gate.refs--
+	if gate.refs == 0 && l.destLocks[key] == gate {
+		delete(l.destLocks, key)
+	}
+	l.destMu.Unlock()
 }
 
 // targetPath returns the path a file takes inside the library and refuses a
