@@ -92,6 +92,6 @@ func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(rom.Job
 	}
 }
 
-func status(want string) func(rom.Job) bool {
+func status(want rom.JobStatus) func(rom.Job) bool {
 	return func(j rom.Job) bool { return j.Status() == want }
 }

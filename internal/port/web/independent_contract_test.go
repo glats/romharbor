@@ -155,7 +155,7 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 		deadline := time.Now().Add(time.Second)
 		for {
 			j := getJob(t, jobs, queued.ID)
-			if j.Status() == "done" {
+			if j.Status() == rom.JobDone {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -202,7 +202,7 @@ func TestIndependentShutdownCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := getJob(t, jobs, "1")
-	if j.Status() != "queued" || j.ErrorMessage() != "" || !j.Finished().IsZero() || j.Total() != 9 {
+	if j.Status() != rom.JobQueued || j.ErrorMessage() != "" || !j.Finished().IsZero() || j.Total() != 9 {
 		t.Fatal("an interrupted download must stay resumable", j)
 	}
 }

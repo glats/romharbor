@@ -74,7 +74,7 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 			}
 			for i, write := range writes {
 				before := hash()
-				if e := write(); !errors.Is(e, rom.ErrLeaseLost) {
+				if e := write(); !errors.Is(e, ErrLeaseLost) {
 					t.Fatalf("write %d: %v", i, e)
 				}
 				if before != hash() {
@@ -82,7 +82,7 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 				}
 			}
 			clock.Advance(second.Lease().Until().Sub(clock.Now()) + time.Millisecond)
-			if _, err = s.Heartbeat(ctx, second.Lease(), 1, 1, time.Minute); !errors.Is(err, rom.ErrLeaseLost) {
+			if _, err = s.Heartbeat(ctx, second.Lease(), 1, 1, time.Minute); !errors.Is(err, ErrLeaseLost) {
 				t.Fatal("expired heartbeat renewed", err)
 			}
 		})

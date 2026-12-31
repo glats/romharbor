@@ -69,7 +69,7 @@ func (c *checksums) verify() error {
 	if !found {
 		return nil
 	}
-	return notRetryable(fmt.Errorf("romcatalog: %s checksum mismatch: expected %s, got %s", algorithm, expected, actual))
+	return notRetryable(fmt.Errorf("%s checksum mismatch: expected %s, got %s", algorithm, expected, actual))
 }
 
 // hashFile feeds the bytes of an existing file into the digests, stopping
@@ -77,11 +77,11 @@ func (c *checksums) verify() error {
 func (c *checksums) hashFile(ctx context.Context, path string) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("romcatalog: open %s for checksum: %w", path, err)
+		return fmt.Errorf("open %s for checksum: %w", path, err)
 	}
 	defer func() { _ = f.Close() }()
 	if _, err := copyToDigests(ctx, c, f); err != nil {
-		return fmt.Errorf("romcatalog: checksum %s: %w", path, err)
+		return fmt.Errorf("checksum %s: %w", path, err)
 	}
 	return nil
 }

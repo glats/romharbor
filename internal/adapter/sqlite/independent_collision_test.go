@@ -26,7 +26,7 @@ func TestHeartbeatInvalidatesPreviousTokenWithinMillisecond(t *testing.T) {
 	assert.True(t, renewed.Until().After(claim.Lease().Until()), "the renewal issues a new token")
 
 	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
-	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the previous token completed the job")
+	assert.ErrorIs(t, err, ErrLeaseLost, "the previous token completed the job")
 }
 
 func TestReleasedHolderCannotFinishReplacementClaim(t *testing.T) {
@@ -45,7 +45,7 @@ func TestReleasedHolderCannotFinishReplacementClaim(t *testing.T) {
 	assert.True(t, replacement.Lease().Until().After(claim.Lease().Until()), "the replacement issues a new token")
 
 	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
-	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the released holder completed the replacement job")
+	assert.ErrorIs(t, err, ErrLeaseLost, "the released holder completed the replacement job")
 }
 
 func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
@@ -74,7 +74,7 @@ func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
 	assert.True(t, second.Lease().Until().After(first.Lease().Until()), "the recovered row keeps its lease sequence")
 
 	err = store.Complete(ctx, first.Lease(), rom.InstallResult{})
-	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the previous holder completed the recovered job")
+	assert.ErrorIs(t, err, ErrLeaseLost, "the previous holder completed the recovered job")
 }
 
 func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
@@ -135,7 +135,7 @@ func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 				previous := scenario.issue(ctx, t, store)
 
 				err := write.write(ctx, store, previous)
-				assert.ErrorIs(t, err, rom.ErrLeaseLost, "the previous token wrote the job")
+				assert.ErrorIs(t, err, ErrLeaseLost, "the previous token wrote the job")
 			})
 		}
 	}

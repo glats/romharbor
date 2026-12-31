@@ -32,7 +32,7 @@ func writePlaylist(installed string) error {
 	}
 	listing, err := os.ReadDir(dir)
 	if err != nil {
-		return fmt.Errorf("romcatalog: read %s: %w", dir, err)
+		return fmt.Errorf("read %s: %w", dir, err)
 	}
 	best := map[int]discEntry{}
 	for _, item := range listing {
@@ -64,11 +64,11 @@ func writePlaylist(installed string) error {
 	target := filepath.Join(dir, group+".m3u")
 	temporary := tempPath(dir, filepath.Base(target))
 	if err := os.WriteFile(temporary, []byte(body.String()), 0o644); err != nil {
-		return fmt.Errorf("romcatalog: write playlist: %w", err)
+		return fmt.Errorf("write playlist: %w", err)
 	}
 	if err := os.Rename(temporary, target); err != nil {
 		_ = os.Remove(temporary)
-		return fmt.Errorf("romcatalog: install playlist: %w", err)
+		return fmt.Errorf("install playlist: %w", err)
 	}
 	return nil
 }

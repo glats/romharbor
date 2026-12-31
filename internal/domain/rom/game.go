@@ -1,6 +1,12 @@
 package rom
 
-import "time"
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"time"
+)
 
 // File is one downloadable artifact of a game.
 type File struct {
@@ -112,7 +118,7 @@ func WithGameCover(cover string) GameOption {
 }
 
 func WithGameScreenshots(screenshots []string) GameOption {
-	return func(g *Game) { g.screenshots = screenshots }
+	return func(g *Game) { g.screenshots = slices.Clone(screenshots) }
 }
 
 func WithGamePageURL(pageURL string) GameOption {
@@ -120,7 +126,7 @@ func WithGamePageURL(pageURL string) GameOption {
 }
 
 func WithGameFiles(files []File) GameOption {
-	return func(g *Game) { g.files = files }
+	return func(g *Game) { g.files = slices.Clone(files) }
 }
 
 func (g Game) WithCover(cover string) Game {
@@ -135,9 +141,33 @@ func (g Game) Title() string         { return g.title }
 func (g Game) Region() string        { return g.region }
 func (g Game) Size() int64           { return g.size }
 func (g Game) Cover() string         { return g.cover }
-func (g Game) Screenshots() []string { return g.screenshots }
+func (g Game) Screenshots() []string { return slices.Clone(g.screenshots) }
 func (g Game) PageURL() string       { return g.pageURL }
-func (g Game) Files() []File         { return g.files }
+func (g Game) Files() []File         { return slices.Clone(g.files) }
+
+func (g Game) Validate() error {
+	if strings.TrimSpace(g.id) == "" {
+		return fmt.Errorf("%w: id is required", ErrInvalidGame)
+	}
+	if strings.TrimSpace(g.platform) == "" {
+		return fmt.Errorf("%w: platform is required", ErrInvalidGame)
+	}
+	if strings.TrimSpace(g.title) == "" {
+		return fmt.Errorf("%w: title is required", ErrInvalidGame)
+	}
+	if g.size < 0 {
+		return fmt.Errorf("%w: size must be non-negative", ErrInvalidGame)
+	}
+	for _, f := range g.files {
+		if strings.TrimSpace(f.name) == "" {
+			return fmt.Errorf("%w: file name is required", ErrInvalidGame)
+		}
+		if f.size < 0 {
+			return fmt.Errorf("%w: file size must be non-negative", ErrInvalidGame)
+		}
+	}
+	return nil
+}
 
 // Main returns the main file of the game.
 func (g Game) Main() (File, bool) {
@@ -194,11 +224,11 @@ type Listing struct {
 }
 
 func NewListing(fetched time.Time, games []Game) Listing {
-	return Listing{fetched: fetched, games: games}
+	return Listing{fetched: fetched, games: slices.Clone(games)}
 }
 
 func (l Listing) Fetched() time.Time { return l.fetched }
-func (l Listing) Games() []Game      { return l.games }
+func (l Listing) Games() []Game      { return slices.Clone(l.games) }
 
 // GamePage is a page of games together with the names of the sources that did
 // not answer the query.
@@ -208,26 +238,38 @@ type GamePage struct {
 }
 
 func NewGamePage(games []Game, failedSources []string) GamePage {
-	return GamePage{games: games, failedSources: failedSources}
+	return GamePage{games: slices.Clone(games), failedSources: slices.Clone(failedSources)}
 }
 
-func (p GamePage) Games() []Game           { return p.games }
-func (p GamePage) FailedSources() []string { return p.failedSources }
+func (p GamePage) Games() []Game           { return slices.Clone(p.games) }
+func (p GamePage) FailedSources() []string { return slices.Clone(p.failedSources) }
 
-// Job statuses.
+type JobStatus string
+
 const (
-	JobQueued  = "queued"
-	JobRunning = "running"
-	JobDone    = "done"
-	JobFailed  = "failed"
+	JobQueued  JobStatus = "queued"
+	JobRunning JobStatus = "running"
+	JobDone    JobStatus = "done"
+	JobFailed  JobStatus = "failed"
 )
+
+func (s JobStatus) String() string { return string(s) }
+
+func (s JobStatus) IsValid() bool {
+	switch s {
+	case JobQueued, JobRunning, JobDone, JobFailed:
+		return true
+	default:
+		return false
+	}
+}
 
 // Job is one running or finished download.
 type Job struct {
 	id           string
 	gameID       string
 	title        string
-	status       string
+	status       JobStatus
 	downloaded   int64
 	total        int64
 	errorMessage string
@@ -258,7 +300,7 @@ func WithJobTitle(title string) JobOption {
 	return func(j *Job) { j.title = title }
 }
 
-func WithJobStatus(status string) JobOption {
+func WithJobStatus(status JobStatus) JobOption {
 	return func(j *Job) { j.status = status }
 }
 
@@ -289,13 +331,65 @@ func WithJobFinished(finished time.Time) JobOption {
 func (j Job) ID() string           { return j.id }
 func (j Job) GameID() string       { return j.gameID }
 func (j Job) Title() string        { return j.title }
-func (j Job) Status() string       { return j.status }
+func (j Job) Status() JobStatus    { return j.status }
 func (j Job) Downloaded() int64    { return j.downloaded }
 func (j Job) Total() int64         { return j.total }
 func (j Job) ErrorMessage() string { return j.errorMessage }
 func (j Job) Path() string         { return j.path }
 func (j Job) Started() time.Time   { return j.started }
 func (j Job) Finished() time.Time  { return j.finished }
+
+func (j Job) IsActive() bool {
+	return j.status == JobQueued || j.status == JobRunning
+}
+
+func (j Job) ProgressPercent() int {
+	if j.status == JobDone {
+		return 100
+	}
+	if j.total <= 0 {
+		return 0
+	}
+	percent := int(math.Round(float64(j.downloaded) / float64(j.total) * 100))
+	if percent < 0 {
+		return 0
+	}
+	if percent > 100 {
+		return 100
+	}
+	return percent
+}
+
+func (j Job) PlatformFolder() string {
+	folder, _, found := strings.Cut(j.path, "/")
+	if !found || folder == "" {
+		return ""
+	}
+	return folder
+}
+
+func (j Job) IsPlayStation() bool {
+	return j.PlatformFolder() == "psx"
+}
+
+func (j Job) Validate() error {
+	if strings.TrimSpace(j.id) == "" {
+		return fmt.Errorf("%w: id is required", ErrInvalidJob)
+	}
+	if strings.TrimSpace(j.gameID) == "" {
+		return fmt.Errorf("%w: game id is required", ErrInvalidJob)
+	}
+	if !j.status.IsValid() {
+		return fmt.Errorf("%w: status %q is invalid", ErrInvalidJob, j.status)
+	}
+	if j.downloaded < 0 || j.total < 0 {
+		return fmt.Errorf("%w: byte counts must be non-negative", ErrInvalidJob)
+	}
+	if !j.started.IsZero() && !j.finished.IsZero() && j.finished.Before(j.started) {
+		return fmt.Errorf("%w: finished time precedes started time", ErrInvalidJob)
+	}
+	return nil
+}
 
 // InstallRequest describes one download into the library.
 type InstallRequest struct {
@@ -311,6 +405,25 @@ func NewInstallRequest(game Game, file File, platform Platform) InstallRequest {
 func (r InstallRequest) Game() Game         { return r.game }
 func (r InstallRequest) File() File         { return r.file }
 func (r InstallRequest) Platform() Platform { return r.platform }
+
+func (r InstallRequest) Validate() error {
+	if err := r.game.Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidInstallRequest, err)
+	}
+	if strings.TrimSpace(r.file.name) == "" {
+		return fmt.Errorf("%w: file name is required", ErrInvalidInstallRequest)
+	}
+	if r.file.size < 0 {
+		return fmt.Errorf("%w: file size must be non-negative", ErrInvalidInstallRequest)
+	}
+	if strings.TrimSpace(r.file.url) == "" {
+		return fmt.Errorf("%w: file url is required", ErrInvalidInstallRequest)
+	}
+	if _, err := r.platform.Destination(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidInstallRequest, err)
+	}
+	return nil
+}
 
 // InstallResult reports what was installed.
 type InstallResult struct {
@@ -346,7 +459,7 @@ func Page(games []Game, offset, limit int) []Game {
 	if limit > 0 && len(games) > limit {
 		games = games[:limit]
 	}
-	return games
+	return slices.Clone(games)
 }
 
 // JobLease is the proof that a worker still owns a running job: it carries

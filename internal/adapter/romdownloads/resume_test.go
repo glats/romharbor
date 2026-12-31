@@ -74,7 +74,7 @@ func TestARestartResumesAPartialFileWithARangeRequest(t *testing.T) {
 	require.NoError(t, first.Shutdown(context.Background()))
 
 	state, attempts, errText := storedAttempts(t, path, job.ID())
-	assert.Equal(t, rom.JobQueued, state)
+	assert.Equal(t, rom.JobQueued.String(), state)
 	assert.Zero(t, attempts, "an interrupted download does not consume an attempt")
 	assert.Empty(t, errText)
 

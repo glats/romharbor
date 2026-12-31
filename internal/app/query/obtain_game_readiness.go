@@ -2,7 +2,6 @@ package query
 
 import (
 	"context"
-	"strings"
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
@@ -33,7 +32,7 @@ func (q obtainGameReadinessQuery) Handle(ctx context.Context, input ObtainGameRe
 	if _, err := q.inspector.PrepareGameBundle(ctx, job); err == nil {
 		report = report.WithBundleReady(true)
 	}
-	if strings.HasPrefix(job.Path(), "psx/") {
+	if job.IsPlayStation() {
 		report = report.WithCompatibility(rom.PlayStationCompatibility(report))
 	}
 	return report, nil

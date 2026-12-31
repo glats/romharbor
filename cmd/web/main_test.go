@@ -208,7 +208,7 @@ func TestTheWebServerQueuesTheDownloadsWithoutRunningThem(t *testing.T) {
 	var status string
 	var attempts int
 	require.NoError(t, raw.QueryRow(`SELECT status, attempts FROM jobs WHERE id = ?`, job.ID()).Scan(&status, &attempts))
-	assert.Equal(t, rom.JobQueued, status, "the web server does not run the downloads")
+	assert.Equal(t, rom.JobQueued.String(), status, "the web server does not run the downloads")
 	assert.Zero(t, attempts, "the web server does not claim the downloads")
 }
 

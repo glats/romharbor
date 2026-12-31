@@ -129,3 +129,8 @@ type RangeNotSatisfiableError interface {
 	error
 	IsRangeNotSatisfiable() bool
 }
+
+type LeaseLostError interface {
+	error
+	IsLeaseLost() bool
+}

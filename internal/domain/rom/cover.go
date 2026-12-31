@@ -1,16 +1,18 @@
 package rom
 
+import "slices"
+
 type Cover struct {
 	data        []byte
 	contentType string
 }
 
 func NewCover(data []byte, contentType string) Cover {
-	return Cover{data: data, contentType: contentType}
+	return Cover{data: slices.Clone(data), contentType: contentType}
 }
 
 func (c Cover) Data() []byte {
-	return c.data
+	return slices.Clone(c.data)
 }
 
 func (c Cover) ContentType() string {

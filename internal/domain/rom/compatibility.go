@@ -3,6 +3,7 @@ package rom
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -13,11 +14,11 @@ type Compatibility struct {
 }
 
 func NewCompatibility(compatible bool, labels []string) Compatibility {
-	return Compatibility{compatible: compatible, labels: labels}
+	return Compatibility{compatible: compatible, labels: slices.Clone(labels)}
 }
 
 func (c Compatibility) Compatible() bool { return c.compatible }
-func (c Compatibility) Labels() []string { return c.labels }
+func (c Compatibility) Labels() []string { return slices.Clone(c.labels) }
 
 // The tokens the compatibility decision carries.
 const (

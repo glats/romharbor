@@ -39,7 +39,7 @@ func TestVerifierMissingLease(t *testing.T) {
 	lease := rom.NewJobLease("999", time.Now())
 	_, beat := s.Heartbeat(context.Background(), lease, 0, 0, 0)
 	for _, e := range []error{beat, s.Complete(context.Background(), lease, rom.InstallResult{}), s.Retry(context.Background(), lease, errors.New("x"), time.Now()), s.Release(context.Background(), lease), s.Fail(context.Background(), lease, errors.New("x"))} {
-		if !errors.Is(e, rom.ErrLeaseLost) {
+		if !errors.Is(e, ErrLeaseLost) {
 			t.Fatal(e)
 		}
 	}

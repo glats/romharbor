@@ -121,7 +121,7 @@ func SplitFileName(fileName string) (string, string, error) {
 	ext := path.Ext(name)
 	base := strings.Trim(truncateBytes(strings.TrimSuffix(name, ext), maxBaseNameBytes), ". ")
 	if base == "" {
-		return "", "", fmt.Errorf("romcatalog: %q has no usable ROM name", fileName)
+		return "", "", fmt.Errorf("%q has no usable ROM name", fileName)
 	}
 	return base, ext, nil
 }
@@ -178,7 +178,7 @@ func HasROMExt(name string, exts []string) bool {
 
 // NoROMError reports an archive that holds no file with an accepted extension.
 func NoROMError(exts []string) error {
-	return fmt.Errorf("romcatalog: archive contains no file with extension %s", strings.Join(exts, ", "))
+	return fmt.Errorf("archive contains no file with extension %s", strings.Join(exts, ", "))
 }
 
 var discTag = regexp.MustCompile(`(?i)\s*\((?:disc|disk|cd)\s*(\d+)(?:\s*of\s*(\d+))?\)`)

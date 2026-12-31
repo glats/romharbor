@@ -10,6 +10,11 @@ import (
 	"app.ddd/internal/domain/rom"
 )
 
+type fakeLeaseLostError struct{}
+
+func (fakeLeaseLostError) Error() string     { return "job lease lost" }
+func (fakeLeaseLostError) IsLeaseLost() bool { return true }
+
 type verifierQueue struct {
 	adapter.RomJobWorker
 	beats, complete, fail, retry, release int
@@ -20,7 +25,7 @@ type verifierQueue struct {
 func (q *verifierQueue) Heartbeat(context.Context, rom.JobLease, int64, int64, time.Duration) (rom.JobLease, error) {
 	q.beats++
 	if q.lost {
-		return rom.JobLease{}, rom.ErrLeaseLost
+		return rom.JobLease{}, fakeLeaseLostError{}
 	}
 	return rom.JobLease{}, nil
 }

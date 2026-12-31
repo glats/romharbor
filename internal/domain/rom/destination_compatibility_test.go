@@ -7,8 +7,9 @@ import (
 
 func TestPlayStationCompatibility(t *testing.T) {
 	for _, tc := range []struct {
-		name, entry, readiness string
-		statuses               []string
+		name, entry string
+		readiness   ReadinessStatus
+		statuses    []string
 	}{
 		{"documented playlist", "game.M3U", ReadinessComplete, []string{"format_supported", "format_supported", "format_supported"}},
 		{"standalone bin differs by destination", "game.bin", ReadinessComplete, []string{"format_unsupported", "format_supported", "format_unsupported"}},

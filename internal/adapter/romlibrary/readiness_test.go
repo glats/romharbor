@@ -12,8 +12,9 @@ import (
 
 func TestInspectGameIndexEvidence(t *testing.T) {
 	for _, tc := range []struct {
-		name, entry, title, body, status string
-		discs                            []int
+		name, entry, title, body string
+		status                   rom.ReadinessStatus
+		discs                    []int
 	}{
 		{"partial cue", "game.cue", "", "FILE \"one.bin\" BINARY\nFILE\n", rom.ReadinessUnknown, nil},
 		{"playlist cycle", "game.m3u", "", "game.m3u\n", rom.ReadinessUnknown, nil},
@@ -73,15 +74,16 @@ func TestInspectInstalledGame(t *testing.T) {
 		pl = "psx/Driver 2 (USA).m3u"
 	)
 	for _, tc := range []struct {
-		name, title, playlist, status string
-		track                         bool
-		missing                       []string
-		discs                         []int
+		name, title, playlist string
+		status                rom.ReadinessStatus
+		track                 bool
+		missing               []string
+		discs                 []int
 	}{
-		{"complete", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", "complete", true, nil, nil},
-		{"missing track", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", "incomplete", false, []string{d2 + "/game.bin"}, nil},
-		{"missing disc", filepath.Base(d1), "", "incomplete", false, nil, []int{2}},
-		{"unknown count", "Driver 2 (USA) (Disc 1)", "", "unknown", false, nil, nil},
+		{"complete", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", rom.ReadinessComplete, true, nil, nil},
+		{"missing track", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", rom.ReadinessIncomplete, false, []string{d2 + "/game.bin"}, nil},
+		{"missing disc", filepath.Base(d1), "", rom.ReadinessIncomplete, false, nil, []int{2}},
+		{"unknown count", "Driver 2 (USA) (Disc 1)", "", rom.ReadinessUnknown, false, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			library := Library{Root: t.TempDir()}
@@ -108,7 +110,7 @@ func TestInspectInstalledGame(t *testing.T) {
 			if got.Status() != tc.status || !reflect.DeepEqual(got.MissingFiles(), tc.missing) || !reflect.DeepEqual(got.MissingDiscs(), tc.discs) {
 				t.Fatalf("inspect = %+v, want %s with files %v and discs %v", got, tc.status, tc.missing, tc.discs)
 			}
-			if tc.status == "complete" && (got.EntryPoint() != pl || len(got.Files()) != 5) {
+			if tc.status == rom.ReadinessComplete && (got.EntryPoint() != pl || len(got.Files()) != 5) {
 				t.Fatalf("complete set = %+v", got)
 			}
 		})
