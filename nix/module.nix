@@ -47,6 +47,7 @@ in
         types.enum [
           "archive.org"
           "dlarchive"
+          "homebrewhub"
           "lolroms"
         ]
       );

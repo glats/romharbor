@@ -111,6 +111,8 @@ func buildSources(list string) ([]adapter.RomSource, error) {
 			sources = append(sources, romsource.NewArchiveOrg(client))
 		case "dlarchive":
 			sources = append(sources, romsource.NewDlArchive(client))
+		case "homebrewhub":
+			sources = append(sources, romsource.NewHomebrewHub(client))
 		case "lolroms":
 			sources = append(sources, romsource.NewLolRoms(client))
 		default:

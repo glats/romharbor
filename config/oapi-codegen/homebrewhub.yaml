@@ -1,0 +1,5 @@
+package: homebrewhubapi
+output: internal/adapter/romsource/homebrewhubapi/client.gen.go
+generate:
+  client: true
+  models: true
