@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: Homebrew Hub search (consumer-maintained)
+  version: 1.0.0
+  description: |
+    Consumer-maintained contract for the entry search of Homebrew Hub that
+    ROMHarbor consumes. The upstream reference is
+    https://github.com/gbdev/homebrewhub/blob/main/API.md. The sort and order
+    parameters follow observed behavior, which differs from that document.
+servers:
+  - url: https://hh3.gbdev.io
+paths:
+  /api/search:
+    get:
+      operationId: searchEntries
+      summary: Search the entries of a platform
+      description: |
+        Returns one page of at most ten entries. Pages overlap unless the request
+        sorts by a unique field, so ROMHarbor sorts by slug.
+      parameters:
+        - name: platform
+          in: query
+          required: true
+          description: Console of the entries, GB, GBC, GBA or NES.
+          schema:
+            type: string
+        - name: typetag
+          in: query
+          required: true
+          description: Kind of entry, such as game.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: true
+          description: Field that orders the entries.
+          schema:
+            type: string
+        - name: order
+          in: query
+          required: true
+          description: Direction of the order, asc or desc.
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: true
+          description: Page number, starting at 1.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: One page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryPage'
+        default:
+          description: Any other status. The adapter reports the HTTP status only.
+components:
+  schemas:
+    EntryPage:
+      type: object
+      required:
+        - results
+        - page_total
+        - entries
+      properties:
+        results:
+          type: integer
+          description: Number of entries in all pages.
+        page_total:
+          type: integer
+          description: Number of pages, at least 1.
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entry'
+    Entry:
+      type: object
+      required:
+        - slug
+        - title
+        - basepath
+        - files
+      properties:
+        slug:
+          type: string
+          description: Unique identifier and folder name of the entry.
+        title:
+          type: string
+        basepath:
+          type: string
+          description: Database folder that holds the entry.
+        license:
+          type: string
+          nullable: true
+          x-go-type-skip-optional-pointer: true
+        gameLicense:
+          type: string
+          nullable: true
+          x-go-type-skip-optional-pointer: true
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntryFile'
+    EntryFile:
+      type: object
+      required:
+        - filename
+      properties:
+        filename:
+          type: string
+          description: Path of the file relative to the entry folder.
+        playable:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+        default:
+          type: boolean
+          x-go-type-skip-optional-pointer: true

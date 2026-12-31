@@ -1,0 +1,5 @@
+package: retrobrewsapi
+output: internal/adapter/romsource/retrobrewsapi/client.gen.go
+generate:
+  client: true
+  models: true

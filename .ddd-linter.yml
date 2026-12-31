@@ -8,5 +8,7 @@ deny_imports:
       - internal/adapter/romfetch
       - internal/adapter/romsource/archiveorgapi
       - internal/adapter/romsource/dlarchiveapi
+      - internal/adapter/romsource/homebrewhubapi
       - internal/adapter/romsource/lolromsapi
+      - internal/adapter/romsource/retrobrewsapi
     message: "Outbound HTTP belongs to a generated client built from a contract in contract/openapi, or to internal/adapter/romfetch."

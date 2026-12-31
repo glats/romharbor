@@ -47,7 +47,9 @@ in
         types.enum [
           "archive.org"
           "dlarchive"
+          "homebrewhub"
           "lolroms"
+          "retrobrews"
         ]
       );
       default = [ "archive.org" ];
