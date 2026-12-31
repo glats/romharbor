@@ -86,6 +86,15 @@ and downloaded games across container replacements. Do not delete it when updati
 The web container serves the interface and queues the downloads; the worker container runs them.
 Both share the same volume and the same database. Without the worker, queued downloads never start.
 
+Images released after `0.1.11` do not migrate the database at startup. Run the migration once before
+starting either container, and again after every update:
+
+```sh
+docker run --rm --entrypoint /app/migrate \
+  --mount type=volume,source=romharbor-data,target=/data \
+  ghcr.io/glats/romharbor:X.Y.Z
+```
+
 The image includes CA certificates and runs as UID/GID `10001:10001`.
 Existing volumes or bind mounts must be writable by that identity. Pin a version or digest;
 the release workflow does not publish a `latest` tag.
@@ -101,8 +110,9 @@ docker compose up --no-build -d
 ```
 
 Compose uses the same persistent volume and loopback-only port, with a read-only root filesystem
-and restricted container privileges. It starts two services from the same image: `romharbor` serves
-the web interface, and `romharbor-worker` runs the queued downloads. To build a local image instead,
+and restricted container privileges. From a current checkout it first runs `romharbor-migrate`, which
+applies the database migrations and exits, and then starts two services from the same image: `romharbor`
+serves the web interface, and `romharbor-worker` runs the queued downloads. To build a local image instead,
 omit `ROMHARBOR_IMAGE` and run `docker compose up --build -d` from a checkout.
 
 Podman can build the Dockerfile, but its runtime behavior has not been verified.
@@ -121,8 +131,8 @@ Nix packages are built in CI on native x86_64 and ARM64 Linux runners; Darwin is
 For a declarative NixOS service, add `github:glats/romharbor/v0.1.0` to your flake inputs,
 import its `nixosModules.default`, and set `services.romharbor.enable = true`.
 The module provides options for the listen address, library location, cache, database, sources,
-and service identity. It starts two units: `romharbor.service` serves the web interface and
-`romharbor-worker.service` runs the queued downloads.
+and service identity. `romharbor-migrate.service` applies the database migrations, then
+`romharbor.service` serves the web interface and `romharbor-worker.service` runs the queued downloads.
 See the [module example and option reference](docs/distribution.md#nixos-module).
 
 ### From source
@@ -139,8 +149,9 @@ make dev
 
 Open **http://localhost:8080**. `make dev-bootstrap` creates `.env` from `env.dist` without replacing
 an existing file. `make dev` starts the web server and the download worker together; stopping it
-stops both. For a standalone executable, run `go build -o romharbor ./cmd/web` and
-`go build -o romharbor-worker ./cmd/worker`.
+stops both. For standalone executables, run `go build -o romharbor ./cmd/web`,
+`go build -o romharbor-worker ./cmd/worker` and `go build -o romharbor-migrate ./cmd/migrate`, and run
+`romharbor-migrate` before the other two.
 
 ## Configuration and storage
 
@@ -169,8 +180,7 @@ Upgrades must start the download worker as well. A queued download only leaves t
 worker claims it, so an installation without a running worker queues downloads that never start.
 
 **Keep ROMHarbor behind a trusted authenticated reverse proxy before exposing it beyond localhost.**
-It does not configure authentication or TLS for you. The inherited `/users` example is still present;
-cross-origin write protection is not authentication.
+It does not configure authentication or TLS for you.
 
 See [installation and releases](docs/distribution.md) for storage permissions, service options,
 upgrades, container builds, and publishing details.
@@ -182,6 +192,7 @@ One Go application, with commands for actions and queries for reads:
 ```text
 cmd/web/             Application startup, infrastructure wiring, and HTTP server
 cmd/worker/          Download worker startup: claims the queued downloads and runs them
+cmd/migrate/         Database migrations, run before the other two
 internal/domain/     ROM and user domain types
 internal/app/        Command/query handlers and catalog coordination
 internal/adapter/    Source providers, listing cache, download jobs, library, and SQLite

@@ -34,6 +34,7 @@ let
   };
   service = enabled.systemd.services.romharbor;
   worker = enabled.systemd.services.romharbor-worker;
+  migrate = enabled.systemd.services.romharbor-migrate;
 in
 assert !(disabled.systemd.services ? romharbor);
 assert !(disabled.systemd.services ? romharbor-worker);
@@ -64,4 +65,20 @@ assert !(builtins.elem "romharbor-worker.service" service.after);
 assert !(builtins.elem "romharbor-worker.service" service.wantedBy);
 assert custom.systemd.services.romharbor-worker.environment.ROM_LIBRARY_PATH == "/srv/roms";
 assert custom.systemd.services.romharbor-worker.environment.DATABASE_PATH == "/srv/database/app.db";
+assert
+  migrate.serviceConfig.ExecStart == "${self.packages.${system}.romharbor}/bin/romharbor-migrate";
+assert migrate.serviceConfig.Type == "oneshot";
+assert migrate.environment.DATABASE_PATH == service.environment.DATABASE_PATH;
+assert builtins.all
+  (
+    unit:
+    builtins.elem "romharbor-migrate.service" unit.requires
+    && builtins.elem "romharbor-migrate.service" unit.after
+  )
+  [
+    service
+    worker
+  ];
+assert
+  custom.systemd.services.romharbor-migrate.environment.DATABASE_PATH == "/srv/database/app.db";
 pkgs.writeText "romharbor-module-check" "Module defaults, overrides and sandbox evaluated successfully.\n"
