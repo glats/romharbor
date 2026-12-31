@@ -121,24 +121,38 @@ func TestDefensiveSliceCopies(t *testing.T) {
 
 func TestStatusEnums(t *testing.T) {
 	for _, s := range []JobStatus{JobQueued, JobRunning, JobDone, JobFailed} {
-		if !s.IsValid() || s.String() == "" {
+		if !s.IsValid() || s.IsZero() || s.String() == "" {
 			t.Fatalf("expected valid job status, got %q", s)
 		}
+		parsed, err := JobStatusFromString(s.String())
+		if err != nil || parsed != s {
+			t.Fatalf("JobStatusFromString(%q) = (%v, %v), want (%v, nil)", s.String(), parsed, err, s)
+		}
 	}
-	for _, s := range []JobStatus{"", "paused"} {
-		if s.IsValid() {
-			t.Fatalf("expected invalid job status, got %q", s)
+	if !JobStatusUnknown.IsZero() || JobStatusUnknown.IsValid() {
+		t.Fatalf("expected JobStatusUnknown to be zero and invalid")
+	}
+	for _, raw := range []string{"", "paused"} {
+		if got, err := JobStatusFromString(raw); err == nil || !got.IsZero() {
+			t.Fatalf("JobStatusFromString(%q) = (%v, %v), want zero and error", raw, got, err)
 		}
 	}
 
 	for _, s := range []ReadinessStatus{ReadinessComplete, ReadinessIncomplete, ReadinessUnknown} {
-		if !s.IsValid() || s.String() == "" {
+		if !s.IsValid() || s.IsZero() || s.String() == "" {
 			t.Fatalf("expected valid readiness status, got %q", s)
 		}
+		parsed, err := ReadinessStatusFromString(s.String())
+		if err != nil || parsed != s {
+			t.Fatalf("ReadinessStatusFromString(%q) = (%v, %v), want (%v, nil)", s.String(), parsed, err, s)
+		}
 	}
-	for _, s := range []ReadinessStatus{"", "ready"} {
-		if s.IsValid() {
-			t.Fatalf("expected invalid readiness status, got %q", s)
+	if !ReadinessStatusUnknown.IsZero() || ReadinessStatusUnknown.IsValid() {
+		t.Fatalf("expected ReadinessStatusUnknown to be zero and invalid")
+	}
+	for _, raw := range []string{"", "ready"} {
+		if got, err := ReadinessStatusFromString(raw); err == nil || !got.IsZero() {
+			t.Fatalf("ReadinessStatusFromString(%q) = (%v, %v), want zero and error", raw, got, err)
 		}
 	}
 }
@@ -194,7 +208,7 @@ func TestValidateAggregates(t *testing.T) {
 	}{
 		{"blank id", NewJob(WithJobGameID("g1"), WithJobStatus(JobQueued))},
 		{"blank game id", NewJob(WithJobID("1"), WithJobStatus(JobQueued))},
-		{"invalid status", NewJob(WithJobID("1"), WithJobGameID("g1"), WithJobStatus("paused"))},
+		{"invalid status", NewJob(WithJobID("1"), WithJobGameID("g1"), WithJobStatus(JobStatusUnknown))},
 		{"negative downloaded", NewJob(WithJobID("1"), WithJobGameID("g1"), WithJobStatus(JobQueued), WithJobDownloaded(-1))},
 		{"negative total", NewJob(WithJobID("1"), WithJobGameID("g1"), WithJobStatus(JobQueued), WithJobTotal(-1))},
 		{"finished before started", NewJob(WithJobID("1"), WithJobGameID("g1"), WithJobStatus(JobDone), WithJobStarted(now), WithJobFinished(now.Add(-time.Second)))},

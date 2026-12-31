@@ -572,6 +572,8 @@ github.com/glats/ddd-linter v0.3.0 h1:N8tH9pXLB9tNYPnA4ZiKtg5xOYPdtizQd788iy6zpG
 github.com/glats/ddd-linter v0.3.0/go.mod h1:YpKaVfJazRqoQiD5i4l2/6J5QdUWZNuA3lBBOH8H5D4=
 github.com/glats/ddd-linter v0.4.0 h1:w27NmTFbGRUuUJhgCrEr4rCTYvGMNKUqMFkt0b/9ihk=
 github.com/glats/ddd-linter v0.4.0/go.mod h1:YpKaVfJazRqoQiD5i4l2/6J5QdUWZNuA3lBBOH8H5D4=
+github.com/glats/ddd-linter v0.5.0 h1:Wg6gZSWClGhDSW/TQ0dMpINzs+vQp8lfbyzvWEZtFaI=
+github.com/glats/ddd-linter v0.5.0/go.mod h1:YpKaVfJazRqoQiD5i4l2/6J5QdUWZNuA3lBBOH8H5D4=
 github.com/gliderlabs/ssh v0.3.8 h1:a4YXD1V7xMF9g5nTkdfnja3Sxy1PVDCj1Zg4Wb8vY6c=
 github.com/gliderlabs/ssh v0.3.8/go.mod h1:xYoytBv1sV0aL3CavoDuJIQNURXkkfPA/wxQ1pL1fAU=
 github.com/go-critic/go-critic v0.14.2 h1:PMvP5f+LdR8p6B29npvChUXbD1vrNlKDf60NJtgMBOo=

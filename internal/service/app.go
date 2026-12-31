@@ -1,18 +1,43 @@
 package service
 
 import (
+	"context"
+
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/app"
 	"app.ddd/internal/app/command"
 	"app.ddd/internal/app/query"
 	"app.ddd/internal/common/decorator"
 	"app.ddd/internal/common/metric"
+	"app.ddd/internal/domain/rom"
 )
+
+type unconfiguredCovers struct{}
+
+func (unconfiguredCovers) Cover(context.Context, string, string) (rom.Cover, error) {
+	return rom.Cover{}, rom.ErrCoverNotFound
+}
+
+type unconfiguredGameInspector struct{}
+
+func (unconfiguredGameInspector) InspectGame(context.Context, rom.Job) rom.GameReadiness {
+	return rom.NewGameReadiness(
+		rom.WithReadinessStatus(rom.ReadinessUnknown),
+		rom.WithReadinessReason("Game inspector is not configured."),
+	)
+}
+
+func (unconfiguredGameInspector) PrepareGameBundle(context.Context, rom.Job) (adapter.RomGameBundle, error) {
+	return nil, rom.ErrBundleUnavailable
+}
 
 type Option func(*app.Application, adapter.RomJobStore, decorator.MetricsClient)
 
 func WithGameInspector(inspector adapter.RomGameInspector) Option {
 	return func(application *app.Application, jobs adapter.RomJobStore, metrics decorator.MetricsClient) {
+		if inspector == nil {
+			return
+		}
 		application.Query.ObtainGameReadiness = query.NewObtainGameReadinessHandler(jobs, inspector, metrics)
 		application.Query.ObtainGameBundle = query.NewObtainGameBundleHandler(jobs, inspector, metrics)
 	}
@@ -20,12 +45,16 @@ func WithGameInspector(inspector adapter.RomGameInspector) Option {
 
 func WithCovers(covers adapter.RomCovers) Option {
 	return func(application *app.Application, _ adapter.RomJobStore, metrics decorator.MetricsClient) {
+		if covers == nil {
+			return
+		}
 		application.Query.ObtainCover = query.NewObtainCoverHandler(covers, metrics)
 	}
 }
 
 func NewApp(listings adapter.RomListings, downloads adapter.RomDownloads, jobs adapter.RomJobStore, options ...Option) *app.Application {
 	metrics := metric.NoOp{}
+	defaultInspector := unconfiguredGameInspector{}
 
 	application := &app.Application{
 		Command: &app.Command{
@@ -42,6 +71,9 @@ func NewApp(listings adapter.RomListings, downloads adapter.RomDownloads, jobs a
 			ObtainGame:            query.NewObtainGameHandler(listings, metrics),
 			ListJobs:              query.NewListJobsHandler(jobs, metrics),
 			ObtainJob:             query.NewObtainJobHandler(jobs, metrics),
+			ObtainCover:           query.NewObtainCoverHandler(unconfiguredCovers{}, metrics),
+			ObtainGameReadiness:   query.NewObtainGameReadinessHandler(jobs, defaultInspector, metrics),
+			ObtainGameBundle:      query.NewObtainGameBundleHandler(jobs, defaultInspector, metrics),
 		},
 	}
 	for _, option := range options {

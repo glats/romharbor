@@ -49,7 +49,7 @@ func (h *Handler) catalogAPIGames(w http.ResponseWriter, r *http.Request) {
 		h.failJSON(w, r, http.StatusBadGateway, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: newCatalogGameResponses(games.Games()), FailedSources: games.FailedSources()})
+	writeJSON(w, http.StatusOK, catalogGamesResponse{Games: newCatalogGameResponses(games.Page.Items), FailedSources: games.FailedSources})
 }
 
 func (h *Handler) catalogAPIGame(w http.ResponseWriter, r *http.Request) {

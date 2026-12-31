@@ -244,25 +244,36 @@ func NewGamePage(games []Game, failedSources []string) GamePage {
 func (p GamePage) Games() []Game           { return slices.Clone(p.games) }
 func (p GamePage) FailedSources() []string { return slices.Clone(p.failedSources) }
 
-type JobStatus string
+type JobStatus struct {
+	slug string
+}
 
-const (
-	JobQueued  JobStatus = "queued"
-	JobRunning JobStatus = "running"
-	JobDone    JobStatus = "done"
-	JobFailed  JobStatus = "failed"
+var (
+	JobStatusUnknown = JobStatus{}
+	JobQueued        = JobStatus{slug: "queued"}
+	JobRunning       = JobStatus{slug: "running"}
+	JobDone          = JobStatus{slug: "done"}
+	JobFailed        = JobStatus{slug: "failed"}
 )
 
-func (s JobStatus) String() string { return string(s) }
-
-func (s JobStatus) IsValid() bool {
-	switch s {
-	case JobQueued, JobRunning, JobDone, JobFailed:
-		return true
+func JobStatusFromString(raw string) (JobStatus, error) {
+	switch raw {
+	case JobQueued.slug:
+		return JobQueued, nil
+	case JobRunning.slug:
+		return JobRunning, nil
+	case JobDone.slug:
+		return JobDone, nil
+	case JobFailed.slug:
+		return JobFailed, nil
 	default:
-		return false
+		return JobStatusUnknown, fmt.Errorf("%w: status %q is invalid", ErrInvalidJob, raw)
 	}
 }
+
+func (s JobStatus) String() string { return s.slug }
+func (s JobStatus) IsZero() bool   { return s == JobStatusUnknown }
+func (s JobStatus) IsValid() bool  { return !s.IsZero() }
 
 // Job is one running or finished download.
 type Job struct {

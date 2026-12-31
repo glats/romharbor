@@ -163,7 +163,7 @@ func TestStaticStylesheetAndScriptAreServedFromTheBinary(t *testing.T) {
 
 func TestDownloadsPanelIsOnEveryCatalogPageAndReusesTheJobsEndpoint(t *testing.T) {
 	game := uiGame("fixture:one", "One")
-	h := newUIHandler(t, []rom.Job{uiJob("1", "One", "done", 10, 10, "snes/One.sfc", "")}, game)
+	h := newUIHandler(t, []rom.Job{uiJob("1", "One", rom.JobDone, 10, 10, "snes/One.sfc", "")}, game)
 
 	targets := []string{"/", "/platform/snes", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID()))}
 
@@ -182,10 +182,10 @@ func TestDownloadsPanelIsOnEveryCatalogPageAndReusesTheJobsEndpoint(t *testing.T
 
 func TestDownloadsPanelShowsTheJobsWithTheirProgressAndOutcome(t *testing.T) {
 	jobs := []rom.Job{
-		uiJob("1", "Queued", "queued", 0, 100, "", ""),
-		uiJob("2", "Running", "running", 40, 100, "", ""),
-		uiJob("3", "Done", "done", 100, 100, "snes/Done.sfc", ""),
-		uiJob("4", "Broken", "failed", 0, 100, "", "md5 checksum mismatch"),
+		uiJob("1", "Queued", rom.JobQueued, 0, 100, "", ""),
+		uiJob("2", "Running", rom.JobRunning, 40, 100, "", ""),
+		uiJob("3", "Done", rom.JobDone, 100, 100, "snes/Done.sfc", ""),
+		uiJob("4", "Broken", rom.JobFailed, 0, 100, "", "md5 checksum mismatch"),
 	}
 	body := uiGet(t, newUIHandler(t, jobs, uiGame("fixture:one", "One")), "/platform/snes").Body.String()
 
@@ -204,9 +204,9 @@ func TestDownloadsPanelShowsTheJobsWithTheirProgressAndOutcome(t *testing.T) {
 
 func TestDownloadsPanelListsTheNewestJobFirst(t *testing.T) {
 	jobs := []rom.Job{
-		uiJob("1", "Oldest", "done", 1, 1, "snes/Oldest.sfc", ""),
-		uiJob("3", "Newest", "done", 1, 1, "snes/Newest.sfc", ""),
-		uiJob("2", "Middle", "done", 1, 1, "snes/Middle.sfc", ""),
+		uiJob("1", "Oldest", rom.JobDone, 1, 1, "snes/Oldest.sfc", ""),
+		uiJob("3", "Newest", rom.JobDone, 1, 1, "snes/Newest.sfc", ""),
+		uiJob("2", "Middle", rom.JobDone, 1, 1, "snes/Middle.sfc", ""),
 	}
 	body := uiGet(t, newUIHandler(t, jobs), "/platform/snes").Body.String()
 
@@ -222,9 +222,9 @@ func TestDownloadsPanelListsTheNewestJobFirst(t *testing.T) {
 
 func TestDownloadsPanelCountsTheActiveJobs(t *testing.T) {
 	jobs := []rom.Job{
-		uiJob("1", "Queued", "queued", 0, 100, "", ""),
-		uiJob("2", "Running", "running", 40, 100, "", ""),
-		uiJob("3", "Done", "done", 100, 100, "snes/Done.sfc", ""),
+		uiJob("1", "Queued", rom.JobQueued, 0, 100, "", ""),
+		uiJob("2", "Running", rom.JobRunning, 40, 100, "", ""),
+		uiJob("3", "Done", rom.JobDone, 100, 100, "snes/Done.sfc", ""),
 	}
 	body := uiGet(t, newUIHandler(t, jobs), "/platform/snes").Body.String()
 

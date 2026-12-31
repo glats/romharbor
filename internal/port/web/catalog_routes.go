@@ -22,16 +22,12 @@ func (h *Handler) mountCatalog(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/game", h.catalogAPIGame)
 	mux.HandleFunc("GET /api/jobs", h.catalogAPIJobs)
 	mux.HandleFunc("GET /api/job", h.catalogAPIJob)
-	if h.app.Query.ObtainGameReadiness != nil {
-		mux.HandleFunc("GET /api/job/readiness", h.catalogAPIJobReadiness)
-	}
-	if h.app.Query.ObtainGameBundle != nil {
-		mux.HandleFunc("GET /api/job/bundle", h.catalogAPIJobBundle)
-	}
+	mux.HandleFunc("GET /api/job/readiness", h.catalogAPIJobReadiness)
+	mux.HandleFunc("GET /api/job/bundle", h.catalogAPIJobBundle)
 	mux.HandleFunc("POST /api/download", h.catalogAPIDownload)
 }
 
-func (h *Handler) catalogGames(ctx context.Context, platform, text string, offset, limit int) (rom.GamePage, error) {
+func (h *Handler) catalogGames(ctx context.Context, platform, text string, offset, limit int) (query.PaginatedGames, error) {
 	if text == "" {
 		return h.app.Query.BrowsePlatformGames.Handle(ctx, query.BrowsePlatformGames{Platform: platform, Offset: offset, Limit: limit})
 	}

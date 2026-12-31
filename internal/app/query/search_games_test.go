@@ -26,8 +26,8 @@ func TestSearchGamesFiltersTheListingByTextIgnoringCase(t *testing.T) {
 	matches, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "MARIO", Limit: 10})
 
 	require.NoError(t, err)
-	require.Len(t, matches.Games(), 2)
-	for _, game := range matches.Games() {
+	require.Len(t, matches.Page.Items, 2)
+	for _, game := range matches.Page.Items {
 		assert.True(t, strings.Contains(strings.ToLower(game.Title()), "mario"), game.Title())
 	}
 }
@@ -44,7 +44,7 @@ func TestSearchGamesListsAGameOnceWhenTheListingAndTheSearchBothReturnIt(t *test
 
 	require.NoError(t, err)
 	var titles []string
-	for _, game := range page.Games() {
+	for _, game := range page.Page.Items {
 		titles = append(titles, game.Title())
 	}
 	assert.Equal(t, []string{"Mario Listed", "Mario Other"}, titles)
@@ -60,8 +60,8 @@ func TestSearchGamesPagesTheMatches(t *testing.T) {
 	page, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "mario", Offset: 1, Limit: 1})
 
 	require.NoError(t, err)
-	require.Len(t, page.Games(), 1)
-	assert.Equal(t, "2", page.Games()[0].ID())
+	require.Len(t, page.Page.Items, 1)
+	assert.Equal(t, "2", page.Page.Items[0].ID())
 }
 
 func TestSearchGamesRejectsUnknownPlatforms(t *testing.T) {
@@ -103,8 +103,8 @@ func TestSearchGamesKeepsTheListingWhenTheSearchFailsAndReportsFailedSources(t *
 	page, err := NewSearchGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "mario", Limit: 10})
 
 	require.NoError(t, err)
-	assert.Len(t, page.Games(), 1)
-	assert.Equal(t, []string{"a", "b"}, page.FailedSources())
+	assert.Len(t, page.Page.Items, 1)
+	assert.Equal(t, []string{"a", "b"}, page.FailedSources)
 }
 
 func TestSearchGamesKeepsTheFoundGamesWhenTheListingFails(t *testing.T) {
@@ -116,7 +116,7 @@ func TestSearchGamesKeepsTheFoundGamesWhenTheListingFails(t *testing.T) {
 	page, err := NewSearchGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "mario", Limit: 10})
 
 	require.NoError(t, err)
-	assert.Len(t, page.Games(), 1)
+	assert.Len(t, page.Page.Items, 1)
 }
 
 func TestSearchGamesFailsWhenNothingWasFoundAndASideFailed(t *testing.T) {

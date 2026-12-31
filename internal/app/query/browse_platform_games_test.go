@@ -63,8 +63,11 @@ func TestBrowsePlatformGamesPagesTheListing(t *testing.T) {
 	page, err := handler.Handle(context.Background(), BrowsePlatformGames{Platform: "snes", Offset: 1, Limit: 1})
 
 	require.NoError(t, err)
-	require.Len(t, page.Games(), 1)
-	assert.Equal(t, "2", page.Games()[0].ID())
+	require.Len(t, page.Page.Items, 1)
+	assert.Equal(t, "2", page.Page.Items[0].ID())
+	assert.EqualValues(t, 3, page.Page.TotalItems)
+	assert.True(t, page.Page.HasPrev())
+	assert.True(t, page.Page.HasNext())
 }
 
 func TestBrowsePlatformGamesRejectsUnknownPlatforms(t *testing.T) {
@@ -84,7 +87,7 @@ func TestBrowsePlatformGamesKeepsTheCompatibleVariantOfATitle(t *testing.T) {
 
 	require.NoError(t, err)
 	var ids []string
-	for _, g := range page.Games() {
+	for _, g := range page.Page.Items {
 		ids = append(ids, g.ID())
 	}
 	assert.ElementsMatch(t, []string{"2", "3"}, ids)

@@ -412,11 +412,12 @@ func affected(res sql.Result, err error, what string) (int, error) {
 }
 
 func toJob(row *models.Job) rom.Job {
+	status, _ := rom.JobStatusFromString(row.Status)
 	opts := []rom.JobOption{
 		rom.WithJobID(strconv.FormatInt(row.ID, 10)),
 		rom.WithJobGameID(row.GameID),
 		rom.WithJobTitle(row.Title),
-		rom.WithJobStatus(rom.JobStatus(row.Status)),
+		rom.WithJobStatus(status),
 		rom.WithJobDownloaded(row.Downloaded),
 		rom.WithJobTotal(row.Total),
 		rom.WithJobErrorMessage(row.Error),

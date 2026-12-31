@@ -109,16 +109,12 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 	if limit > maxCatalogLimit {
 		limit = maxCatalogLimit
 	}
-	games, err := h.catalogGames(r.Context(), platform.Slug(), text, offset, limit+1)
+	games, err := h.catalogGames(r.Context(), platform.Slug(), text, offset, limit)
 	if err != nil {
 		h.catalogFail(w, r, err, http.StatusBadGateway, catalogPageData{Title: platform.Name(), Platform: &platform})
 		return
 	}
-	gamesList := games.Games()
-	hasNext := len(gamesList) > limit
-	if hasNext {
-		gamesList = gamesList[:limit]
-	}
+	gamesList := games.Page.Items
 	jobs, err := h.app.Query.ListJobs.Handle(r.Context(), query.ListJobs{})
 	if err != nil {
 		h.catalogFail(w, r, err, http.StatusInternalServerError, catalogPageData{Title: platform.Name()})
@@ -129,7 +125,7 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		Platform:      &platform,
 		Listing:       true,
 		Games:         h.newGameViews(r.Context(), gamesList),
-		FailedSources: games.FailedSources(),
+		FailedSources: games.FailedSources,
 		Query:         text,
 		Total:         len(gamesList),
 		Jobs:          newJobViews(jobs),
@@ -137,10 +133,10 @@ func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 		Destination:   detail.Destination,
 		Limit:         limit,
 		Offset:        offset,
-		HasPrev:       offset > 0,
-		HasNext:       hasNext,
-		PrevOffset:    max(0, offset-limit),
-		NextOffset:    offset + limit,
+		HasPrev:       games.Page.HasPrev(),
+		HasNext:       games.Page.HasNext(),
+		PrevOffset:    games.Page.PrevOffset(),
+		NextOffset:    games.Page.NextOffset(),
 	})
 }
 
@@ -192,10 +188,6 @@ func (h *Handler) catalogCover(w http.ResponseWriter, r *http.Request) {
 	platform, title := params.Get("platform"), params.Get("title")
 	if platform == "" || title == "" || len(title) > maxCoverTitleBytes {
 		http.Error(w, "bad cover request", http.StatusBadRequest)
-		return
-	}
-	if h.app.Query.ObtainCover == nil {
-		http.NotFound(w, r)
 		return
 	}
 	cover, err := h.app.Query.ObtainCover.Handle(r.Context(), query.ObtainCover{Platform: platform, Title: title})

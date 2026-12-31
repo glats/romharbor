@@ -100,17 +100,22 @@ func TestNewAppHandlersUseTheGivenCollaborators(t *testing.T) {
 	assert.Equal(t, []rom.Job{job}, jobs)
 }
 
-func TestWithCoversWiresTheCoverQueryAndNothingElseDoes(t *testing.T) {
-	assert.Nil(t, NewApp(nil, nil, nil).Query.ObtainCover)
-	assert.NotNil(t, NewApp(nil, nil, nil, WithCovers(nil)).Query.ObtainCover)
-}
+func TestDefaultCoverAndInspectorHandlersAreWired(t *testing.T) {
+	ctx := context.Background()
+	job := rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("g1"), rom.WithJobTitle("Game"), rom.WithJobStatus(rom.JobDone))
+	application := NewApp(nil, nil, stubJobStore{jobs: []rom.Job{job}})
 
-func TestWithGameInspectorWiresReadinessAndBundleQueries(t *testing.T) {
-	base := NewApp(nil, nil, nil)
-	assert.Nil(t, base.Query.ObtainGameReadiness)
-	assert.Nil(t, base.Query.ObtainGameBundle)
+	assert.NotNil(t, application.Query.ObtainCover)
+	assert.NotNil(t, application.Query.ObtainGameReadiness)
+	assert.NotNil(t, application.Query.ObtainGameBundle)
 
-	wired := NewApp(nil, nil, nil, WithGameInspector(nil))
-	assert.NotNil(t, wired.Query.ObtainGameReadiness)
-	assert.NotNil(t, wired.Query.ObtainGameBundle)
+	_, err := application.Query.ObtainCover.Handle(ctx, query.ObtainCover{Platform: "snes", Title: "Game"})
+	assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+
+	readiness, err := application.Query.ObtainGameReadiness.Handle(ctx, query.ObtainGameReadiness{ID: "1"})
+	assert.NoError(t, err)
+	assert.Equal(t, rom.ReadinessUnknown, readiness.Status())
+
+	_, err = application.Query.ObtainGameBundle.Handle(ctx, query.ObtainGameBundle{ID: "1"})
+	assert.ErrorIs(t, err, rom.ErrBundleUnavailable)
 }
