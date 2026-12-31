@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -62,7 +62,7 @@ func TestArchiveOrgRefusesAnAccessRestrictedItemInsteadOfListingGamesThatCannotB
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"locked"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("ps2")))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "access-restricted")
@@ -83,7 +83,7 @@ func TestArchiveOrgKeepsTheGamesOfTheItemsThatAnsweredWhenAnotherItemFails(t *te
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"locked", "open", "missing"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("ps2")))
 
 	require.NoError(t, err)
 	require.Len(t, games, 1)
@@ -96,7 +96,7 @@ func TestArchiveOrgReportsAFailureWhenEveryItemOfThePlatformFails(t *testing.T) 
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"ps2": {"missing-a", "missing-b"}}
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("ps2")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("ps2")))
 
 	require.Error(t, err)
 }
@@ -123,7 +123,7 @@ func TestLolRomsListsAPlatformDirectoryWhenNoTextIsGiven(t *testing.T) {
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("lynx")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("lynx")))
 
 	require.NoError(t, err)
 	assert.Equal(t, "/Atari/Lynx/", requested)
@@ -137,7 +137,7 @@ func TestLolRomsListsAPlatformDirectoryWhenNoTextIsGiven(t *testing.T) {
 func TestLolRomsStillRequiresATermForAPlatformItDoesNotBrowse(t *testing.T) {
 	source := NewLolRoms(nil)
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("snes")))
 
 	require.Error(t, err)
 }

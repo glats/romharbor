@@ -18,7 +18,8 @@ import (
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -27,12 +28,12 @@ type payloadSource struct{ url string }
 
 func (payloadSource) Name() string        { return "synthetic" }
 func (payloadSource) Platforms() []string { return []string{"snes"} }
-func (s payloadSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
-	return []rom.Game{rom.NewGame(
-		rom.WithGameID("payload"),
-		rom.WithGamePlatform("snes"),
-		rom.WithGameTitle("Payload"),
-		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Payload.sfc"), rom.WithFileURL(s.url), rom.WithFileSize(3))}),
+func (s payloadSource) Search(context.Context, catalog.Query) ([]catalog.Game, error) {
+	return []catalog.Game{catalog.NewGame(
+		catalog.WithGameID("payload"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle("Payload"),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Payload.sfc"), catalog.WithFileURL(s.url), catalog.WithFileSize(3))}),
 	)}, nil
 }
 
@@ -72,14 +73,14 @@ func TestIndependentRequestCancellationInstall(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		job := getJob(t, jobs, "1")
-		if job.Status() == rom.JobDone {
+		if job.Status() == install.JobDone {
 			b, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(job.Path())))
 			if err != nil || sha256.Sum256(b) != sha256.Sum256(payload) {
 				t.Fatal("installed payload mismatch", err)
 			}
 			break
 		}
-		if job.Status() == rom.JobFailed || time.Now().After(deadline) {
+		if job.Status() == install.JobFailed || time.Now().After(deadline) {
 			t.Fatal(job)
 		}
 		time.Sleep(time.Millisecond)

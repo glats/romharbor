@@ -6,7 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -87,7 +88,7 @@ func TestARefreshAddsTheLaterDiscAndKeepsTheDiscsInPlace(t *testing.T) {
 }
 
 func TestInstallingBothDiscsOfAGameLeavesAPlaylistThatSwapsThem(t *testing.T) {
-	psx, ok := rom.PlatformBySlug("psx")
+	psx, ok := catalog.PlatformBySlug("psx")
 	require.True(t, ok)
 	l, root := newLibrary(t)
 
@@ -98,9 +99,9 @@ func TestInstallingBothDiscsOfAGameLeavesAPlaylistThatSwapsThem(t *testing.T) {
 			{name: base + ".bin", body: "data " + disc},
 		})
 		srv := serve(t, servedBody(archive))
-		result, err := l.Install(context.Background(), rom.NewInstallRequest(
-			rom.NewGame(),
-			rom.NewFile(rom.WithFileName(base+".zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+		result, err := l.Install(context.Background(), install.NewInstallRequest(
+			catalog.NewGame(),
+			catalog.NewFile(catalog.WithFileName(base+".zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 			psx,
 		), nil)
 		require.NoError(t, err)

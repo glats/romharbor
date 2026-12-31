@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestVerifierQueueRace(t *testing.T) {
@@ -29,7 +29,7 @@ func TestVerifierQueueRace(t *testing.T) {
 			case 2:
 				_, _ = s.Heartbeat(ctx, claim.Lease(), 1, 2, time.Second)
 			case 3:
-				_ = s.Complete(ctx, claim.Lease(), rom.NewInstallResult("done", 0, false, false))
+				_ = s.Complete(ctx, claim.Lease(), install.NewInstallResult("done", 0, false, false))
 			case 4:
 				_ = s.Fail(ctx, claim.Lease(), errors.New("failed"))
 			}

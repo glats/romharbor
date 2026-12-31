@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 // discIndexes are the extensions a disc is loaded by, the preferred one first.
@@ -26,7 +26,7 @@ type discEntry struct {
 // never moves an installed disc.
 func writePlaylist(installed string) error {
 	dir := filepath.Dir(installed)
-	group, _, ok := rom.DiscOf(strings.TrimSuffix(filepath.Base(installed), filepath.Ext(installed)))
+	group, _, ok := catalog.DiscOf(strings.TrimSuffix(filepath.Base(installed), filepath.Ext(installed)))
 	if !ok {
 		return nil
 	}
@@ -76,7 +76,7 @@ func writePlaylist(installed string) error {
 func discOf(dir string, item os.DirEntry, group string) (discEntry, bool) {
 	name := item.Name()
 	if item.IsDir() {
-		itemGroup, disc, ok := rom.DiscOf(name)
+		itemGroup, disc, ok := catalog.DiscOf(name)
 		if !ok || itemGroup != group {
 			return discEntry{}, false
 		}
@@ -98,7 +98,7 @@ func discOf(dir string, item os.DirEntry, group string) (discEntry, bool) {
 	if rank < 0 {
 		return discEntry{}, false
 	}
-	itemGroup, disc, ok := rom.DiscOf(strings.TrimSuffix(name, ext))
+	itemGroup, disc, ok := catalog.DiscOf(strings.TrimSuffix(name, ext))
 	if !ok || itemGroup != group {
 		return discEntry{}, false
 	}

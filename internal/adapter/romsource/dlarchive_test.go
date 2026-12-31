@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestDlArchiveSearch(t *testing.T) {
@@ -48,7 +48,7 @@ func TestDlArchiveSearch(t *testing.T) {
 	source := NewDlArchive(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("snes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -85,7 +85,7 @@ func TestDlArchiveRefusedPageIsAnErrorAndIsNeverCached(t *testing.T) {
 	source.BaseURL = server.URL
 
 	for range 2 {
-		games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+		games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		if err == nil {
 			t.Fatalf("Search() = %+v, want the refusal of the provider", games)
 		}
@@ -113,7 +113,7 @@ func TestDlArchiveConcurrentSearchesShareOneIndexFetch(t *testing.T) {
 	source.BaseURL = server.URL
 
 	const callers = 8
-	games := make([][]rom.Game, callers)
+	games := make([][]catalog.Game, callers)
 	errs := make([]error, callers)
 	ready := &sync.WaitGroup{}
 	ready.Add(callers)
@@ -125,7 +125,7 @@ func TestDlArchiveConcurrentSearchesShareOneIndexFetch(t *testing.T) {
 			defer wg.Done()
 			ready.Done()
 			<-start
-			games[i], errs[i] = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			games[i], errs[i] = source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		}()
 	}
 	ready.Wait()
@@ -169,7 +169,7 @@ func TestDlArchiveConcurrentSearchesShareOneFailedFetch(t *testing.T) {
 			defer wg.Done()
 			ready.Done()
 			<-start
-			_, errs[i] = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			_, errs[i] = source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		}()
 	}
 	ready.Wait()
@@ -207,7 +207,7 @@ func TestDlArchiveCallerWithACancelledContextDoesNotWaitForTheFetch(t *testing.T
 	fetching := make(chan struct{})
 	go func() {
 		defer close(fetching)
-		_, _ = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+		_, _ = source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	}()
 	<-arrived
 
@@ -215,7 +215,7 @@ func TestDlArchiveCallerWithACancelledContextDoesNotWaitForTheFetch(t *testing.T
 	cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := source.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+		_, err := source.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		done <- err
 	}()
 	select {
@@ -243,7 +243,7 @@ func TestDlArchiveEmptyIndexIsNeverCached(t *testing.T) {
 	source.BaseURL = server.URL
 
 	for range 2 {
-		games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+		games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		if err != nil {
 			t.Fatalf("Search() error = %v", err)
 		}
@@ -266,7 +266,7 @@ func TestDlArchiveCancelledCallerNeverReachesTheProvider(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := source.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Search() error = %v, want the cancelled context", err)
@@ -290,11 +290,11 @@ func TestDlArchiveCancelledCallerDoesNotStopTheOthers(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := source.Search(cancelled, rom.NewQuery(rom.WithQueryPlatform("nes"))); !errors.Is(err, context.Canceled) {
+	if _, err := source.Search(cancelled, catalog.NewQuery(catalog.WithQueryPlatform("nes"))); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Search() error = %v, want the cancelled context", err)
 	}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("Search() error = %v, want the index of the live caller", err)
 	}

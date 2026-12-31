@@ -1,6 +1,6 @@
 package web
 
-import "app.ddd/internal/domain/rom"
+import "app.ddd/internal/domain/rom/catalog"
 
 // gameView is one game as the catalog page shows it. Labels and Compatible
 // are the slot the compatibility badges occupy; they stay empty until the
@@ -14,7 +14,7 @@ type gameView struct {
 	Source     string
 	Platform   string
 	PageURL    string
-	Files      []rom.File
+	Files      []catalog.File
 	Labels     []string
 	Compatible *bool
 }

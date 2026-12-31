@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 var ErrCorrupt = errors.New("corrupt listing cache entry")
@@ -49,7 +49,7 @@ type listingFile struct {
 	Games   []cachedGame `json:"games"`
 }
 
-func toCachedFiles(files []rom.File) []cachedFile {
+func toCachedFiles(files []catalog.File) []cachedFile {
 	if files == nil {
 		return nil
 	}
@@ -68,26 +68,26 @@ func toCachedFiles(files []rom.File) []cachedFile {
 	return out
 }
 
-func fromCachedFiles(files []cachedFile) []rom.File {
+func fromCachedFiles(files []cachedFile) []catalog.File {
 	if files == nil {
 		return nil
 	}
-	out := make([]rom.File, 0, len(files))
+	out := make([]catalog.File, 0, len(files))
 	for _, f := range files {
-		out = append(out, rom.NewFile(
-			rom.WithFileName(f.Name),
-			rom.WithFileSize(f.Size),
-			rom.WithFileMD5(f.MD5),
-			rom.WithFileSHA1(f.SHA1),
-			rom.WithFileSHA256(f.SHA256),
-			rom.WithFileURL(f.URL),
-			rom.WithFileArchive(f.Archive),
+		out = append(out, catalog.NewFile(
+			catalog.WithFileName(f.Name),
+			catalog.WithFileSize(f.Size),
+			catalog.WithFileMD5(f.MD5),
+			catalog.WithFileSHA1(f.SHA1),
+			catalog.WithFileSHA256(f.SHA256),
+			catalog.WithFileURL(f.URL),
+			catalog.WithFileArchive(f.Archive),
 		))
 	}
 	return out
 }
 
-func toCachedGames(games []rom.Game) []cachedGame {
+func toCachedGames(games []catalog.Game) []cachedGame {
 	if games == nil {
 		return nil
 	}
@@ -109,23 +109,23 @@ func toCachedGames(games []rom.Game) []cachedGame {
 	return out
 }
 
-func fromCachedGames(games []cachedGame) []rom.Game {
+func fromCachedGames(games []cachedGame) []catalog.Game {
 	if games == nil {
 		return nil
 	}
-	out := make([]rom.Game, 0, len(games))
+	out := make([]catalog.Game, 0, len(games))
 	for _, g := range games {
-		out = append(out, rom.NewGame(
-			rom.WithGameID(g.ID),
-			rom.WithGameSource(g.Source),
-			rom.WithGamePlatform(g.Platform),
-			rom.WithGameTitle(g.Title),
-			rom.WithGameRegion(g.Region),
-			rom.WithGameSize(g.Size),
-			rom.WithGameCover(g.Cover),
-			rom.WithGameScreenshots(g.Screenshots),
-			rom.WithGamePageURL(g.PageURL),
-			rom.WithGameFiles(fromCachedFiles(g.Files)),
+		out = append(out, catalog.NewGame(
+			catalog.WithGameID(g.ID),
+			catalog.WithGameSource(g.Source),
+			catalog.WithGamePlatform(g.Platform),
+			catalog.WithGameTitle(g.Title),
+			catalog.WithGameRegion(g.Region),
+			catalog.WithGameSize(g.Size),
+			catalog.WithGameCover(g.Cover),
+			catalog.WithGameScreenshots(g.Screenshots),
+			catalog.WithGamePageURL(g.PageURL),
+			catalog.WithGameFiles(fromCachedFiles(g.Files)),
 		))
 	}
 	return out
@@ -135,26 +135,26 @@ func New(dir string) *Cache {
 	return &Cache{dir: dir}
 }
 
-func (c *Cache) Load(platform string) (rom.Listing, error) {
+func (c *Cache) Load(platform string) (catalog.Listing, error) {
 	path, err := c.path(platform)
 	if err != nil {
-		return rom.Listing{}, err
+		return catalog.Listing{}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return rom.Listing{}, fmt.Errorf("cache %s: %w", platform, err)
+			return catalog.Listing{}, fmt.Errorf("cache %s: %w", platform, err)
 		}
-		return rom.Listing{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, platform, err)
+		return catalog.Listing{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, platform, err)
 	}
 	var file listingFile
 	if err := json.Unmarshal(data, &file); err != nil {
-		return rom.Listing{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, platform, err)
+		return catalog.Listing{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, platform, err)
 	}
-	return rom.NewListing(file.Fetched, fromCachedGames(file.Games)), nil
+	return catalog.NewListing(file.Fetched, fromCachedGames(file.Games)), nil
 }
 
-func (c *Cache) Store(platform string, listing rom.Listing) error {
+func (c *Cache) Store(platform string, listing catalog.Listing) error {
 	path, err := c.path(platform)
 	if err != nil {
 		return err
@@ -193,7 +193,7 @@ func (c *Cache) Store(platform string, listing rom.Listing) error {
 }
 
 func (c *Cache) path(platform string) (string, error) {
-	if _, ok := rom.PlatformBySlug(platform); platform != "" && !ok {
+	if _, ok := catalog.PlatformBySlug(platform); platform != "" && !ok {
 		return "", fmt.Errorf("unknown cache platform %q", platform)
 	}
 	return filepath.Join(c.dir, platform+".json"), nil

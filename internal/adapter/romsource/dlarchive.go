@@ -12,7 +12,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romsource/dlarchiveapi"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -107,36 +107,36 @@ func dlArchiveFolderPlatform(folder string) (string, bool) {
 }
 
 // Search returns the games of a platform that match the query.
-func (d *DlArchive) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
+func (d *DlArchive) Search(ctx context.Context, q catalog.Query) ([]catalog.Game, error) {
 	index, err := d.items(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var games []rom.Game
+	var games []catalog.Game
 	for _, item := range index {
 		slug, ok := dlArchiveFolderPlatform(item.Folder)
 		if !ok || (q.Platform() != "" && slug != q.Platform()) {
 			continue
 		}
-		title := rom.CleanTitle(item.Filename)
-		games = append(games, rom.NewGame(
-			rom.WithGameID(dlArchiveIDPrefix+item.Id),
-			rom.WithGameSource("dlarchive"),
-			rom.WithGamePlatform(slug),
-			rom.WithGameTitle(title),
-			rom.WithGameRegion(rom.RegionOf(title)),
-			rom.WithGameSize(item.Size),
-			rom.WithGamePageURL(d.BaseURL+"/?id="+url.QueryEscape(item.Id)),
-			rom.WithGameFiles([]rom.File{rom.NewFile(
-				rom.WithFileName(item.Filename),
-				rom.WithFileSize(item.Size),
-				rom.WithFileURL(item.DownloadUrl),
-				rom.WithFileArchive(rom.IsArchive(item.Filename)),
+		title := catalog.CleanTitle(item.Filename)
+		games = append(games, catalog.NewGame(
+			catalog.WithGameID(dlArchiveIDPrefix+item.Id),
+			catalog.WithGameSource("dlarchive"),
+			catalog.WithGamePlatform(slug),
+			catalog.WithGameTitle(title),
+			catalog.WithGameRegion(catalog.RegionOf(title)),
+			catalog.WithGameSize(item.Size),
+			catalog.WithGamePageURL(d.BaseURL+"/?id="+url.QueryEscape(item.Id)),
+			catalog.WithGameFiles([]catalog.File{catalog.NewFile(
+				catalog.WithFileName(item.Filename),
+				catalog.WithFileSize(item.Size),
+				catalog.WithFileURL(item.DownloadUrl),
+				catalog.WithFileArchive(catalog.IsArchive(item.Filename)),
 			)}),
 		))
 	}
-	return rom.Page(rom.FilterByTitle(games, q.Text()), q.Offset(), q.Limit()), nil
+	return catalog.Page(catalog.FilterByTitle(games, q.Text()), q.Offset(), q.Limit()), nil
 }
 
 // items returns the index, fetching it when it is missing or stale.

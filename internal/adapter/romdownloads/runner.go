@@ -9,8 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"app.ddd/internal/domain/rom/catalog"
+
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 const persistTimeout = 3 * time.Second
@@ -72,7 +74,7 @@ func (r *Runner) Resume(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.lifetime.Err() != nil {
-		return rom.ErrShuttingDown
+		return catalog.ErrShuttingDown
 	}
 	if r.resumed {
 		return nil
@@ -154,7 +156,7 @@ func (r *Runner) idle() {
 	}
 }
 
-func (r *Runner) run(claim rom.JobClaim) {
+func (r *Runner) run(claim install.JobClaim) {
 	ctx, cancel := context.WithTimeout(r.lifetime, r.policy.Timeout)
 	defer cancel()
 
@@ -200,7 +202,7 @@ func (r *Runner) run(claim rom.JobClaim) {
 	r.finish(persist, claim, lease.get(), result, err)
 }
 
-func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLease, result rom.InstallResult, err error) {
+func (r *Runner) finish(ctx context.Context, claim install.JobClaim, lease install.JobLease, result install.InstallResult, err error) {
 	job := claim.Job()
 	id := job.ID()
 	var persistErr error
@@ -209,7 +211,7 @@ func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLe
 		persistErr = r.worker.Complete(ctx, lease, result)
 	case r.lifetime.Err() != nil:
 		persistErr = r.worker.Release(ctx, lease)
-	case errors.Is(err, rom.ErrNotRetryable):
+	case errors.Is(err, install.ErrNotRetryable):
 		slog.Error("download failed permanently", "game", job.Title(), "attempt", claim.Attempt(), "error", err)
 		persistErr = r.worker.Fail(ctx, lease, err)
 	case claim.Attempt() < r.policy.MaxAttempts:
@@ -262,16 +264,16 @@ func isLeaseLost(err error) bool {
 // heldLease is the lease a worker currently holds: every renewal replaces it.
 type heldLease struct {
 	mu      sync.Mutex
-	current rom.JobLease
+	current install.JobLease
 }
 
-func (l *heldLease) get() rom.JobLease {
+func (l *heldLease) get() install.JobLease {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.current
 }
 
-func (l *heldLease) set(lease rom.JobLease) {
+func (l *heldLease) set(lease install.JobLease) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.current = lease

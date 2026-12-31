@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type requestLog struct {
@@ -59,7 +59,7 @@ func TestArchiveOrgClientRequestsItemMetadata(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item one"}}
 
-	if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil {
+	if _, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	reqs := log.snapshot()
@@ -91,7 +91,7 @@ func TestArchiveOrgClientReportsMetadataStatus(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	want := "archive.org item-one: metadata item-one: 503 Service Unavailable"
 	if err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
@@ -108,7 +108,7 @@ func TestArchiveOrgClientTreatsEmptyNotFoundArrayAsError(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"missing-item"}}
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	want := "archive.org missing-item: metadata missing-item: item not found (empty array response)"
 	if err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
@@ -128,7 +128,7 @@ func TestArchiveOrgClientHonorsCancellation(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := source.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -154,7 +154,7 @@ func TestArchiveOrgClientMapsFileSizeVariantsAndSkipsUnparsableSizes(t *testing.
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -190,7 +190,7 @@ func TestArchiveOrgClientRejectsNonNumericSizeType(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	prefix := "archive.org item-one: metadata item-one: "
 	if err == nil || !strings.HasPrefix(err.Error(), prefix) {
 		t.Fatalf("err = %v, want prefix %q", err, prefix)
@@ -208,7 +208,7 @@ func TestArchiveOrgClientUsesInjectedHTTPClient(t *testing.T) {
 	source.BaseURL = "http://archive.invalid"
 	source.Sets = map[string][]string{"nes": {"example-item"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -239,7 +239,7 @@ func TestDlArchiveClientPaginatesListWithLimitAndOffset(t *testing.T) {
 	source := NewDlArchive(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -274,7 +274,7 @@ func TestDlArchiveClientReportsListStatus(t *testing.T) {
 	source := NewDlArchive(server.Client())
 	source.BaseURL = server.URL
 
-	_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	want := "dlarchive: list: 500 Internal Server Error"
 	if err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
@@ -295,7 +295,7 @@ func TestDlArchiveClientCachesIndexWithinTTL(t *testing.T) {
 	source.BaseURL = server.URL
 
 	for range 2 {
-		if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil {
+		if _, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil {
 			t.Fatalf("search: %v", err)
 		}
 	}
@@ -304,7 +304,7 @@ func TestDlArchiveClientCachesIndexWithinTTL(t *testing.T) {
 	}
 
 	source.TTL = 0
-	if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil {
+	if _, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil {
 		t.Fatalf("search after expiry: %v", err)
 	}
 	if n := len(log.snapshot()); n != 2 {
@@ -405,7 +405,7 @@ func TestArchiveOrgClientTrailingSlashBaseURLSendsNoDoubleSlash(t *testing.T) {
 	source.BaseURL = server.URL + "/"
 	source.Sets = map[string][]string{"nes": {"item one"}}
 
-	if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil {
+	if _, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	reqs := log.snapshot()
@@ -463,7 +463,7 @@ func TestArchiveOrgClientIgnoresUnreadMetadataFields(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil || len(games) != 0 {
 		t.Fatalf("games = %+v, err = %v; want no games and no error", games, err)
 	}
@@ -520,7 +520,7 @@ func TestArchiveOrgClientBoundsMetadataBody(t *testing.T) {
 			source.BaseURL = "http://archive.invalid"
 			source.Sets = map[string][]string{"nes": {"item-one"}}
 
-			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			if !body.closed {
 				t.Error("body not closed")
 			}
@@ -553,7 +553,7 @@ func TestDlArchiveClientBoundsResponseBody(t *testing.T) {
 			source := NewDlArchive(bodyClient("200 OK", http.StatusOK, body))
 			source.BaseURL = "http://dlarchive.invalid"
 
-			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			if !body.closed {
 				t.Error("body not closed")
 			}
@@ -594,7 +594,7 @@ func TestProviderClientsCloseBodyOnStatusError(t *testing.T) {
 	archive := NewArchiveOrg(bodyClient("503 Service Unavailable", http.StatusServiceUnavailable, archiveBody))
 	archive.BaseURL = "http://archive.invalid"
 	archive.Sets = map[string][]string{"nes": {"item-one"}}
-	if _, err := archive.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err == nil || !archiveBody.closed {
+	if _, err := archive.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err == nil || !archiveBody.closed {
 		t.Fatalf("archive.org err = %v, closed = %t", err, archiveBody.closed)
 	}
 
@@ -610,14 +610,14 @@ func TestProviderClientsRefuseMissingHTTPClient(t *testing.T) {
 	archive := NewArchiveOrg(nil)
 	archive.BaseURL = "http://archive.invalid"
 	archive.Sets = map[string][]string{"nes": {"item-one"}}
-	_, err := archive.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err := archive.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if want := "archive.org item-one: no HTTP client is configured"; err == nil || err.Error() != want {
 		t.Errorf("archive.org err = %v, want %q", err, want)
 	}
 
 	dl := NewDlArchive(nil)
 	dl.BaseURL = "http://dlarchive.invalid"
-	_, err = dl.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	_, err = dl.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if want := "dlarchive: no HTTP client is configured"; err == nil || err.Error() != want {
 		t.Errorf("dlarchive search err = %v, want %q", err, want)
 	}
@@ -637,7 +637,7 @@ func TestProviderClientsAcceptAnyRequestDoer(t *testing.T) {
 	}))
 	archive.BaseURL = "http://archive.invalid"
 	archive.Sets = map[string][]string{"nes": {"example-item"}}
-	if games, err := archive.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil || len(games) != 1 {
+	if games, err := archive.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil || len(games) != 1 {
 		t.Errorf("archive.org games = %+v, err = %v", games, err)
 	}
 
@@ -667,7 +667,7 @@ func TestArchiveOrgClientReportsContractMismatchesFromGeneratedTypes(t *testing.
 			source.BaseURL = "http://archive.invalid"
 			source.Sets = map[string][]string{"nes": {"item-one"}}
 
-			_, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			_, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			var typed *json.UnmarshalTypeError
 			if !errors.As(err, &typed) || !strings.HasPrefix(err.Error(), "archive.org item-one: metadata item-one: ") {
 				t.Fatalf("err = %v, want wrapped *json.UnmarshalTypeError", err)
@@ -704,7 +704,7 @@ func TestDlArchiveClientReportsContractMismatchesFromGeneratedTypes(t *testing.T
 
 			var err error
 			if tc.list {
-				_, err = source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+				_, err = source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			} else {
 				_, err = source.FileURL(context.Background(), "abc")
 			}
@@ -759,7 +759,7 @@ func TestProviderClientsDecodeJSONWithoutContentType(t *testing.T) {
 	archive := NewArchiveOrg(client)
 	archive.BaseURL = "http://archive.invalid"
 	archive.Sets = map[string][]string{"nes": {"item-one"}}
-	if _, err := archive.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"))); err != nil {
+	if _, err := archive.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"))); err != nil {
 		t.Errorf("archive.org err = %v", err)
 	}
 }

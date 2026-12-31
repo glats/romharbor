@@ -12,7 +12,8 @@ import (
 	"strings"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type gameBundle struct {
@@ -36,9 +37,9 @@ type bundleMember struct {
 	index  bool
 }
 
-func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.RomGameBundle, error) {
+func (l *Library) PrepareGameBundle(ctx context.Context, job install.Job) (adapter.RomGameBundle, error) {
 	if !installedPlayStationJob(job) {
-		return nil, rom.ErrBundleUnavailable
+		return nil, install.ErrBundleUnavailable
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -48,13 +49,13 @@ func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.R
 	indexes := make(map[string][sha256.Size]byte)
 	report := inspectInstalledGame(ctx, root, job, indexes)
 	if !strings.EqualFold(path.Ext(report.EntryPoint()), ".m3u") ||
-		(report.Status() != rom.ReadinessComplete && (report.Status() != rom.ReadinessUnknown || report.Reason() != undeclaredDiscCount)) {
-		return nil, rom.ErrBundleUnavailable
+		(report.Status() != compatibility.ReadinessComplete && (report.Status() != compatibility.ReadinessUnknown || report.Reason() != undeclaredDiscCount)) {
+		return nil, install.ErrBundleUnavailable
 	}
 	dir := path.Dir(report.EntryPoint())
 	bundleRoot, err := root.OpenRoot(dir)
 	if err != nil {
-		return nil, rom.ErrBundleUnavailable
+		return nil, install.ErrBundleUnavailable
 	}
 	defer func() { _ = bundleRoot.Close() }()
 	members := make([]bundleMember, 0, len(report.Files()))
@@ -62,11 +63,11 @@ func (l *Library) PrepareGameBundle(ctx context.Context, job rom.Job) (adapter.R
 	for _, file := range report.Files() {
 		name, ok := relativeTo(dir, file)
 		if !ok || !portableBundleName(name) || names[strings.ToLower(name)] {
-			return nil, rom.ErrBundleUnavailable
+			return nil, install.ErrBundleUnavailable
 		}
 		info, err := bundleRoot.Stat(name)
 		if err != nil || !info.Mode().IsRegular() {
-			return nil, rom.ErrBundleUnavailable
+			return nil, install.ErrBundleUnavailable
 		}
 		names[strings.ToLower(name)] = true
 		digest, index := indexes[file]
@@ -111,7 +112,7 @@ func writeBundleZIP(ctx context.Context, dst io.Writer, libraryPath, dir string,
 func writeBundleMember(ctx context.Context, archive *zip.Writer, root *os.Root, member bundleMember) error {
 	info, err := root.Stat(member.name)
 	if err != nil || !info.Mode().IsRegular() {
-		return rom.ErrBundleUnavailable
+		return install.ErrBundleUnavailable
 	}
 	file, err := root.Open(member.name)
 	if err != nil {
@@ -120,12 +121,12 @@ func writeBundleMember(ctx context.Context, archive *zip.Writer, root *os.Root, 
 	defer func() { _ = file.Close() }()
 	info, err = file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return rom.ErrBundleUnavailable
+		return install.ErrBundleUnavailable
 	}
 	if member.index {
 		body, err := io.ReadAll(io.LimitReader(file, maxIndexBytes+1))
 		if err != nil || len(body) > maxIndexBytes || sha256.Sum256(body) != member.digest {
-			return rom.ErrBundleUnavailable
+			return install.ErrBundleUnavailable
 		}
 		entry, err := archive.CreateHeader(&zip.FileHeader{Name: member.name, Method: zip.Store})
 		if err != nil {

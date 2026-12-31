@@ -9,26 +9,28 @@ import (
 	"app.ddd/internal/app/query"
 	"app.ddd/internal/common/decorator"
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type unconfiguredCovers struct{}
 
-func (unconfiguredCovers) Cover(context.Context, string, string) (rom.Cover, error) {
-	return rom.Cover{}, rom.ErrCoverNotFound
+func (unconfiguredCovers) Cover(context.Context, string, string) (catalog.Cover, error) {
+	return catalog.Cover{}, catalog.ErrCoverNotFound
 }
 
 type unconfiguredGameInspector struct{}
 
-func (unconfiguredGameInspector) InspectGame(context.Context, rom.Job) rom.GameReadiness {
-	return rom.NewGameReadiness(
-		rom.WithReadinessStatus(rom.ReadinessUnknown),
-		rom.WithReadinessReason("Game inspector is not configured."),
+func (unconfiguredGameInspector) InspectGame(context.Context, install.Job) compatibility.GameReadiness {
+	return compatibility.NewGameReadiness(
+		compatibility.WithReadinessStatus(compatibility.ReadinessUnknown),
+		compatibility.WithReadinessReason("Game inspector is not configured."),
 	)
 }
 
-func (unconfiguredGameInspector) PrepareGameBundle(context.Context, rom.Job) (adapter.RomGameBundle, error) {
-	return nil, rom.ErrBundleUnavailable
+func (unconfiguredGameInspector) PrepareGameBundle(context.Context, install.Job) (adapter.RomGameBundle, error) {
+	return nil, install.ErrBundleUnavailable
 }
 
 type Option func(*app.Application, adapter.RomJobStore, decorator.MetricsClient)

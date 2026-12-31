@@ -1,9 +1,11 @@
-package rom
+package compatibility
 
 import (
 	"path"
 	"strconv"
 	"strings"
+
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 // PreferCompatible keeps the best variant of every title of a listing.
@@ -13,7 +15,7 @@ import (
 // is kept; when none of them is, every variant is kept so the interface can
 // label it. The variants of a multi disc title are kept apart, one group per
 // disc. The order of the listing is kept.
-func PreferCompatible(games []Game, p Platform) []Game {
+func PreferCompatible(games []catalog.Game, p catalog.Platform) []catalog.Game {
 	keys := make([]string, len(games))
 	ranks := make([]variantRank, len(games))
 	best := map[string]int{}
@@ -28,7 +30,7 @@ func PreferCompatible(games []Game, p Platform) []Game {
 			best[keys[index]] = index
 		}
 	}
-	out := make([]Game, 0, len(games))
+	out := make([]catalog.Game, 0, len(games))
 	for index, game := range games {
 		if compatible[keys[index]] && best[keys[index]] != index {
 			continue
@@ -38,9 +40,9 @@ func PreferCompatible(games []Game, p Platform) []Game {
 	return out
 }
 
-func variantKey(g Game) string {
-	key := strings.ToLower(baseTitle(g.title))
-	facts := factsOf(g.title)
+func variantKey(g catalog.Game) string {
+	key := strings.ToLower(baseTitle(g.Title()))
+	facts := factsOf(g.Title())
 	if facts.hasDisc {
 		key += "\x00" + strconv.Itoa(facts.disc)
 	}
@@ -55,7 +57,7 @@ type variantRank struct {
 	disc       int
 }
 
-func rankOf(g Game, p Platform) variantRank {
+func rankOf(g catalog.Game, p catalog.Platform) variantRank {
 	facts := factsOfGame(g)
 	compatibility := compatibilityOf(facts, g, p)
 	return variantRank{
@@ -100,12 +102,12 @@ func regionRank(region string) int {
 	}
 }
 
-func formatRank(g Game) int {
+func formatRank(g catalog.Game) int {
 	main, ok := g.Main()
 	if !ok {
 		return 0
 	}
-	switch strings.ToLower(path.Ext(main.name)) {
+	switch strings.ToLower(path.Ext(main.Name())) {
 	case ".n64", ".v64", ".cue", ".bin", ".iso":
 		return 1
 	default:

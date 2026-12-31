@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type ObtainPlatform struct {
@@ -12,7 +12,7 @@ type ObtainPlatform struct {
 }
 
 type PlatformDetail struct {
-	Platform    rom.Platform
+	Platform    catalog.Platform
 	Destination string
 }
 
@@ -25,9 +25,9 @@ func NewObtainPlatformHandler(metric decorator.MetricsClient) ObtainPlatformHand
 }
 
 func (q obtainPlatformQuery) Handle(_ context.Context, input ObtainPlatform) (PlatformDetail, error) {
-	platform, ok := rom.PlatformBySlug(input.Slug)
+	platform, ok := catalog.PlatformBySlug(input.Slug)
 	if !ok {
-		return PlatformDetail{}, rom.ErrUnknownPlatform
+		return PlatformDetail{}, catalog.ErrUnknownPlatform
 	}
 	destination, err := platform.Destination()
 	if err != nil {

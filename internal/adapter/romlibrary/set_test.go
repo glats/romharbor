@@ -8,21 +8,22 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
-var psxPlatform = rom.NewPlatform(
-	rom.WithPlatformSlug("psx"),
-	rom.WithPlatformDir("psx"),
-	rom.WithPlatformName("Sony PlayStation"),
-	rom.WithPlatformExtensions([]string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"}),
+var psxPlatform = catalog.NewPlatform(
+	catalog.WithPlatformSlug("psx"),
+	catalog.WithPlatformDir("psx"),
+	catalog.WithPlatformName("Sony PlayStation"),
+	catalog.WithPlatformExtensions([]string{".chd", ".cue", ".bin", ".pbp", ".img", ".m3u"}),
 )
 
-var dreamcastPlatform = rom.NewPlatform(
-	rom.WithPlatformSlug("dc"),
-	rom.WithPlatformDir("dc"),
-	rom.WithPlatformName("Sega Dreamcast"),
-	rom.WithPlatformExtensions([]string{".chd", ".gdi", ".cue", ".iso"}),
+var dreamcastPlatform = catalog.NewPlatform(
+	catalog.WithPlatformSlug("dc"),
+	catalog.WithPlatformDir("dc"),
+	catalog.WithPlatformName("Sega Dreamcast"),
+	catalog.WithPlatformExtensions([]string{".chd", ".gdi", ".cue", ".iso"}),
 )
 
 const cueIndex = "FILE \"Game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
@@ -35,9 +36,9 @@ func TestInstallExtractsACueSetIntoOneFolder(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -72,9 +73,9 @@ func TestInstallExtractsAGDISetIntoOneFolder(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.7z"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.7z"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		dreamcastPlatform,
 	), nil)
 	if err != nil {
@@ -110,9 +111,9 @@ func TestInstallExtractsAnM3UPlaylistIntoOneFolder(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -146,13 +147,13 @@ func TestInstallFailsWhenAPieceOfTheSetIsMissing(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 
-	if !errors.Is(err, rom.ErrNotRetryable) {
+	if !errors.Is(err, install.ErrNotRetryable) {
 		t.Fatalf("Install() error = %v, want a failure a retry cannot fix", err)
 	}
 	if files := installedFiles(t, root); len(files) != 0 {
@@ -178,13 +179,13 @@ func TestInstallRejectsAPieceThatEscapesTheArchive(t *testing.T) {
 			srv := serve(t, servedBody(archive))
 			l, root := newLibrary(t)
 
-			_, err := l.Install(context.Background(), rom.NewInstallRequest(
-				rom.NewGame(),
-				rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+			_, err := l.Install(context.Background(), install.NewInstallRequest(
+				catalog.NewGame(),
+				catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 				psxPlatform,
 			), nil)
 
-			if !errors.Is(err, rom.ErrNotRetryable) {
+			if !errors.Is(err, install.ErrNotRetryable) {
 				t.Fatalf("Install() error = %v, want a failure a retry cannot fix", err)
 			}
 			if files := installedFiles(t, root); len(files) != 0 {
@@ -204,13 +205,13 @@ func TestInstallRejectsAnIndexThatIsTooLarge(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 
-	if !errors.Is(err, rom.ErrNotRetryable) {
+	if !errors.Is(err, install.ErrNotRetryable) {
 		t.Fatalf("Install() error = %v, want a failure a retry cannot fix", err)
 	}
 	if files := installedFiles(t, root); len(files) != 0 {
@@ -229,9 +230,9 @@ func TestInstallKeepsTwoPiecesThatShareAName(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, _ := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -256,9 +257,9 @@ func TestInstallKeepsTheArchiveLayoutOfTheSet(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, _ := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -282,9 +283,9 @@ func TestInstallResolvesNestedIndexesInTheirOwnFolder(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, _ := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -310,9 +311,9 @@ func TestInstallWritesAPieceThatTwoIndexesReferenceOnce(t *testing.T) {
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {
@@ -334,11 +335,11 @@ func TestInstallKeepsTheSingleROMBehaviorWhenThePlatformDoesNotAcceptTheIndex(t 
 	})
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
-	genesis := rom.NewPlatform(rom.WithPlatformSlug("genesis"), rom.WithPlatformDir("megadrive"), rom.WithPlatformExtensions([]string{".md", ".gen", ".bin", ".smd"}))
+	genesis := catalog.NewPlatform(catalog.WithPlatformSlug("genesis"), catalog.WithPlatformDir("megadrive"), catalog.WithPlatformExtensions([]string{".md", ".gen", ".bin", ".smd"}))
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		genesis,
 	), nil)
 	if err != nil {
@@ -380,9 +381,9 @@ func TestInstallHoldsTheSetUnderTheExtractionCaps(t *testing.T) {
 			l, root := newLibrary(t)
 			l.limits = tt.limits
 
-			_, err := l.Install(context.Background(), rom.NewInstallRequest(
-				rom.NewGame(),
-				rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+			_, err := l.Install(context.Background(), install.NewInstallRequest(
+				catalog.NewGame(),
+				catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 				psxPlatform,
 			), nil)
 
@@ -407,9 +408,9 @@ func TestInstallStopsTheSetWhenTheContextIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	_, err := l.Install(ctx, rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	_, err := l.Install(ctx, install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), func(int64, int64) {
 		cancel()
@@ -437,13 +438,13 @@ func TestInstallRefusesAFolderThatIsNotASet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 
-	if !errors.Is(err, rom.ErrNotRetryable) {
+	if !errors.Is(err, install.ErrNotRetryable) {
 		t.Fatalf("Install() error = %v, want a failure a retry cannot fix", err)
 	}
 	if got := readFile(t, filepath.Join(folder, "other.txt")); string(got) != "other" {
@@ -468,9 +469,9 @@ func TestInstallSkipsASetWhoseFolderAlreadyHoldsTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		psxPlatform,
 	), nil)
 	if err != nil {

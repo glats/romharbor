@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestVerifierCancelled(t *testing.T) {
@@ -36,9 +36,9 @@ func TestVerifierCancelled(t *testing.T) {
 
 func TestVerifierMissingLease(t *testing.T) {
 	s, _, _ := newJobStore(t)
-	lease := rom.NewJobLease("999", time.Now())
+	lease := install.NewJobLease("999", time.Now())
 	_, beat := s.Heartbeat(context.Background(), lease, 0, 0, 0)
-	for _, e := range []error{beat, s.Complete(context.Background(), lease, rom.InstallResult{}), s.Retry(context.Background(), lease, errors.New("x"), time.Now()), s.Release(context.Background(), lease), s.Fail(context.Background(), lease, errors.New("x"))} {
+	for _, e := range []error{beat, s.Complete(context.Background(), lease, install.InstallResult{}), s.Retry(context.Background(), lease, errors.New("x"), time.Now()), s.Release(context.Background(), lease), s.Fail(context.Background(), lease, errors.New("x"))} {
 		if !errors.Is(e, ErrLeaseLost) {
 			t.Fatal(e)
 		}

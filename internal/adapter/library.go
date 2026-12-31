@@ -4,11 +4,12 @@ import (
 	"context"
 	"io"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type RomLibrary interface {
-	Install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error)
+	Install(ctx context.Context, req install.InstallRequest, progress func(downloaded, total int64)) (install.InstallResult, error)
 }
 
 type RomGameBundle interface {
@@ -17,6 +18,6 @@ type RomGameBundle interface {
 }
 
 type RomGameInspector interface {
-	InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness
-	PrepareGameBundle(ctx context.Context, job rom.Job) (RomGameBundle, error)
+	InspectGame(ctx context.Context, job install.Job) compatibility.GameReadiness
+	PrepareGameBundle(ctx context.Context, job install.Job) (RomGameBundle, error)
 }

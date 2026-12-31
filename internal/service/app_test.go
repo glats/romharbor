@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"app.ddd/internal/domain/rom/catalog"
+
 	"github.com/stretchr/testify/assert"
 
 	"app.ddd/internal/adapter"
@@ -16,7 +18,8 @@ import (
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/app"
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestNewAppIsTheOnlyApplicationConstructor(t *testing.T) {
@@ -68,27 +71,27 @@ func TestApplicationHasNoParallelCatalogService(t *testing.T) {
 }
 
 type stubJobStore struct {
-	jobs []rom.Job
+	jobs []install.Job
 }
 
-func (s stubJobStore) Get(_ context.Context, id string) (rom.Job, bool, error) {
+func (s stubJobStore) Get(_ context.Context, id string) (install.Job, bool, error) {
 	for _, j := range s.jobs {
 		if j.ID() == id {
 			return j, true, nil
 		}
 	}
-	return rom.Job{}, false, nil
+	return install.Job{}, false, nil
 }
 
-func (s stubJobStore) List(_ context.Context) ([]rom.Job, error) {
+func (s stubJobStore) List(_ context.Context) ([]install.Job, error) {
 	return s.jobs, nil
 }
 
 func TestNewAppHandlersUseTheGivenCollaborators(t *testing.T) {
 	ctx := context.Background()
-	job := rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("g1"), rom.WithJobTitle("Game"), rom.WithJobStatus(rom.JobQueued))
+	job := install.NewJob(install.WithJobID("1"), install.WithJobGameID("g1"), install.WithJobTitle("Game"), install.WithJobStatus(install.JobQueued))
 	downloads := romdownloads.NewEnqueuer(nil)
-	application := NewApp(romlistings.NewListings(nil, nil, 0), downloads, stubJobStore{jobs: []rom.Job{job}})
+	application := NewApp(romlistings.NewListings(nil, nil, 0), downloads, stubJobStore{jobs: []install.Job{job}})
 	t.Cleanup(func() { assert.NoError(t, downloads.Shutdown(ctx)) })
 
 	got, err := application.Query.ObtainJob.Handle(ctx, query.ObtainJob{ID: "1"})
@@ -97,25 +100,25 @@ func TestNewAppHandlersUseTheGivenCollaborators(t *testing.T) {
 
 	jobs, err := application.Query.ListJobs.Handle(ctx, query.ListJobs{})
 	assert.NoError(t, err)
-	assert.Equal(t, []rom.Job{job}, jobs)
+	assert.Equal(t, []install.Job{job}, jobs)
 }
 
 func TestDefaultCoverAndInspectorHandlersAreWired(t *testing.T) {
 	ctx := context.Background()
-	job := rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("g1"), rom.WithJobTitle("Game"), rom.WithJobStatus(rom.JobDone))
-	application := NewApp(nil, nil, stubJobStore{jobs: []rom.Job{job}})
+	job := install.NewJob(install.WithJobID("1"), install.WithJobGameID("g1"), install.WithJobTitle("Game"), install.WithJobStatus(install.JobDone))
+	application := NewApp(nil, nil, stubJobStore{jobs: []install.Job{job}})
 
 	assert.NotNil(t, application.Query.ObtainCover)
 	assert.NotNil(t, application.Query.ObtainGameReadiness)
 	assert.NotNil(t, application.Query.ObtainGameBundle)
 
 	_, err := application.Query.ObtainCover.Handle(ctx, query.ObtainCover{Platform: "snes", Title: "Game"})
-	assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+	assert.ErrorIs(t, err, catalog.ErrCoverNotFound)
 
 	readiness, err := application.Query.ObtainGameReadiness.Handle(ctx, query.ObtainGameReadiness{ID: "1"})
 	assert.NoError(t, err)
-	assert.Equal(t, rom.ReadinessUnknown, readiness.Status())
+	assert.Equal(t, compatibility.ReadinessUnknown, readiness.Status())
 
 	_, err = application.Query.ObtainGameBundle.Handle(ctx, query.ObtainGameBundle{ID: "1"})
-	assert.ErrorIs(t, err, rom.ErrBundleUnavailable)
+	assert.ErrorIs(t, err, install.ErrBundleUnavailable)
 }

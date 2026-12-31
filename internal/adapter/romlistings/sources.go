@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 // sourceListings answers from the configured sources and keeps nothing.
@@ -13,8 +13,8 @@ type sourceListings struct {
 	covers   adapter.RomCoverURLResolver
 }
 
-func (s *sourceListings) fetch(ctx context.Context, platform string) (rom.GamePage, error) {
-	page, err := s.registry.search(ctx, rom.NewQuery(rom.WithQueryPlatform(platform)))
+func (s *sourceListings) fetch(ctx context.Context, platform string) (catalog.GamePage, error) {
+	page, err := s.registry.search(ctx, catalog.NewQuery(catalog.WithQueryPlatform(platform)))
 	if err != nil {
 		return page, err
 	}
@@ -22,7 +22,7 @@ func (s *sourceListings) fetch(ctx context.Context, platform string) (rom.GamePa
 	for i := range games {
 		s.withCover(&games[i])
 	}
-	return rom.NewGamePage(games, page.FailedSources()), nil
+	return catalog.NewGamePage(games, page.FailedSources()), nil
 }
 
 func (s *sourceListings) resolvePlatform(ctx context.Context, id string) (string, bool, error) {
@@ -42,19 +42,19 @@ func (s *sourceListings) resolvePlatform(ctx context.Context, id string) (string
 	return "", false, nil
 }
 
-func (s *sourceListings) search(ctx context.Context, text, platform string) (rom.GamePage, error) {
-	if _, ok := rom.PlatformBySlug(platform); platform != "" && !ok {
-		return rom.GamePage{}, rom.ErrUnknownPlatform
+func (s *sourceListings) search(ctx context.Context, text, platform string) (catalog.GamePage, error) {
+	if _, ok := catalog.PlatformBySlug(platform); platform != "" && !ok {
+		return catalog.GamePage{}, catalog.ErrUnknownPlatform
 	}
-	found, err := s.registry.search(ctx, rom.NewQuery(rom.WithQueryPlatform(platform), rom.WithQueryText(text)))
+	found, err := s.registry.search(ctx, catalog.NewQuery(catalog.WithQueryPlatform(platform), catalog.WithQueryText(text)))
 	games := found.Games()
 	for i := range games {
 		s.withCover(&games[i])
 	}
-	return rom.NewGamePage(games, found.FailedSources()), err
+	return catalog.NewGamePage(games, found.FailedSources()), err
 }
 
-func (s *sourceListings) resolve(id string) (rom.Game, bool) {
+func (s *sourceListings) resolve(id string) (catalog.Game, bool) {
 	for _, source := range s.registry.sources {
 		resolver, ok := source.(adapter.RomGameResolver)
 		if !ok {
@@ -65,14 +65,14 @@ func (s *sourceListings) resolve(id string) (rom.Game, bool) {
 			return game, true
 		}
 	}
-	return rom.Game{}, false
+	return catalog.Game{}, false
 }
 
-func (s *sourceListings) withCover(game *rom.Game) {
+func (s *sourceListings) withCover(game *catalog.Game) {
 	if s.covers == nil {
 		return
 	}
-	if p, ok := rom.PlatformBySlug(game.Platform()); ok {
+	if p, ok := catalog.PlatformBySlug(game.Platform()); ok {
 		*game = game.WithCover(s.covers.CoverURL(p, game.Title()))
 	}
 }

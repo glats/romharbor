@@ -4,9 +4,8 @@ import (
 	"encoding/base64"
 	"testing"
 
+	"app.ddd/internal/domain/rom/catalog"
 	"github.com/stretchr/testify/assert"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestCatalogPagesHaveNoPlatformSidebar(t *testing.T) {
@@ -29,7 +28,7 @@ func TestCatalogPagesHaveNoPlatformSidebar(t *testing.T) {
 func TestHomeListsEveryPlatformBlockWithItsIcon(t *testing.T) {
 	body := uiGet(t, newUIHandler(t, nil), "/").Body.String()
 
-	for _, platform := range rom.Platforms() {
+	for _, platform := range catalog.Platforms() {
 		assert.Contains(t, body, `href="/platform/`+platform.Slug()+`"`, platform.Slug())
 	}
 	assert.Contains(t, body, `<use href="#pi-cartridge">`)

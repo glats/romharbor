@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -118,14 +118,14 @@ func (s *Store) Shutdown(ctx context.Context) error {
 	}
 }
 
-func (s *Store) Cover(ctx context.Context, platformSlug, title string) (rom.Cover, error) {
-	platform, ok := rom.PlatformBySlug(platformSlug)
+func (s *Store) Cover(ctx context.Context, platformSlug, title string) (catalog.Cover, error) {
+	platform, ok := catalog.PlatformBySlug(platformSlug)
 	if !ok {
-		return rom.Cover{}, rom.ErrUnknownPlatform
+		return catalog.Cover{}, catalog.ErrUnknownPlatform
 	}
 	upstream := CoverURL(platform, title)
 	if upstream == "" {
-		return rom.Cover{}, rom.ErrCoverNotFound
+		return catalog.Cover{}, catalog.ErrCoverNotFound
 	}
 	if s.rewrite != nil {
 		upstream = s.rewrite(upstream)
@@ -135,7 +135,7 @@ func (s *Store) Cover(ctx context.Context, platformSlug, title string) (rom.Cove
 		return cover, nil
 	}
 	if err := s.remembered(key); err != nil {
-		return rom.Cover{}, err
+		return catalog.Cover{}, err
 	}
 	return s.share(ctx, key, upstream)
 }
@@ -148,14 +148,14 @@ func cacheKey(platform, title string) string {
 func (s *Store) imagePath(key string) string  { return filepath.Join(s.dir, key+".png") }
 func (s *Store) markerPath(key string) string { return filepath.Join(s.dir, key+".miss") }
 
-func (s *Store) stored(key string) (rom.Cover, bool) {
+func (s *Store) stored(key string) (catalog.Cover, bool) {
 	data, err := os.ReadFile(s.imagePath(key))
 	if err != nil || !isPNG(data) {
-		return rom.Cover{}, false
+		return catalog.Cover{}, false
 	}
 	now := s.now()
 	_ = os.Chtimes(s.imagePath(key), now, now)
-	return rom.NewCover(data, "image/png"), true
+	return catalog.NewCover(data, "image/png"), true
 }
 
 func (s *Store) remembered(key string) error {
@@ -168,7 +168,7 @@ func (s *Store) remembered(key string) error {
 	if err != nil {
 		return nil
 	}
-	ttl, failure := missingTTL, rom.ErrCoverNotFound
+	ttl, failure := missingTTL, catalog.ErrCoverNotFound
 	if strings.TrimSpace(string(reason)) == markerUnavailable {
 		ttl, failure = unavailableTTL, ErrUnavailable
 	}
@@ -179,19 +179,19 @@ func (s *Store) remembered(key string) error {
 	return failure
 }
 
-func (s *Store) share(ctx context.Context, key, upstream string) (rom.Cover, error) {
+func (s *Store) share(ctx context.Context, key, upstream string) (catalog.Cover, error) {
 	s.lifeMu.RLock()
 	closed := s.closed
 	s.lifeMu.RUnlock()
 	if closed {
-		return rom.Cover{}, rom.ErrShuttingDown
+		return catalog.Cover{}, catalog.ErrShuttingDown
 	}
 
 	ch := s.flights.DoChan(key, func() (any, error) {
 		s.lifeMu.RLock()
 		if s.closed {
 			s.lifeMu.RUnlock()
-			return rom.Cover{}, rom.ErrShuttingDown
+			return catalog.Cover{}, catalog.ErrShuttingDown
 		}
 		s.wg.Add(1)
 		s.lifeMu.RUnlock()
@@ -201,7 +201,7 @@ func (s *Store) share(ctx context.Context, key, upstream string) (rom.Cover, err
 		case s.slots <- struct{}{}:
 			defer func() { <-s.slots }()
 		case <-s.baseCtx.Done():
-			return rom.Cover{}, rom.ErrShuttingDown
+			return catalog.Cover{}, catalog.ErrShuttingDown
 		}
 
 		fetchCtx, cancel := context.WithTimeout(s.baseCtx, fetchTimeout)
@@ -211,48 +211,48 @@ func (s *Store) share(ctx context.Context, key, upstream string) (rom.Cover, err
 	select {
 	case res := <-ch:
 		if res.Err != nil {
-			return rom.Cover{}, res.Err
+			return catalog.Cover{}, res.Err
 		}
-		return res.Val.(rom.Cover), nil
+		return res.Val.(catalog.Cover), nil
 	case <-ctx.Done():
-		return rom.Cover{}, ctx.Err()
+		return catalog.Cover{}, ctx.Err()
 	}
 }
 
-func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, error) {
+func (s *Store) download(ctx context.Context, key, upstream string) (catalog.Cover, error) {
 	if s.fetcher == nil {
-		return rom.Cover{}, fmt.Errorf("%w: fetcher is not configured", ErrUnavailable)
+		return catalog.Cover{}, fmt.Errorf("%w: fetcher is not configured", ErrUnavailable)
 	}
 	stream, err := s.fetcher.Fetch(ctx, upstream, 0, "")
 	if err != nil {
 		if s.baseCtx.Err() != nil {
-			return rom.Cover{}, rom.ErrShuttingDown
+			return catalog.Cover{}, catalog.ErrShuttingDown
 		}
 		var status adapter.HTTPStatusError
 		if errors.As(err, &status) && status.HTTPStatusCode() == notFoundStatus {
 			s.remember(key, markerMissing)
-			return rom.Cover{}, rom.ErrCoverNotFound
+			return catalog.Cover{}, catalog.ErrCoverNotFound
 		}
 		s.remember(key, markerUnavailable)
-		return rom.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return catalog.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer func() { _ = stream.Close() }()
 	data, err := io.ReadAll(io.LimitReader(stream, maxImageBytes+1))
 	if err != nil {
 		if s.baseCtx.Err() != nil {
-			return rom.Cover{}, rom.ErrShuttingDown
+			return catalog.Cover{}, catalog.ErrShuttingDown
 		}
 		s.remember(key, markerUnavailable)
-		return rom.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
+		return catalog.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	if len(data) > maxImageBytes || !isPNG(data) {
 		s.remember(key, markerMissing)
-		return rom.Cover{}, rom.ErrCoverNotFound
+		return catalog.Cover{}, catalog.ErrCoverNotFound
 	}
 	if s.write(s.imagePath(key), data) == nil {
 		s.grew(int64(len(data)))
 	}
-	return rom.NewCover(data, "image/png"), nil
+	return catalog.NewCover(data, "image/png"), nil
 }
 
 func (s *Store) remember(key, reason string) {

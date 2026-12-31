@@ -3,7 +3,9 @@ package web
 import (
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type catalogPlatformResponse struct {
@@ -77,7 +79,7 @@ type gameReadinessResponse struct {
 	Compatibility []destinationCompatibilityResponse `json:"compatibility,omitempty"`
 }
 
-func newCatalogPlatformResponse(p rom.PlatformCount) catalogPlatformResponse {
+func newCatalogPlatformResponse(p catalog.PlatformCount) catalogPlatformResponse {
 	pl := p.Platform()
 	return catalogPlatformResponse{
 		Slug:       pl.Slug(),
@@ -91,7 +93,7 @@ func newCatalogPlatformResponse(p rom.PlatformCount) catalogPlatformResponse {
 	}
 }
 
-func newCatalogFileResponses(files []rom.File) []catalogFileResponse {
+func newCatalogFileResponses(files []catalog.File) []catalogFileResponse {
 	if files == nil {
 		return nil
 	}
@@ -110,7 +112,7 @@ func newCatalogFileResponses(files []rom.File) []catalogFileResponse {
 	return out
 }
 
-func newCatalogGameResponse(g rom.Game) catalogGameResponse {
+func newCatalogGameResponse(g catalog.Game) catalogGameResponse {
 	return catalogGameResponse{
 		ID:          g.ID(),
 		Source:      g.Source(),
@@ -125,7 +127,7 @@ func newCatalogGameResponse(g rom.Game) catalogGameResponse {
 	}
 }
 
-func newCatalogGameResponses(games []rom.Game) []catalogGameResponse {
+func newCatalogGameResponses(games []catalog.Game) []catalogGameResponse {
 	if games == nil {
 		return nil
 	}
@@ -136,7 +138,7 @@ func newCatalogGameResponses(games []rom.Game) []catalogGameResponse {
 	return out
 }
 
-func newJobResponse(j rom.Job) jobResponse {
+func newJobResponse(j install.Job) jobResponse {
 	return jobResponse{
 		ID:         j.ID(),
 		GameID:     j.GameID(),
@@ -151,7 +153,7 @@ func newJobResponse(j rom.Job) jobResponse {
 	}
 }
 
-func newJobResponses(jobs []rom.Job) []jobResponse {
+func newJobResponses(jobs []install.Job) []jobResponse {
 	out := make([]jobResponse, 0, len(jobs))
 	for _, j := range jobs {
 		out = append(out, newJobResponse(j))
@@ -159,12 +161,12 @@ func newJobResponses(jobs []rom.Job) []jobResponse {
 	return out
 }
 
-func newGameReadinessResponse(r rom.GameReadiness) gameReadinessResponse {
-	var compatibility []destinationCompatibilityResponse
+func newGameReadinessResponse(r compatibility.GameReadiness) gameReadinessResponse {
+	var destinations []destinationCompatibilityResponse
 	if len(r.Compatibility()) > 0 {
-		compatibility = make([]destinationCompatibilityResponse, 0, len(r.Compatibility()))
+		destinations = make([]destinationCompatibilityResponse, 0, len(r.Compatibility()))
 		for _, c := range r.Compatibility() {
-			compatibility = append(compatibility, destinationCompatibilityResponse{
+			destinations = append(destinations, destinationCompatibilityResponse{
 				Destination:      c.Destination(),
 				Status:           c.Status(),
 				Reason:           c.Reason(),
@@ -181,6 +183,6 @@ func newGameReadinessResponse(r rom.GameReadiness) gameReadinessResponse {
 		MissingDiscs:  r.MissingDiscs(),
 		Reason:        r.Reason(),
 		BundleReady:   r.BundleReady(),
-		Compatibility: compatibility,
+		Compatibility: destinations,
 	}
 }

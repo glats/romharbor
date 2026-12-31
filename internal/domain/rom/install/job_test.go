@@ -1,41 +1,12 @@
-package rom
+package install
 
 import (
 	"errors"
-	"reflect"
 	"testing"
 	"time"
+
+	"app.ddd/internal/domain/rom/catalog"
 )
-
-func TestPageReturnsTheRequestedSliceOfResults(t *testing.T) {
-	games := []Game{NewGame(WithGameID("1")), NewGame(WithGameID("2")), NewGame(WithGameID("3"))}
-
-	tests := []struct {
-		name   string
-		offset int
-		limit  int
-		want   []string
-	}{
-		{name: "without a limit every game is kept", want: []string{"1", "2", "3"}},
-		{name: "the offset skips the first games", offset: 1, want: []string{"2", "3"}},
-		{name: "the limit caps the games", limit: 2, want: []string{"1", "2"}},
-		{name: "the offset and the limit are applied together", offset: 1, limit: 1, want: []string{"2"}},
-		{name: "an offset past the last game returns nothing", offset: 5, want: []string{}},
-		{name: "a negative offset is read as none", offset: -1, limit: 1, want: []string{"1"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := Page(games, tt.offset, tt.limit)
-			ids := make([]string, 0, len(got))
-			for _, game := range got {
-				ids = append(ids, game.ID())
-			}
-			if !reflect.DeepEqual(ids, tt.want) {
-				t.Errorf("Page(%d, %d) = %v, want %v", tt.offset, tt.limit, ids, tt.want)
-			}
-		})
-	}
-}
 
 func TestJobStatusEnum(t *testing.T) {
 	for _, s := range []JobStatus{JobQueued, JobRunning, JobDone, JobFailed} {
@@ -57,36 +28,15 @@ func TestJobStatusEnum(t *testing.T) {
 	}
 }
 
-func TestValidateAggregates(t *testing.T) {
-	validFile := NewFile(WithFileName("Chrono Trigger.sfc"), WithFileSize(1024), WithFileURL("https://example.test/ct.sfc"))
-	validGame := NewGame(
-		WithGameID("g1"),
-		WithGamePlatform("snes"),
-		WithGameTitle("Chrono Trigger"),
-		WithGameSize(1024),
-		WithGameFiles([]File{validFile}),
+func TestValidateInstallAggregates(t *testing.T) {
+	validFile := catalog.NewFile(catalog.WithFileName("Chrono Trigger.sfc"), catalog.WithFileSize(1024), catalog.WithFileURL("https://example.test/ct.sfc"))
+	validGame := catalog.NewGame(
+		catalog.WithGameID("g1"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle("Chrono Trigger"),
+		catalog.WithGameSize(1024),
+		catalog.WithGameFiles([]catalog.File{validFile}),
 	)
-	if err := validGame.Validate(); err != nil {
-		t.Fatalf("valid game failed validation: %v", err)
-	}
-
-	for _, tc := range []struct {
-		name string
-		game Game
-	}{
-		{"blank id", NewGame(WithGamePlatform("snes"), WithGameTitle("A"))},
-		{"blank platform", NewGame(WithGameID("1"), WithGameTitle("A"))},
-		{"blank title", NewGame(WithGameID("1"), WithGamePlatform("snes"))},
-		{"negative size", NewGame(WithGameID("1"), WithGamePlatform("snes"), WithGameTitle("A"), WithGameSize(-1))},
-		{"blank file name", NewGame(WithGameID("1"), WithGamePlatform("snes"), WithGameTitle("A"), WithGameFiles([]File{NewFile()}))},
-		{"negative file size", NewGame(WithGameID("1"), WithGamePlatform("snes"), WithGameTitle("A"), WithGameFiles([]File{NewFile(WithFileName("a.sfc"), WithFileSize(-1))}))},
-	} {
-		t.Run("game/"+tc.name, func(t *testing.T) {
-			if err := tc.game.Validate(); !errors.Is(err, ErrInvalidGame) {
-				t.Fatalf("err = %v, want ErrInvalidGame", err)
-			}
-		})
-	}
 
 	now := time.Unix(100, 0)
 	validJob := NewJob(
@@ -120,7 +70,7 @@ func TestValidateAggregates(t *testing.T) {
 		})
 	}
 
-	snes, _ := PlatformBySlug("snes")
+	snes, _ := catalog.PlatformBySlug("snes")
 	validReq := NewInstallRequest(validGame, validFile, snes)
 	if err := validReq.Validate(); err != nil {
 		t.Fatalf("valid install request failed validation: %v", err)
@@ -130,11 +80,11 @@ func TestValidateAggregates(t *testing.T) {
 		name string
 		req  InstallRequest
 	}{
-		{"invalid game", NewInstallRequest(Game{}, validFile, snes)},
-		{"blank file name", NewInstallRequest(validGame, NewFile(WithFileURL("https://example.test/a")), snes)},
-		{"negative file size", NewInstallRequest(validGame, NewFile(WithFileName("a.sfc"), WithFileSize(-1), WithFileURL("https://example.test/a")), snes)},
-		{"missing file url", NewInstallRequest(validGame, NewFile(WithFileName("a.sfc")), snes)},
-		{"invalid platform", NewInstallRequest(validGame, validFile, Platform{})},
+		{"invalid game", NewInstallRequest(catalog.Game{}, validFile, snes)},
+		{"blank file name", NewInstallRequest(validGame, catalog.NewFile(catalog.WithFileURL("https://example.test/a")), snes)},
+		{"negative file size", NewInstallRequest(validGame, catalog.NewFile(catalog.WithFileName("a.sfc"), catalog.WithFileSize(-1), catalog.WithFileURL("https://example.test/a")), snes)},
+		{"missing file url", NewInstallRequest(validGame, catalog.NewFile(catalog.WithFileName("a.sfc")), snes)},
+		{"invalid platform", NewInstallRequest(validGame, validFile, catalog.Platform{})},
 	} {
 		t.Run("request/"+tc.name, func(t *testing.T) {
 			if err := tc.req.Validate(); !errors.Is(err, ErrInvalidInstallRequest) {

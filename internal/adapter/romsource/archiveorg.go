@@ -17,7 +17,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romsource/archiveorgapi"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 var (
@@ -170,13 +170,13 @@ func (s *sizeValue) UnmarshalJSON(data []byte) error {
 }
 
 // Search returns the games of the curated sets that match the query.
-func (a *ArchiveOrg) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
+func (a *ArchiveOrg) Search(ctx context.Context, q catalog.Query) ([]catalog.Game, error) {
 	platforms := []string{q.Platform()}
 	if q.Platform() == "" {
 		platforms = a.Platforms()
 	}
 
-	var games []rom.Game
+	var games []catalog.Game
 	var failures []error
 	asked := 0
 	for _, slug := range platforms {
@@ -199,9 +199,9 @@ func (a *ArchiveOrg) Search(ctx context.Context, q rom.Query) ([]rom.Game, error
 		}
 	}
 
-	games = rom.FilterByTitle(games, q.Text())
-	rom.SortByTitle(games)
-	return rom.Page(games, q.Offset(), q.Limit()), nil
+	games = catalog.FilterByTitle(games, q.Text())
+	catalog.SortByTitle(games)
+	return catalog.Page(games, q.Offset(), q.Limit()), nil
 }
 
 func (a *ArchiveOrg) ResolvePlatform(_ context.Context, id string) (string, bool, error) {
@@ -217,7 +217,7 @@ func (a *ArchiveOrg) ResolvePlatform(_ context.Context, id string) (string, bool
 		}
 	}
 	for _, slug := range candidates {
-		if platform, known := rom.PlatformBySlug(slug); known && platform.Accepts(path.Base(file)) {
+		if platform, known := catalog.PlatformBySlug(slug); known && platform.Accepts(path.Base(file)) {
 			return slug, true, nil
 		}
 	}
@@ -227,7 +227,7 @@ func (a *ArchiveOrg) ResolvePlatform(_ context.Context, id string) (string, bool
 	return candidates[0], true, nil
 }
 
-func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.Game, error) {
+func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]catalog.Game, error) {
 	meta, err := a.metadata(ctx, item)
 	if err != nil {
 		return nil, err
@@ -235,12 +235,12 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 	if accessRestricted(meta.Metadata) {
 		return nil, fmt.Errorf("metadata %s: %w", item, errAccessRestricted)
 	}
-	base, ok := rom.PlatformBySlug(slug)
+	base, ok := catalog.PlatformBySlug(slug)
 	if !ok {
 		return nil, fmt.Errorf("unknown platform %q", slug)
 	}
 
-	var games []rom.Game
+	var games []catalog.Game
 	for _, f := range meta.Files {
 		var size sizeValue
 		if err := size.UnmarshalJSON(f.Size); err != nil {
@@ -250,29 +250,29 @@ func (a *ArchiveOrg) gamesOfItem(ctx context.Context, slug, item string) ([]rom.
 			}
 			return nil, fmt.Errorf("metadata %s: size of %s: %w", item, f.Name, err)
 		}
-		if !rom.IsGameFile(f.Name) {
+		if !catalog.IsGameFile(f.Name) {
 			continue
 		}
 		name := path.Base(f.Name)
-		if !rom.IsArchive(name) && !base.Accepts(name) {
+		if !catalog.IsArchive(name) && !base.Accepts(name) {
 			continue
 		}
-		title := rom.CleanTitle(name)
-		games = append(games, rom.NewGame(
-			rom.WithGameID("archive.org:"+item+"/"+f.Name),
-			rom.WithGameSource("archive.org"),
-			rom.WithGamePlatform(slug),
-			rom.WithGameTitle(title),
-			rom.WithGameRegion(rom.RegionOf(title)),
-			rom.WithGameSize(int64(size)),
-			rom.WithGamePageURL(a.BaseURL+"/details/"+item),
-			rom.WithGameFiles([]rom.File{rom.NewFile(
-				rom.WithFileName(f.Name),
-				rom.WithFileSize(int64(size)),
-				rom.WithFileMD5(f.Md5),
-				rom.WithFileSHA1(f.Sha1),
-				rom.WithFileURL(a.BaseURL+"/download/"+item+"/"+url.PathEscape(f.Name)),
-				rom.WithFileArchive(rom.IsArchive(name)),
+		title := catalog.CleanTitle(name)
+		games = append(games, catalog.NewGame(
+			catalog.WithGameID("archive.org:"+item+"/"+f.Name),
+			catalog.WithGameSource("archive.org"),
+			catalog.WithGamePlatform(slug),
+			catalog.WithGameTitle(title),
+			catalog.WithGameRegion(catalog.RegionOf(title)),
+			catalog.WithGameSize(int64(size)),
+			catalog.WithGamePageURL(a.BaseURL+"/details/"+item),
+			catalog.WithGameFiles([]catalog.File{catalog.NewFile(
+				catalog.WithFileName(f.Name),
+				catalog.WithFileSize(int64(size)),
+				catalog.WithFileMD5(f.Md5),
+				catalog.WithFileSHA1(f.Sha1),
+				catalog.WithFileURL(a.BaseURL+"/download/"+item+"/"+url.PathEscape(f.Name)),
+				catalog.WithFileArchive(catalog.IsArchive(name)),
 			)}),
 		))
 	}

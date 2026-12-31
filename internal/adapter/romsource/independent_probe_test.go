@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"app.ddd/internal/adapter/romsource"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type independentTransport func(*http.Request) (*http.Response, error)
@@ -55,11 +55,11 @@ func TestIndependentProviderTranscript(t *testing.T) {
 				s := romsource.NewArchiveOrg(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
 				s.Sets = map[string][]string{"nes": {"set space&+"}}
-				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+				value, err = s.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			case "dl":
 				s := romsource.NewDlArchive(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
-				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+				value, err = s.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 			case "file":
 				s := romsource.NewDlArchive(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
@@ -67,7 +67,7 @@ func TestIndependentProviderTranscript(t *testing.T) {
 			case "html":
 				s := romsource.NewLolRoms(client)
 				s.BaseURL = "https://provider.invalid/prefix/"
-				value, err = s.Search(ctx, rom.NewQuery(rom.WithQueryText("A &+/?"), rom.WithQueryPlatform("nes")))
+				value, err = s.Search(ctx, catalog.NewQuery(catalog.WithQueryText("A &+/?"), catalog.WithQueryPlatform("nes")))
 			}
 			if !body.closed {
 				t.Fatal("body not closed")
@@ -100,7 +100,7 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 	})}
 	s := romsource.NewDlArchive(client)
 	for range 2 {
-		games, err := s.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"), rom.WithQueryOffset(1), rom.WithQueryLimit(1)))
+		games, err := s.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"), catalog.WithQueryOffset(1), catalog.WithQueryLimit(1)))
 		if err != nil || len(games) != 1 || games[0].ID() != "dlarchive:2" {
 			t.Fatalf("page: %+v %v", games, err)
 		}
@@ -117,11 +117,11 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 		case "archive":
 			a := romsource.NewArchiveOrg(c)
 			a.Sets = map[string][]string{"nes": {"x"}}
-			_, err = a.Search(ctx, rom.NewQuery(rom.WithQueryPlatform("nes")))
+			_, err = a.Search(ctx, catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		case "dl":
-			_, err = romsource.NewDlArchive(c).Search(ctx, rom.NewQuery())
+			_, err = romsource.NewDlArchive(c).Search(ctx, catalog.NewQuery())
 		case "html":
-			_, err = romsource.NewLolRoms(c).Search(ctx, rom.NewQuery(rom.WithQueryText("A")))
+			_, err = romsource.NewLolRoms(c).Search(ctx, catalog.NewQuery(catalog.WithQueryText("A")))
 		}
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("%s cancellation: %v", provider, err)
@@ -134,11 +134,11 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 		case "archive":
 			a := romsource.NewArchiveOrg(c)
 			a.Sets = map[string][]string{"nes": {"x"}}
-			_, err = a.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+			_, err = a.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 		case "dl":
 			_, err = romsource.NewDlArchive(c).FileURL(context.Background(), "a b&+/?")
 		case "html":
-			_, err = romsource.NewLolRoms(c).Search(context.Background(), rom.NewQuery(rom.WithQueryText("A")))
+			_, err = romsource.NewLolRoms(c).Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("A")))
 		}
 		if err == nil || !body.closed {
 			t.Fatalf("status/closure %s: %v %t", provider, err, body.closed)
@@ -148,7 +148,7 @@ func TestIndependentPagingCancellationAndStatus(t *testing.T) {
 }
 
 func marshalProbeValue(value any) ([]byte, error) {
-	games, ok := value.([]rom.Game)
+	games, ok := value.([]catalog.Game)
 	if !ok || games == nil {
 		return json.Marshal(value)
 	}

@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter/romfetch"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
@@ -26,10 +27,10 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 		_, _ = w.Write(body)
 	})
 	l, _ := newLibrary(t)
-	valid := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
-		rom.WithFileName("Game.sfc"),
-		rom.WithFileSize(int64(len(body))),
-		rom.WithFileURL(srv.URL),
+	valid := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(
+		catalog.WithFileName("Game.sfc"),
+		catalog.WithFileSize(int64(len(body))),
+		catalog.WithFileURL(srv.URL),
 	), snesPlatform)
 	done := make(chan error, 1)
 	go func() {
@@ -40,17 +41,17 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 
 	tests := []struct {
 		name string
-		req  rom.InstallRequest
+		req  install.InstallRequest
 		want string
 	}{
 		{
 			name: "no download URL",
-			req:  rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc")), snesPlatform),
+			req:  install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.sfc")), snesPlatform),
 			want: "has no download URL",
 		},
 		{
 			name: "a file the platform refuses",
-			req:  rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.md"), rom.WithFileURL(srv.URL)), snesPlatform),
+			req:  install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.md"), catalog.WithFileURL(srv.URL)), snesPlatform),
 			want: "is not a ROM",
 		},
 	}
@@ -81,9 +82,9 @@ func TestAnInvalidInstallDoesNotWaitForTheGate(t *testing.T) {
 func TestInstallRefusesAnEmptyLibraryRoot(t *testing.T) {
 	l := &Library{}
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL("http://unused.invalid/game")),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL("http://unused.invalid/game")),
 		snesPlatform,
 	), nil)
 
@@ -113,10 +114,10 @@ func TestDistinctDestinationsInstallConcurrently(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
-				rom.WithFileName(name),
-				rom.WithFileSize(3),
-				rom.WithFileURL(srv.URL+"/"+name),
+			req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(
+				catalog.WithFileName(name),
+				catalog.WithFileSize(3),
+				catalog.WithFileURL(srv.URL+"/"+name),
 			), snesPlatform)
 			_, err := l.Install(context.Background(), req, nil)
 			errs <- err
@@ -152,10 +153,10 @@ func TestSameDestinationSerializesAndRespectsContextCancellation(t *testing.T) {
 		_, _ = w.Write([]byte("rom"))
 	})
 	l, _ := newLibrary(t)
-	req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
-		rom.WithFileName("Same.sfc"),
-		rom.WithFileSize(3),
-		rom.WithFileURL(srv.URL+"/Same.sfc"),
+	req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(
+		catalog.WithFileName("Same.sfc"),
+		catalog.WithFileSize(3),
+		catalog.WithFileURL(srv.URL+"/Same.sfc"),
 	), snesPlatform)
 
 	firstDone := make(chan error, 1)
@@ -182,7 +183,7 @@ func TestSameDestinationSerializesAndRespectsContextCancellation(t *testing.T) {
 }
 
 func TestMultiDiscReleaseSerializesUnderSharedGroupLock(t *testing.T) {
-	psx, ok := rom.PlatformBySlug("psx")
+	psx, ok := catalog.PlatformBySlug("psx")
 	if !ok {
 		t.Fatal("psx platform missing")
 	}
@@ -207,10 +208,10 @@ func TestMultiDiscReleaseSerializesUnderSharedGroupLock(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
-				rom.WithFileName(name),
-				rom.WithFileSize(4),
-				rom.WithFileURL(srv.URL+"/"+name),
+			req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(
+				catalog.WithFileName(name),
+				catalog.WithFileSize(4),
+				catalog.WithFileURL(srv.URL+"/"+name),
 			), psx)
 			_, err := l.Install(context.Background(), req, nil)
 			errs <- err
@@ -251,10 +252,10 @@ func TestWithMaxConcurrentCapsParallelInstalls(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			name := fmt.Sprintf("Game%d.sfc", i)
-			req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(
-				rom.WithFileName(name),
-				rom.WithFileSize(3),
-				rom.WithFileURL(srv.URL+"/"+name),
+			req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(
+				catalog.WithFileName(name),
+				catalog.WithFileSize(3),
+				catalog.WithFileURL(srv.URL+"/"+name),
 			), snesPlatform)
 			_, err := l.Install(context.Background(), req, nil)
 			errs <- err

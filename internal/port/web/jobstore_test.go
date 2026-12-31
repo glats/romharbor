@@ -12,7 +12,7 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romdownloads"
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func newJobs(t *testing.T) *sqlite.JobStore {
@@ -45,14 +45,14 @@ func newDownloadsWithRunner(t *testing.T, library adapter.RomLibrary, jobs *sqli
 	return romdownloads.NewEnqueuer(jobs), runner
 }
 
-func listJobs(t *testing.T, jobs *sqlite.JobStore) []rom.Job {
+func listJobs(t *testing.T, jobs *sqlite.JobStore) []install.Job {
 	t.Helper()
 	list, err := jobs.List(context.Background())
 	require.NoError(t, err)
 	return list
 }
 
-func getJob(t *testing.T, jobs *sqlite.JobStore, id string) rom.Job {
+func getJob(t *testing.T, jobs *sqlite.JobStore, id string) install.Job {
 	t.Helper()
 	job, _, err := jobs.Get(context.Background(), id)
 	require.NoError(t, err)

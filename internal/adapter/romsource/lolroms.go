@@ -15,7 +15,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romsource/lolromsapi"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 var (
@@ -119,7 +119,7 @@ const lolRomsMaxResponseBytes = 8 << 20
 
 // Search returns the games that match the query. A query without text lists
 // the console directory of a platform the source browses.
-func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
+func (l *LolRoms) Search(ctx context.Context, q catalog.Query) ([]catalog.Game, error) {
 	directory, browse := lolRomsDirectories[q.Platform()]
 	browse = browse && q.Text() == ""
 	if q.Text() == "" && !browse {
@@ -168,7 +168,7 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 	})
 
 	seen := map[string]bool{}
-	var games []rom.Game
+	var games []catalog.Game
 	entries := 0
 	undecodable := 0
 	var firstErr error
@@ -210,22 +210,22 @@ func (l *LolRoms) Search(ctx context.Context, q rom.Query) ([]rom.Game, error) {
 	if entries > 0 && undecodable == entries {
 		return nil, fmt.Errorf("lolroms: %d of %d entries could not be decoded: %w", undecodable, entries, firstErr)
 	}
-	return rom.Page(games, q.Offset(), q.Limit()), nil
+	return catalog.Page(games, q.Offset(), q.Limit()), nil
 }
 
-func (l *LolRoms) game(href, slug, name string) rom.Game {
-	title := rom.CleanTitle(name)
-	return rom.NewGame(
-		rom.WithGameID(lolRomsIDPrefix+href),
-		rom.WithGameSource("lolroms"),
-		rom.WithGamePlatform(slug),
-		rom.WithGameTitle(title),
-		rom.WithGameRegion(rom.RegionOf(title)),
-		rom.WithGamePageURL(l.BaseURL+href),
-		rom.WithGameFiles([]rom.File{rom.NewFile(
-			rom.WithFileName(name),
-			rom.WithFileURL(l.BaseURL+href),
-			rom.WithFileArchive(true),
+func (l *LolRoms) game(href, slug, name string) catalog.Game {
+	title := catalog.CleanTitle(name)
+	return catalog.NewGame(
+		catalog.WithGameID(lolRomsIDPrefix+href),
+		catalog.WithGameSource("lolroms"),
+		catalog.WithGamePlatform(slug),
+		catalog.WithGameTitle(title),
+		catalog.WithGameRegion(catalog.RegionOf(title)),
+		catalog.WithGamePageURL(l.BaseURL+href),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(
+			catalog.WithFileName(name),
+			catalog.WithFileURL(l.BaseURL+href),
+			catalog.WithFileArchive(true),
 		)}),
 	)
 }
@@ -235,26 +235,26 @@ const lolRomsIDPrefix = "lolroms:"
 // ResolveGame rebuilds a game from its ID. The ID carries the link the game
 // was found under, so no request is made; anything that is not a plain archive
 // link under a known console is refused.
-func (l *LolRoms) ResolveGame(id string) (rom.Game, bool) {
+func (l *LolRoms) ResolveGame(id string) (catalog.Game, bool) {
 	href, ok := strings.CutPrefix(id, lolRomsIDPrefix)
 	if !ok || !strings.HasPrefix(href, "/") || strings.HasPrefix(href, "//") ||
 		strings.ContainsAny(href, "?#\\") || hasControl(href) || !lolRomsArchive.MatchString(href) {
-		return rom.Game{}, false
+		return catalog.Game{}, false
 	}
 	segments := strings.Split(strings.Trim(href, "/"), "/")
 	if len(segments) < 3 {
-		return rom.Game{}, false
+		return catalog.Game{}, false
 	}
 	for _, segment := range segments {
 		decoded, err := url.PathUnescape(segment)
 		if err != nil || decoded == "" || decoded == "." || decoded == ".." || hasControl(decoded) || strings.ContainsAny(decoded, "/\\") {
-			return rom.Game{}, false
+			return catalog.Game{}, false
 		}
 	}
 	console, _ := url.PathUnescape(segments[len(segments)-2])
 	slug, ok := lolRomsConsolePlatform(console)
 	if !ok {
-		return rom.Game{}, false
+		return catalog.Game{}, false
 	}
 	name, _ := url.PathUnescape(path.Base(segments[len(segments)-1]))
 	return l.game(href, slug, name), true

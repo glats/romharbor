@@ -3,7 +3,7 @@ package romsource
 import (
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestEverySourcePlatformIsADomainPlatform(t *testing.T) {
@@ -19,7 +19,7 @@ func TestEverySourcePlatformIsADomainPlatform(t *testing.T) {
 	}
 	for source, slugs := range tables {
 		for _, slug := range slugs {
-			if _, ok := rom.PlatformBySlug(slug); !ok {
+			if _, ok := catalog.PlatformBySlug(slug); !ok {
 				t.Errorf("%s serves platform %q, which the domain does not know", source, slug)
 			}
 		}

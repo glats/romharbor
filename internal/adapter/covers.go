@@ -3,13 +3,13 @@ package adapter
 import (
 	"context"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type RomCovers interface {
-	Cover(ctx context.Context, platform, title string) (rom.Cover, error)
+	Cover(ctx context.Context, platform, title string) (catalog.Cover, error)
 }
 
 type RomCoverURLResolver interface {
-	CoverURL(platform rom.Platform, title string) string
+	CoverURL(platform catalog.Platform, title string) string
 }

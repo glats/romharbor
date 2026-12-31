@@ -15,7 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 var (
@@ -73,14 +74,14 @@ func newJobStore(t *testing.T) (*JobStore, *clock, string) {
 	return store, clk, path
 }
 
-func installRequest(id string) rom.InstallRequest {
-	file := rom.NewFile(rom.WithFileName(id+".zip"), rom.WithFileSize(1000), rom.WithFileMD5("abc"), rom.WithFileURL("https://files.invalid/"+id+".zip"), rom.WithFileArchive(true))
-	game := rom.NewGame(rom.WithGameID(id), rom.WithGameSource("fixture"), rom.WithGamePlatform("nes"), rom.WithGameTitle("Title "+id), rom.WithGameFiles([]rom.File{file}))
-	platform, _ := rom.PlatformBySlug("nes")
-	return rom.NewInstallRequest(game, file, platform)
+func installRequest(id string) install.InstallRequest {
+	file := catalog.NewFile(catalog.WithFileName(id+".zip"), catalog.WithFileSize(1000), catalog.WithFileMD5("abc"), catalog.WithFileURL("https://files.invalid/"+id+".zip"), catalog.WithFileArchive(true))
+	game := catalog.NewGame(catalog.WithGameID(id), catalog.WithGameSource("fixture"), catalog.WithGamePlatform("nes"), catalog.WithGameTitle("Title "+id), catalog.WithGameFiles([]catalog.File{file}))
+	platform, _ := catalog.PlatformBySlug("nes")
+	return install.NewInstallRequest(game, file, platform)
 }
 
-func mustEnqueue(t *testing.T, store *JobStore, id string) rom.Job {
+func mustEnqueue(t *testing.T, store *JobStore, id string) install.Job {
 	t.Helper()
 	job, err := store.Enqueue(context.Background(), installRequest(id))
 	require.NoError(t, err)
@@ -93,7 +94,7 @@ func TestEnqueueStoresAQueuedJobWithAStoreGeneratedID(t *testing.T) {
 	first := mustEnqueue(t, store, "a")
 	second := mustEnqueue(t, store, "b")
 
-	assert.Equal(t, rom.NewJob(rom.WithJobID("1"), rom.WithJobGameID("a"), rom.WithJobTitle("Title a"), rom.WithJobStatus(rom.JobQueued), rom.WithJobTotal(1000), rom.WithJobStarted(clk.Now())), first)
+	assert.Equal(t, install.NewJob(install.WithJobID("1"), install.WithJobGameID("a"), install.WithJobTitle("Title a"), install.WithJobStatus(install.JobQueued), install.WithJobTotal(1000), install.WithJobStarted(clk.Now())), first)
 	assert.Equal(t, "2", second.ID())
 	got, ok, err := store.Get(context.Background(), "1")
 	require.NoError(t, err)
@@ -114,12 +115,12 @@ func TestEnqueueReturnsTheActiveJobOfTheSameGame(t *testing.T) {
 	require.True(t, ok)
 	running := mustEnqueue(t, store, "a")
 	assert.Equal(t, claim.Job().ID(), running.ID())
-	assert.Equal(t, rom.JobRunning, running.Status())
+	assert.Equal(t, install.JobRunning, running.Status())
 
-	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), install.NewInstallResult("/lib/a.nes", 10, false, false)))
 	next := mustEnqueue(t, store, "a")
 	assert.NotEqual(t, first.ID(), next.ID())
-	assert.Equal(t, rom.JobQueued, next.Status())
+	assert.Equal(t, install.JobQueued, next.Status())
 	jobs, err := store.List(ctx)
 	require.NoError(t, err)
 	assert.Len(t, jobs, 2)
@@ -139,7 +140,7 @@ func TestClaimTakesTheOldestDueJobAndReturnsItsRequest(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, "1", claim.Job().ID())
-	assert.Equal(t, rom.JobRunning, claim.Job().Status())
+	assert.Equal(t, install.JobRunning, claim.Job().Status())
 	assert.Equal(t, 1, claim.Attempt())
 	assert.Equal(t, installRequest("a"), claim.Request())
 	assert.Equal(t, clk.Now(), claim.Job().Started())
@@ -228,7 +229,7 @@ func TestOutcomesCloseTheJob(t *testing.T) {
 	for _, id := range []string{"done", "failed", "retry", "release"} {
 		mustEnqueue(t, store, id)
 	}
-	claims := map[string]rom.JobClaim{}
+	claims := map[string]install.JobClaim{}
 	for range 4 {
 		claim, ok, err := store.Claim(ctx, time.Minute)
 		require.NoError(t, err)
@@ -237,25 +238,25 @@ func TestOutcomesCloseTheJob(t *testing.T) {
 	}
 	clk.Advance(time.Second)
 
-	require.NoError(t, store.Complete(ctx, claims["done"].Lease(), rom.NewInstallResult("/lib/done.nes", 4096, false, false)))
+	require.NoError(t, store.Complete(ctx, claims["done"].Lease(), install.NewInstallResult("/lib/done.nes", 4096, false, false)))
 	require.NoError(t, store.Fail(ctx, claims["failed"].Lease(), errors.New("checksum mismatch")))
 	require.NoError(t, store.Retry(ctx, claims["retry"].Lease(), errors.New("timeout"), clk.Now().Add(time.Hour)))
 	require.NoError(t, store.Release(ctx, claims["release"].Lease()))
 
 	done, _, _ := store.Get(ctx, claims["done"].Job().ID())
-	assert.Equal(t, rom.JobDone, done.Status())
+	assert.Equal(t, install.JobDone, done.Status())
 	assert.Equal(t, "/lib/done.nes", done.Path())
 	assert.EqualValues(t, 4096, done.Total())
 	assert.Equal(t, clk.Now(), done.Finished())
 	failed, _, _ := store.Get(ctx, claims["failed"].Job().ID())
-	assert.Equal(t, rom.JobFailed, failed.Status())
+	assert.Equal(t, install.JobFailed, failed.Status())
 	assert.Equal(t, "checksum mismatch", failed.ErrorMessage())
 	assert.Equal(t, clk.Now(), failed.Finished())
 	retry, _, _ := store.Get(ctx, claims["retry"].Job().ID())
-	assert.Equal(t, rom.JobQueued, retry.Status())
+	assert.Equal(t, install.JobQueued, retry.Status())
 	assert.Equal(t, "timeout", retry.ErrorMessage())
 	released, _, _ := store.Get(ctx, claims["release"].Job().ID())
-	assert.Equal(t, rom.JobQueued, released.Status())
+	assert.Equal(t, install.JobQueued, released.Status())
 
 	again, ok, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
@@ -269,17 +270,17 @@ func TestFinishedJobsRejectLateUpdatesWithALostLease(t *testing.T) {
 	ctx := context.Background()
 	mustEnqueue(t, store, "a")
 	claim, _, _ := store.Claim(ctx, time.Minute)
-	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), install.NewInstallResult("/lib/a.nes", 10, false, false)))
 
 	_, err := store.Heartbeat(ctx, claim.Lease(), 1, 1, time.Minute)
 	assert.ErrorIs(t, err, ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/b.nes", 20, false, false)), ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), install.NewInstallResult("/lib/b.nes", 20, false, false)), ErrLeaseLost)
 	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), time.Now()), ErrLeaseLost)
 	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), ErrLeaseLost)
 	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), ErrLeaseLost)
 
 	got, _, _ := store.Get(ctx, claim.Job().ID())
-	assert.Equal(t, rom.JobDone, got.Status())
+	assert.Equal(t, install.JobDone, got.Status())
 	assert.Empty(t, got.ErrorMessage())
 	assert.EqualValues(t, 10, got.Total())
 	assert.Equal(t, "/lib/a.nes", got.Path())
@@ -299,9 +300,9 @@ func TestRecoverRequeuesExpiredLeasesOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, recovered)
 	got, _, _ := store.Get(ctx, stale.Job().ID())
-	assert.Equal(t, rom.JobQueued, got.Status())
+	assert.Equal(t, install.JobQueued, got.Status())
 	other, _, _ := store.Get(ctx, live.Job().ID())
-	assert.Equal(t, rom.JobRunning, other.Status())
+	assert.Equal(t, install.JobRunning, other.Status())
 	again, ok, _ := store.Claim(ctx, time.Minute)
 	require.True(t, ok)
 	assert.Equal(t, stale.Job().ID(), again.Job().ID())
@@ -328,7 +329,7 @@ func TestJobsSurviveReopeningTheDatabase(t *testing.T) {
 	got, ok, err := reopened.Get(ctx, claim.Job().ID())
 	require.NoError(t, err)
 	require.True(t, ok)
-	assert.Equal(t, rom.JobQueued, got.Status())
+	assert.Equal(t, install.JobQueued, got.Status())
 	assert.EqualValues(t, 300, got.Downloaded())
 	next := mustEnqueue(t, reopened, "b")
 	assert.Equal(t, "2", next.ID(), "IDs keep increasing after a restart")
@@ -340,18 +341,18 @@ func TestPruneDropsOldFinishedJobsOnly(t *testing.T) {
 	for _, id := range []string{"old-done", "old-failed", "recent", "queued"} {
 		mustEnqueue(t, store, id)
 	}
-	claim := func() rom.JobClaim {
+	claim := func() install.JobClaim {
 		c, ok, err := store.Claim(ctx, time.Hour)
 		require.NoError(t, err)
 		require.True(t, ok)
 		return c
 	}
 	oldDone, oldFailed := claim(), claim()
-	require.NoError(t, store.Complete(ctx, oldDone.Lease(), rom.NewInstallResult("/x", 1, false, false)))
+	require.NoError(t, store.Complete(ctx, oldDone.Lease(), install.NewInstallResult("/x", 1, false, false)))
 	require.NoError(t, store.Fail(ctx, oldFailed.Lease(), errors.New("x")))
 	clk.Advance(31 * 24 * time.Hour)
 	recent := claim()
-	require.NoError(t, store.Complete(ctx, recent.Lease(), rom.NewInstallResult("/y", 1, false, false)))
+	require.NoError(t, store.Complete(ctx, recent.Lease(), install.NewInstallResult("/y", 1, false, false)))
 
 	pruned, err := store.Prune(ctx, clk.Now().Add(-30*24*time.Hour))
 
@@ -393,7 +394,7 @@ func TestListReturnsTheJobFields(t *testing.T) {
 	require.Len(t, jobs, 2)
 	assert.Equal(t, "b", jobs[0].GameID(), "newest first")
 	assert.Equal(t, "Title b", jobs[0].Title())
-	assert.Equal(t, rom.JobQueued, jobs[0].Status())
+	assert.Equal(t, install.JobQueued, jobs[0].Status())
 	assert.EqualValues(t, 1000, jobs[0].Total())
 	assert.Equal(t, clk.Now(), jobs[0].Started())
 	assert.Equal(t, queued, jobs[1])
@@ -420,7 +421,7 @@ func TestJobTimestampsKeepNanosecondsAndTheLocalZone(t *testing.T) {
 	claim, _, err := store.Claim(ctx, time.Minute)
 	require.NoError(t, err)
 	clk.Advance(1500 * time.Millisecond)
-	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), install.NewInstallResult("/x", 1, false, false)))
 
 	got, _, err := store.Get(ctx, queued.ID())
 	require.NoError(t, err)

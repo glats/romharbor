@@ -8,7 +8,7 @@ import (
 	"strconv"
 
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func (h *Handler) mountCatalog(mux *http.ServeMux) {
@@ -48,8 +48,8 @@ func catalogPagingInt(raw string, fallback int) (int, bool) {
 	return value, true
 }
 
-func latestJobForGame(jobs []rom.Job, gameID string) (rom.Job, bool) {
-	var latest rom.Job
+func latestJobForGame(jobs []install.Job, gameID string) (install.Job, bool) {
+	var latest install.Job
 	found := false
 	for _, j := range jobs {
 		if j.GameID() != gameID {

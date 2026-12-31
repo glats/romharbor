@@ -1,4 +1,4 @@
-package rom
+package catalog
 
 import (
 	"fmt"
@@ -74,7 +74,7 @@ func (p Platform) Destination() (string, error) {
 	if folder == "" {
 		return "", ErrNoLibraryFolder
 	}
-	if !plainName(folder) {
+	if !IsPlainName(folder) {
 		return "", fmt.Errorf("the library folder %q is not a folder of the library: %w", folder, ErrOutsideLibrary)
 	}
 	return folder, nil

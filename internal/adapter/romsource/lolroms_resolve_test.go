@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestLolRomsResolvesAGameFromItsIDWithoutTheNetwork(t *testing.T) {
@@ -16,7 +16,7 @@ func TestLolRomsResolvesAGameFromItsIDWithoutTheNetwork(t *testing.T) {
 	}))
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
-	found, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario")))
+	found, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("mario")))
 	server.Close()
 	if err != nil || len(found) != 1 {
 		t.Fatalf("search = %+v, %v", found, err)

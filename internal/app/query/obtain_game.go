@@ -6,30 +6,30 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type ObtainGame struct {
 	ID string
 }
 
-type ObtainGameHandler decorator.QueryHandler[ObtainGame, rom.Game]
+type ObtainGameHandler decorator.QueryHandler[ObtainGame, catalog.Game]
 
 type obtainGameQuery struct {
 	listings adapter.RomListings
 }
 
 func NewObtainGameHandler(listings adapter.RomListings, metric decorator.MetricsClient) ObtainGameHandler {
-	return decorator.ApplyQueryDecorators[ObtainGame, rom.Game](obtainGameQuery{listings: listings}, metric)
+	return decorator.ApplyQueryDecorators[ObtainGame, catalog.Game](obtainGameQuery{listings: listings}, metric)
 }
 
-func (q obtainGameQuery) Handle(ctx context.Context, query ObtainGame) (rom.Game, error) {
+func (q obtainGameQuery) Handle(ctx context.Context, query ObtainGame) (catalog.Game, error) {
 	game, ok, err := q.listings.Game(ctx, query.ID)
 	if err != nil {
-		return rom.Game{}, fmt.Errorf("look up game %q: %w", query.ID, err)
+		return catalog.Game{}, fmt.Errorf("look up game %q: %w", query.ID, err)
 	}
 	if !ok {
-		return rom.Game{}, rom.ErrGameNotFound
+		return catalog.Game{}, catalog.ErrGameNotFound
 	}
 	return game, nil
 }

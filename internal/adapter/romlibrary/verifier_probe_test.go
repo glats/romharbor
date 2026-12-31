@@ -9,14 +9,15 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestVerifierNestedSet(t *testing.T) {
 	a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"tracks/one.bin\" BINARY\n"}, {name: "tracks/one.bin", body: "track"}})
 	s := serve(t, servedBody(a))
 	l, _ := newLibrary(t)
-	r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileURL(s.URL), rom.WithFileSize(int64(len(a)))), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
+	r, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileURL(s.URL), catalog.WithFileSize(int64(len(a)))), catalog.NewPlatform(catalog.WithPlatformDir("psx"), catalog.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -39,7 +40,7 @@ func TestVerifierIntegrity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s := serve(t, servedBody([]byte(tc.body)))
 			l, root := newLibrary(t)
-			r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(s.URL), rom.WithFileSize(tc.size), rom.WithFileMD5(tc.md5)), snesPlatform), nil)
+			r, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(s.URL), catalog.WithFileSize(tc.size), catalog.WithFileMD5(tc.md5)), snesPlatform), nil)
 			if (e == nil) != tc.ok {
 				t.Fatalf("result %+v error %v", r, e)
 			}
@@ -69,7 +70,7 @@ func TestVerifierMalformedRange(t *testing.T) {
 		}
 		_, _ = w.Write([]byte("abcdef"))
 	})
-	r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(s.URL), rom.WithFileSize(6)), snesPlatform), nil)
+	r, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(s.URL), catalog.WithFileSize(6)), snesPlatform), nil)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -83,7 +84,7 @@ func TestVerifierMissingPiece(t *testing.T) {
 	a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"gone.bin\" BINARY\n"}})
 	s := serve(t, servedBody(a))
 	l, root := newLibrary(t)
-	_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
+	_, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileURL(s.URL)), catalog.NewPlatform(catalog.WithPlatformDir("psx"), catalog.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 	if e == nil {
 		t.Fatal("missing piece installed")
 	}

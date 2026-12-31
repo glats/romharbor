@@ -15,7 +15,8 @@ import (
 	"sync"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 const (
@@ -71,11 +72,11 @@ var (
 
 // Install downloads the file into the library and reports where it landed as a
 // slash-separated path relative to the library root.
-func (l *Library) Install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
+func (l *Library) Install(ctx context.Context, req install.InstallRequest, progress func(downloaded, total int64)) (install.InstallResult, error) {
 	return l.install(ctx, req, progress)
 }
 
-func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress func(downloaded, total int64)) (rom.InstallResult, error) {
+func (l *Library) install(ctx context.Context, req install.InstallRequest, progress func(downloaded, total int64)) (install.InstallResult, error) {
 	l.installOnce.Do(func() {
 		concurrency := l.maxConcurrent
 		if concurrency <= 0 {
@@ -88,33 +89,33 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 		}
 	})
 	if err := ctx.Err(); err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	if l.Root == "" {
-		return rom.InstallResult{}, errors.New("library root is not set")
+		return install.InstallResult{}, errors.New("library root is not set")
 	}
 	file := req.File()
 	platform := req.Platform()
 	if file.URL() == "" {
-		return rom.InstallResult{}, fmt.Errorf("%s has no download URL", file.Name())
+		return install.InstallResult{}, fmt.Errorf("%s has no download URL", file.Name())
 	}
-	plan, err := platform.PlanInstall(file)
+	plan, err := install.PlanInstall(platform, file)
 	if err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	releaseDest, err := l.acquireDestination(ctx, installLockKey(plan))
 	if err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	defer releaseDest()
 	select {
 	case l.installGate <- struct{}{}:
 		defer func() { <-l.installGate }()
 	case <-ctx.Done():
-		return rom.InstallResult{}, ctx.Err()
+		return install.InstallResult{}, ctx.Err()
 	}
 	if err := ctx.Err(); err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	result, err := l.installLocked(ctx, file, platform, plan, progress)
 	if err != nil {
@@ -122,7 +123,7 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	}
 	relative, err := filepath.Rel(filepath.Clean(l.Root), result.Path())
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return rom.InstallResult{}, notRetryable(fmt.Errorf("installed path %q is outside the library root %q", result.Path(), l.Root))
+		return install.InstallResult{}, notRetryable(fmt.Errorf("installed path %q is outside the library root %q", result.Path(), l.Root))
 	}
 	if err := writePlaylist(result.Path()); err != nil {
 		slog.Warn("refresh disc playlist", "path", result.Path(), "error", err)
@@ -130,17 +131,17 @@ func (l *Library) install(ctx context.Context, req rom.InstallRequest, progress 
 	return result.WithPath(filepath.ToSlash(relative)), nil
 }
 
-func (l *Library) installLocked(ctx context.Context, file rom.File, platform rom.Platform, plan rom.InstallPlan, progress func(downloaded, total int64)) (rom.InstallResult, error) {
+func (l *Library) installLocked(ctx context.Context, file catalog.File, platform catalog.Platform, plan install.InstallPlan, progress func(downloaded, total int64)) (install.InstallResult, error) {
 	dir := filepath.Join(l.Root, plan.Folder())
 	target, err := l.targetPath(plan.Folder(), plan.Base()+plan.Ext())
 	if err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
-	if rom.SkipInstall(plan, existingFile(target)) {
-		return rom.NewInstallResult(target, plan.Size(), true, false), nil
+	if install.SkipInstall(plan, existingFile(target)) {
+		return install.NewInstallResult(target, plan.Size(), true, false), nil
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return rom.InstallResult{}, fmt.Errorf("create %s: %w", dir, err)
+		return install.InstallResult{}, fmt.Errorf("create %s: %w", dir, err)
 	}
 	part := target + ".part"
 	if progress == nil {
@@ -148,49 +149,49 @@ func (l *Library) installLocked(ctx context.Context, file rom.File, platform rom
 	}
 	sums, err := l.fetch(ctx, file, part, progress)
 	if err != nil {
-		if errors.Is(err, rom.ErrNotRetryable) {
+		if errors.Is(err, install.ErrNotRetryable) {
 			discard(part)
 		}
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	if err := checkSize(part, file); err != nil {
 		discard(part)
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	if err := sums.verify(); err != nil {
 		discard(part)
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	if plan.Archive() {
 		return l.installArchive(ctx, plan, dir, part, platform.Extensions())
 	}
-	if err := install(part, tempPath(dir, filepath.Base(target)), target, dir); err != nil {
-		return rom.InstallResult{}, err
+	if err := commitInstall(part, tempPath(dir, filepath.Base(target)), target, dir); err != nil {
+		return install.InstallResult{}, err
 	}
 	discard(part)
 	return installedResult(target, false)
 }
 
-func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir, archivePath string, exts []string) (rom.InstallResult, error) {
+func (l *Library) installArchive(ctx context.Context, plan install.InstallPlan, dir, archivePath string, exts []string) (install.InstallResult, error) {
 	workDir, err := os.MkdirTemp(dir, ".extract-")
 	if err != nil {
 		discard(archivePath)
-		return rom.InstallResult{}, fmt.Errorf("create extraction directory: %w", err)
+		return install.InstallResult{}, fmt.Errorf("create extraction directory: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(workDir) }()
 
 	if err := ctx.Err(); err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	entries, closeArchive, err := openArchive(l.limits, plan.Ext(), archivePath)
 	if err != nil {
-		if errors.Is(err, rom.ErrNotRetryable) {
+		if errors.Is(err, install.ErrNotRetryable) {
 			discard(archivePath)
 		}
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	defer closeArchive()
 
@@ -199,17 +200,17 @@ func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir,
 	}
 	romPath, romExt, err := extractEntry(ctx, l.limits, entries, workDir, exts)
 	if err != nil {
-		if errors.Is(err, rom.ErrNotRetryable) {
+		if errors.Is(err, install.ErrNotRetryable) {
 			discard(archivePath)
 		}
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	target, err := l.targetPath(plan.Folder(), plan.Base()+romExt)
 	if err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
-	if err := install(romPath, tempPath(dir, plan.Base()+romExt), target, dir); err != nil {
-		return rom.InstallResult{}, err
+	if err := commitInstall(romPath, tempPath(dir, plan.Base()+romExt), target, dir); err != nil {
+		return install.InstallResult{}, err
 	}
 	discard(archivePath)
 	return installedResult(target, true)
@@ -217,49 +218,49 @@ func (l *Library) installArchive(ctx context.Context, plan rom.InstallPlan, dir,
 
 // installSet installs the index of a set and every piece it references into one
 // folder of the library.
-func (l *Library) installSet(ctx context.Context, plan rom.InstallPlan, dir string, index archiveEntry, entries []archiveEntry, workDir, archivePath string) (rom.InstallResult, error) {
+func (l *Library) installSet(ctx context.Context, plan install.InstallPlan, dir string, index archiveEntry, entries []archiveEntry, workDir, archivePath string) (install.InstallResult, error) {
 	folder, err := l.targetPath(plan.Folder(), plan.Base())
 	if err != nil {
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	switch info, statErr := os.Stat(folder); {
 	case statErr == nil && info.IsDir():
-		if rom.SkipSet(existingFile(filepath.Join(folder, path.Base(index.name)))) {
+		if install.SkipSet(existingFile(filepath.Join(folder, path.Base(index.name)))) {
 			discard(archivePath)
 			return installedSetResult(folder, true, true)
 		}
 		discard(archivePath)
-		return rom.InstallResult{}, notRetryable(fmt.Errorf("%s already holds a folder that is not a set", folder))
+		return install.InstallResult{}, notRetryable(fmt.Errorf("%s already holds a folder that is not a set", folder))
 	case statErr == nil:
 		discard(archivePath)
-		return rom.InstallResult{}, notRetryable(fmt.Errorf("%s already holds a file", folder))
+		return install.InstallResult{}, notRetryable(fmt.Errorf("%s already holds a file", folder))
 	case !os.IsNotExist(statErr):
 		discard(archivePath)
-		return rom.InstallResult{}, fmt.Errorf("stat %s: %w", folder, statErr)
+		return install.InstallResult{}, fmt.Errorf("stat %s: %w", folder, statErr)
 	}
 	pieces, err := resolveSet(entries, index)
 	if err != nil {
-		if errors.Is(err, rom.ErrNotRetryable) {
+		if errors.Is(err, install.ErrNotRetryable) {
 			discard(archivePath)
 		}
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
 	staged := filepath.Join(workDir, plan.Base())
 	if err := writeSet(ctx, l.limits, pieces, staged); err != nil {
-		if errors.Is(err, rom.ErrNotRetryable) {
+		if errors.Is(err, install.ErrNotRetryable) {
 			discard(archivePath)
 		}
-		return rom.InstallResult{}, err
+		return install.InstallResult{}, err
 	}
-	if err := install(staged, tempPath(dir, plan.Base()), folder, dir); err != nil {
-		return rom.InstallResult{}, err
+	if err := commitInstall(staged, tempPath(dir, plan.Base()), folder, dir); err != nil {
+		return install.InstallResult{}, err
 	}
 	discard(archivePath)
 	return installedSetResult(folder, false, true)
 }
 
-func installLockKey(plan rom.InstallPlan) string {
-	if group, _, ok := rom.DiscOf(plan.Base()); ok {
+func installLockKey(plan install.InstallPlan) string {
+	if group, _, ok := catalog.DiscOf(plan.Base()); ok {
 		return plan.Folder() + "/" + group
 	}
 	return plan.Folder() + "/" + plan.Base()
@@ -299,7 +300,7 @@ func (l *Library) releaseDestination(key string, gate *keyGate) {
 // targetPath returns the path a file takes inside the library and refuses a
 // path that would leave the root.
 func (l *Library) targetPath(folder, name string) (string, error) {
-	rel, err := rom.LibraryPath(folder, name)
+	rel, err := install.LibraryPath(folder, name)
 	if err != nil {
 		return "", notRetryable(err)
 	}
@@ -311,29 +312,29 @@ func tempPath(dir, name string) string {
 }
 
 // existingFile reports what the library holds at the path.
-func existingFile(target string) rom.ExistingFile {
+func existingFile(target string) install.ExistingFile {
 	info, err := os.Stat(target)
 	if err != nil {
-		return rom.ExistingFile{}
+		return install.ExistingFile{}
 	}
-	return rom.NewExistingFile(true, info.Mode().IsRegular(), info.Size())
+	return install.NewExistingFile(true, info.Mode().IsRegular(), info.Size())
 }
 
-func installedResult(path string, extracted bool) (rom.InstallResult, error) {
+func installedResult(path string, extracted bool) (install.InstallResult, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return rom.InstallResult{}, fmt.Errorf("stat installed ROM: %w", err)
+		return install.InstallResult{}, fmt.Errorf("stat installed ROM: %w", err)
 	}
-	return rom.NewInstallResult(path, info.Size(), false, extracted), nil
+	return install.NewInstallResult(path, info.Size(), false, extracted), nil
 }
 
 // installedSetResult reports the folder that holds a set and the bytes it holds.
-func installedSetResult(folder string, skipped, extracted bool) (rom.InstallResult, error) {
+func installedSetResult(folder string, skipped, extracted bool) (install.InstallResult, error) {
 	size, err := folderSize(folder)
 	if err != nil {
-		return rom.InstallResult{}, fmt.Errorf("measure %s: %w", folder, err)
+		return install.InstallResult{}, fmt.Errorf("measure %s: %w", folder, err)
 	}
-	return rom.NewInstallResult(folder, size, skipped, extracted), nil
+	return install.NewInstallResult(folder, size, skipped, extracted), nil
 }
 
 // folderSize returns the bytes the files of a folder hold.
@@ -361,7 +362,7 @@ func folderSize(folder string) (int64, error) {
 
 // fetch downloads the file into part and returns the digests of the whole
 // file. A part that the server cannot resume is dropped and downloaded again.
-func (l *Library) fetch(ctx context.Context, file rom.File, part string, progress func(downloaded, total int64)) (*checksums, error) {
+func (l *Library) fetch(ctx context.Context, file catalog.File, part string, progress func(downloaded, total int64)) (*checksums, error) {
 	sums, err := l.fetchFrom(ctx, file, part, partSize(part), progress)
 	if !errors.Is(err, errRestart) {
 		return sums, err
@@ -372,7 +373,7 @@ func (l *Library) fetch(ctx context.Context, file rom.File, part string, progres
 
 // fetchFrom downloads the file into part, resuming at offset when the server
 // honors it, and returns the digests of the whole file.
-func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, offset int64, progress func(downloaded, total int64)) (*checksums, error) {
+func (l *Library) fetchFrom(ctx context.Context, file catalog.File, part string, offset int64, progress func(downloaded, total int64)) (*checksums, error) {
 	if l.Fetcher == nil {
 		return nil, errors.New("download fetcher is not configured")
 	}
@@ -446,7 +447,7 @@ func (l *Library) fetchFrom(ctx context.Context, file rom.File, part string, off
 
 // completePart reports the part as the whole file when its size matches the
 // published one and its checksum does not contradict it.
-func completePart(ctx context.Context, file rom.File, part string) (*checksums, error) {
+func completePart(ctx context.Context, file catalog.File, part string) (*checksums, error) {
 	sums := newChecksums(file)
 	if file.Size() <= 0 || partSize(part) != file.Size() {
 		discard(part)
@@ -463,7 +464,7 @@ func completePart(ctx context.Context, file rom.File, part string) (*checksums, 
 }
 
 // errRangeNotSatisfiable reports a part the server cannot resume.
-func errRangeNotSatisfiable(file rom.File) error {
+func errRangeNotSatisfiable(file catalog.File) error {
 	return fmt.Errorf("download %s: partial file no longer matches the source, discarded; retry", file.Name())
 }
 
@@ -535,7 +536,7 @@ func parseContentRange(value string) (start, end, total int64, ok bool) {
 }
 
 // checkSize compares the downloaded byte count with the published size.
-func checkSize(part string, file rom.File) error {
+func checkSize(part string, file catalog.File) error {
 	if file.Size() <= 0 {
 		return nil
 	}
@@ -597,7 +598,7 @@ func permanentStatus(code int) bool {
 
 // notRetryable marks a failure a retry cannot fix.
 func notRetryable(err error) error {
-	return fmt.Errorf("%w: %w", err, rom.ErrNotRetryable)
+	return fmt.Errorf("%w: %w", err, install.ErrNotRetryable)
 }
 
 type progressWriter struct {
@@ -616,7 +617,7 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 
 // install moves src to target through tmp and syncs the directory so the
 // rename survives a crash. A failed second rename puts the download back.
-func install(src, tmp, target, dir string) error {
+func commitInstall(src, tmp, target, dir string) error {
 	if err := os.Rename(src, tmp); err != nil {
 		return fmt.Errorf("stage %s: %w", target, err)
 	}

@@ -1,6 +1,6 @@
 # ADR 0003: Split internal/domain/rom into cohesive subpackages
 
-Status: 📝 PROPOSED
+Status: ✅ APPROVED & IMPLEMENTED
 Date: 2026-12-31
 
 ## Context

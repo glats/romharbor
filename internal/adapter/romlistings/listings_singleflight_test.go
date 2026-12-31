@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type blockingSource struct {
-	games   []rom.Game
+	games   []catalog.Game
 	err     error
 	calls   atomic.Int32
 	release chan struct{}
@@ -21,7 +21,7 @@ type blockingSource struct {
 
 func (s *blockingSource) Name() string        { return "blocking" }
 func (s *blockingSource) Platforms() []string { return nil }
-func (s *blockingSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, error) {
+func (s *blockingSource) Search(ctx context.Context, _ catalog.Query) ([]catalog.Game, error) {
 	s.calls.Add(1)
 	select {
 	case <-s.release:
@@ -35,11 +35,11 @@ func (s *blockingSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, e
 }
 
 func TestConcurrentColdListingAsksTheSourcesOnce(t *testing.T) {
-	source := &blockingSource{games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}, release: make(chan struct{})}
+	source := &blockingSource{games: []catalog.Game{catalog.NewGame(catalog.WithGameID("g"), catalog.WithGameTitle("G"))}, release: make(chan struct{})}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
 
 	const callers = 8
-	pages := make([]rom.GamePage, callers)
+	pages := make([]catalog.GamePage, callers)
 	errs := make([]error, callers)
 	ready := &sync.WaitGroup{}
 	ready.Add(callers)

@@ -7,7 +7,7 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
 	"app.ddd/internal/common/model"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type SearchGames struct {
@@ -32,7 +32,7 @@ func NewSearchGamesHandler(listings adapter.RomListings, metric decorator.Metric
 // them failed.
 func (q searchGamesQuery) Handle(ctx context.Context, query SearchGames) (PaginatedGames, error) {
 	listing, listingErr := q.listings.ObtainPlatformListing(ctx, query.Platform)
-	if errors.Is(listingErr, rom.ErrUnknownPlatform) {
+	if errors.Is(listingErr, catalog.ErrUnknownPlatform) {
 		return PaginatedGames{}, listingErr
 	}
 	found, searchErr := q.listings.SearchSources(ctx, query.Text, query.Platform)
@@ -42,7 +42,7 @@ func (q searchGamesQuery) Handle(ctx context.Context, query SearchGames) (Pagina
 	if searchErr != nil && len(listing.Games()) == 0 {
 		return PaginatedGames{}, searchErr
 	}
-	games := rom.FilterByTitle(rom.MergeGames(listing.Games(), found.Games()), query.Text)
+	games := catalog.FilterByTitle(catalog.MergeGames(listing.Games(), found.Games()), query.Text)
 	failed := append(append([]string(nil), listing.FailedSources()...), found.FailedSources()...)
 	return PaginatedGames{
 		Page:          model.PaginateOffset(preferCompatible(games, query.Platform), query.Offset, query.Limit),

@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type platformNamingSource struct {
 	platforms []string
-	games     []rom.Game
+	games     []catalog.Game
 	err       error
 
 	mu      sync.Mutex
@@ -22,7 +22,7 @@ type platformNamingSource struct {
 
 func (s *platformNamingSource) Name() string        { return "fixture" }
 func (s *platformNamingSource) Platforms() []string { return s.platforms }
-func (s *platformNamingSource) Search(_ context.Context, q rom.Query) ([]rom.Game, error) {
+func (s *platformNamingSource) Search(_ context.Context, q catalog.Query) ([]catalog.Game, error) {
 	s.mu.Lock()
 	s.queried = append(s.queried, q.Platform())
 	s.mu.Unlock()
@@ -51,7 +51,7 @@ func (s *platformNamingSource) queriedPlatforms() []string {
 func TestGameFetchesOnlyThePlatformNamedByTheIDResolver(t *testing.T) {
 	source := &platformNamingSource{
 		platforms: []string{"nes", "snes", "gb"},
-		games:     []rom.Game{rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"))},
+		games:     []catalog.Game{catalog.NewGame(catalog.WithGameID("g1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"))},
 	}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
 
@@ -72,7 +72,7 @@ func TestGameReportsTheErrorOfThePlatformItFetches(t *testing.T) {
 	cause := errors.New("upstream unavailable")
 	source := &platformNamingSource{
 		platforms: []string{"nes", "snes", "gb"},
-		games:     []rom.Game{rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"))},
+		games:     []catalog.Game{catalog.NewGame(catalog.WithGameID("g1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"))},
 		err:       cause,
 	}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
@@ -93,7 +93,7 @@ func TestGameReportsTheErrorOfThePlatformItFetches(t *testing.T) {
 func TestGameReportsAMissingGameWithoutAnError(t *testing.T) {
 	source := &platformNamingSource{
 		platforms: []string{"nes", "snes", "gb"},
-		games:     []rom.Game{rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"))},
+		games:     []catalog.Game{catalog.NewGame(catalog.WithGameID("g1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"))},
 	}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
 
@@ -112,7 +112,7 @@ func TestGameReportsAMissingGameWithoutAnError(t *testing.T) {
 func TestGameFindsAGameOfTheCachedListing(t *testing.T) {
 	source := &platformNamingSource{
 		platforms: []string{"nes", "snes", "gb"},
-		games:     []rom.Game{rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"))},
+		games:     []catalog.Game{catalog.NewGame(catalog.WithGameID("g1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"))},
 	}
 	listings := NewListings([]adapter.RomSource{source}, &memoryCache{}, time.Hour)
 	if _, err := listings.ObtainPlatformListing(context.Background(), "snes"); err != nil {
@@ -127,8 +127,8 @@ func TestGameFindsAGameOfTheCachedListing(t *testing.T) {
 }
 
 func TestGameFindsAGameOfTheStoredListing(t *testing.T) {
-	cache := &listingCache{listings: map[string]rom.Listing{
-		"snes": rom.NewListing(time.Now(), []rom.Game{rom.NewGame(rom.WithGameID("g1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"))}),
+	cache := &listingCache{listings: map[string]catalog.Listing{
+		"snes": catalog.NewListing(time.Now(), []catalog.Game{catalog.NewGame(catalog.WithGameID("g1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"))}),
 	}}
 	source := &platformNamingSource{platforms: []string{"nes", "snes", "gb"}}
 	listings := NewListings([]adapter.RomSource{source}, cache, time.Hour)

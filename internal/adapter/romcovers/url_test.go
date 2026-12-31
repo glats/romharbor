@@ -3,7 +3,7 @@ package romcovers
 import (
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
@@ -19,7 +19,7 @@ func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			platform, ok := rom.PlatformBySlug(tt.slug)
+			platform, ok := catalog.PlatformBySlug(tt.slug)
 			if !ok {
 				t.Fatalf("unknown platform %q", tt.slug)
 			}
@@ -31,11 +31,11 @@ func TestCoverURLPointsAtTheLibretroThumbnailsRepository(t *testing.T) {
 }
 
 func TestCoverURLIsEmptyWithoutAThumbnailSetOrATitle(t *testing.T) {
-	platform, _ := rom.PlatformBySlug("n64")
+	platform, _ := catalog.PlatformBySlug("n64")
 	if got := CoverURL(platform, ""); got != "" {
 		t.Fatalf("empty title = %q", got)
 	}
-	if got := CoverURL(rom.Platform{}, "Game"); got != "" {
+	if got := CoverURL(catalog.Platform{}, "Game"); got != "" {
 		t.Fatalf("no thumbnail set = %q", got)
 	}
 }

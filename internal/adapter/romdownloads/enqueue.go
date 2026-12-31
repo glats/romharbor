@@ -4,8 +4,10 @@ import (
 	"context"
 	"sync"
 
+	"app.ddd/internal/domain/rom/catalog"
+
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 // Enqueuer queues the download jobs for the download worker. It holds no
@@ -26,12 +28,12 @@ func NewEnqueuer(producer adapter.RomJobProducer) *Enqueuer {
 }
 
 // Start queues the download and reports the queued job.
-func (e *Enqueuer) Start(ctx context.Context, req rom.InstallRequest) (rom.Job, error) {
+func (e *Enqueuer) Start(ctx context.Context, req install.InstallRequest) (install.Job, error) {
 	e.mu.Lock()
 	closed := e.closed
 	e.mu.Unlock()
 	if closed {
-		return rom.Job{}, rom.ErrShuttingDown
+		return install.Job{}, catalog.ErrShuttingDown
 	}
 
 	return e.producer.Enqueue(ctx, req)

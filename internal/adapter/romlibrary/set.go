@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 // maxIndexBytes is the size an index file may reach before it is refused.
@@ -25,7 +25,7 @@ var indexExtensions = []string{".m3u", ".gdi", ".cue"}
 // accepts the extension of the index.
 func findIndex(entries []archiveEntry, exts []string) (archiveEntry, bool) {
 	for _, ext := range indexExtensions {
-		if !rom.AcceptsExtension(exts, ext) {
+		if !catalog.AcceptsExtension(exts, ext) {
 			continue
 		}
 		for _, e := range entries {

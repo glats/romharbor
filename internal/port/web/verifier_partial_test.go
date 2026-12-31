@@ -12,7 +12,7 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romcache"
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -21,7 +21,7 @@ type verifierBrokenSource struct{}
 
 func (verifierBrokenSource) Name() string        { return "broken" }
 func (verifierBrokenSource) Platforms() []string { return nil }
-func (verifierBrokenSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
+func (verifierBrokenSource) Search(context.Context, catalog.Query) ([]catalog.Game, error) {
 	return nil, errors.New("PRIVATE-UPSTREAM")
 }
 
@@ -52,8 +52,8 @@ func TestVerifierPartialHTMLAndPaging(t *testing.T) {
 
 type verifierBrokenListings struct{ adapter.RomListings }
 
-func (verifierBrokenListings) Game(context.Context, string) (rom.Game, bool, error) {
-	return rom.Game{}, false, errors.New("PRIVATE-DB")
+func (verifierBrokenListings) Game(context.Context, string) (catalog.Game, bool, error) {
+	return catalog.Game{}, false, errors.New("PRIVATE-DB")
 }
 
 func TestVerifierInfrastructureStatus(t *testing.T) {

@@ -11,49 +11,49 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 type brokenListings struct {
-	games     []rom.Game
+	games     []catalog.Game
 	gamesErr  error
 	countsErr error
 	gameErr   error
 }
 
-func (l *brokenListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
+func (l *brokenListings) PlatformCounts(context.Context) ([]catalog.PlatformCount, error) {
 	return nil, l.countsErr
 }
 
-func (l *brokenListings) SearchSources(ctx context.Context, _, platform string) (rom.GamePage, error) {
+func (l *brokenListings) SearchSources(ctx context.Context, _, platform string) (catalog.GamePage, error) {
 	return l.ObtainPlatformListing(ctx, platform)
 }
 
-func (l *brokenListings) ObtainPlatformListing(_ context.Context, platform string) (rom.GamePage, error) {
+func (l *brokenListings) ObtainPlatformListing(_ context.Context, platform string) (catalog.GamePage, error) {
 	if l.gamesErr != nil {
-		return rom.GamePage{}, l.gamesErr
+		return catalog.GamePage{}, l.gamesErr
 	}
-	if _, ok := rom.PlatformBySlug(platform); platform != "" && !ok {
-		return rom.GamePage{}, rom.ErrUnknownPlatform
+	if _, ok := catalog.PlatformBySlug(platform); platform != "" && !ok {
+		return catalog.GamePage{}, catalog.ErrUnknownPlatform
 	}
-	return rom.NewGamePage(l.games, nil), nil
+	return catalog.NewGamePage(l.games, nil), nil
 }
 
-func (l *brokenListings) Game(_ context.Context, id string) (rom.Game, bool, error) {
+func (l *brokenListings) Game(_ context.Context, id string) (catalog.Game, bool, error) {
 	if l.gameErr != nil {
-		return rom.Game{}, false, l.gameErr
+		return catalog.Game{}, false, l.gameErr
 	}
 	for _, game := range l.games {
 		if game.ID() == id {
 			return game, true, nil
 		}
 	}
-	return rom.Game{}, false, nil
+	return catalog.Game{}, false, nil
 }
 
 type brokenJobs struct {
@@ -61,24 +61,24 @@ type brokenJobs struct {
 	listErr error
 }
 
-func (j brokenJobs) Get(context.Context, string) (rom.Job, bool, error) {
-	return rom.Job{}, false, j.getErr
+func (j brokenJobs) Get(context.Context, string) (install.Job, bool, error) {
+	return install.Job{}, false, j.getErr
 }
 
-func (j brokenJobs) List(context.Context) ([]rom.Job, error) { return nil, j.listErr }
+func (j brokenJobs) List(context.Context) ([]install.Job, error) { return nil, j.listErr }
 
 type brokenLibrary struct{}
 
-func (l brokenLibrary) Install(context.Context, rom.InstallRequest, func(int64, int64)) (rom.InstallResult, error) {
-	return rom.InstallResult{}, errors.New("install not supported")
+func (l brokenLibrary) Install(context.Context, install.InstallRequest, func(int64, int64)) (install.InstallResult, error) {
+	return install.InstallResult{}, errors.New("install not supported")
 }
 
 type brokenDownloads struct {
 	err error
 }
 
-func (d brokenDownloads) Start(context.Context, rom.InstallRequest) (rom.Job, error) {
-	return rom.Job{}, d.err
+func (d brokenDownloads) Start(context.Context, install.InstallRequest) (install.Job, error) {
+	return install.Job{}, d.err
 }
 
 func newBrokenCatalogHandler(t *testing.T, listings *brokenListings, jobs brokenJobs, library brokenLibrary, downloads brokenDownloads) (http.Handler, *bytes.Buffer) {
@@ -93,9 +93,9 @@ func newBrokenCatalogHandler(t *testing.T, listings *brokenListings, jobs broken
 
 func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 	cause := errors.New("upstream credential leaked")
-	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("One"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("One.sfc"))}))
+	game := catalog.NewGame(catalog.WithGameID("fixture:one"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("One"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("One.sfc"))}))
 	gameRoute := "/game/" + encodeGameID(game.ID())
-	withGame := &brokenListings{games: []rom.Game{game}}
+	withGame := &brokenListings{games: []catalog.Game{game}}
 
 	tests := []struct {
 		name       string
@@ -145,8 +145,8 @@ func TestCatalogRoutesHideTheCauseOfAnInternalFailureAndLogIt(t *testing.T) {
 }
 
 func TestCatalogKeepsTheStatusAndTextOfEveryExpectedDomainError(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("One"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("One.sfc"))}))
-	bare := rom.NewGame(rom.WithGameID("fixture:bare"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Bare"))
+	game := catalog.NewGame(catalog.WithGameID("fixture:one"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("One"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("One.sfc"))}))
+	bare := catalog.NewGame(catalog.WithGameID("fixture:bare"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Bare"))
 
 	tests := []struct {
 		name       string
@@ -162,9 +162,9 @@ func TestCatalogKeepsTheStatusAndTextOfEveryExpectedDomainError(t *testing.T) {
 		{name: "missing game api", target: "/api/game?id=fixture:missing", listings: &brokenListings{}, wantStatus: http.StatusNotFound, wantBody: `{"error":"game not found"}`},
 		{name: "missing job api", target: "/api/job?id=missing", listings: &brokenListings{}, wantStatus: http.StatusNotFound, wantBody: `{"error":"job not found"}`},
 		{name: "unknown platform api", target: "/api/games?platform=nope", listings: &brokenListings{}, wantStatus: http.StatusBadRequest, wantBody: `{"error":"unknown platform"}`},
-		{name: "download without file", post: true, postID: "fixture:bare", listings: &brokenListings{games: []rom.Game{bare}}, wantStatus: http.StatusBadRequest, wantBody: `{"error":"game has no file"}`},
+		{name: "download without file", post: true, postID: "fixture:bare", listings: &brokenListings{games: []catalog.Game{bare}}, wantStatus: http.StatusBadRequest, wantBody: `{"error":"game has no file"}`},
 		{name: "download of a missing game", post: true, postID: "fixture:missing", listings: &brokenListings{}, wantStatus: http.StatusNotFound, wantBody: `{"error":"game not found"}`},
-		{name: "download while shutting down", post: true, listings: &brokenListings{games: []rom.Game{game}}, downloads: brokenDownloads{err: rom.ErrShuttingDown}, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"service is shutting down"}`},
+		{name: "download while shutting down", post: true, listings: &brokenListings{games: []catalog.Game{game}}, downloads: brokenDownloads{err: catalog.ErrShuttingDown}, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"service is shutting down"}`},
 	}
 
 	for _, tt := range tests {
@@ -213,9 +213,9 @@ func TestCatalogGamesRejectsInvalidPagingParameters(t *testing.T) {
 }
 
 func TestCatalogGamesCapsTheLimitAtTheSourcePageSize(t *testing.T) {
-	var games []rom.Game
+	var games []catalog.Game
 	for i := range 300 {
-		games = append(games, rom.NewGame(rom.WithGameID(fmt.Sprintf("g%03d", i)), rom.WithGameTitle(fmt.Sprintf("G%03d", i))))
+		games = append(games, catalog.NewGame(catalog.WithGameID(fmt.Sprintf("g%03d", i)), catalog.WithGameTitle(fmt.Sprintf("G%03d", i))))
 	}
 	handler, _ := newBrokenCatalogHandler(t, &brokenListings{games: games}, brokenJobs{}, brokenLibrary{}, brokenDownloads{})
 	count := func(target string) (int, string) {
@@ -263,12 +263,12 @@ func TestCatalogHomeDoesNotCountPlatformListings(t *testing.T) {
 }
 
 func TestCatalogGameOfAnUnknownPlatformFailsWithoutExposingTheCause(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("nowhere"), rom.WithGameTitle("One"))
-	handler, logs := newBrokenCatalogHandler(t, &brokenListings{games: []rom.Game{game}}, brokenJobs{}, brokenLibrary{}, brokenDownloads{})
+	game := catalog.NewGame(catalog.WithGameID("fixture:one"), catalog.WithGamePlatform("nowhere"), catalog.WithGameTitle("One"))
+	handler, logs := newBrokenCatalogHandler(t, &brokenListings{games: []catalog.Game{game}}, brokenJobs{}, brokenLibrary{}, brokenDownloads{})
 
 	rec := do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID()))
 
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
-	assert.NotContains(t, rec.Body.String(), rom.ErrUnknownPlatform.Error())
-	assert.Contains(t, logs.String(), rom.ErrUnknownPlatform.Error())
+	assert.NotContains(t, rec.Body.String(), catalog.ErrUnknownPlatform.Error())
+	assert.Contains(t, logs.String(), catalog.ErrUnknownPlatform.Error())
 }

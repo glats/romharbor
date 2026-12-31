@@ -19,7 +19,8 @@ import (
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/common/trace"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/service"
 )
 
@@ -181,10 +182,10 @@ func TestTheWebServerQueuesTheDownloadsWithoutRunningThem(t *testing.T) {
 	db, err := sqlite.Open(t.Context(), path)
 	require.NoError(t, err)
 	jobs := sqlite.NewJobStore(db)
-	job, err := jobs.Enqueue(t.Context(), rom.NewInstallRequest(
-		rom.NewGame(rom.WithGameID("a"), rom.WithGamePlatform("snes"), rom.WithGameTitle("A")),
-		rom.NewFile(rom.WithFileName("a.sfc"), rom.WithFileSize(100), rom.WithFileURL(upstream.URL+"/a.sfc")),
-		rom.Platform{},
+	job, err := jobs.Enqueue(t.Context(), install.NewInstallRequest(
+		catalog.NewGame(catalog.WithGameID("a"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("A")),
+		catalog.NewFile(catalog.WithFileName("a.sfc"), catalog.WithFileSize(100), catalog.WithFileURL(upstream.URL+"/a.sfc")),
+		catalog.Platform{},
 	))
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
@@ -198,7 +199,7 @@ func TestTheWebServerQueuesTheDownloadsWithoutRunningThem(t *testing.T) {
 	var status string
 	var attempts int
 	require.NoError(t, raw.QueryRow(`SELECT status, attempts FROM jobs WHERE id = ?`, job.ID()).Scan(&status, &attempts))
-	assert.Equal(t, rom.JobQueued.String(), status, "the web server does not run the downloads")
+	assert.Equal(t, install.JobQueued.String(), status, "the web server does not run the downloads")
 	assert.Zero(t, attempts, "the web server does not claim the downloads")
 }
 

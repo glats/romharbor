@@ -7,7 +7,8 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
 )
 
 // SearchAllGames asks every platform for the games that match a text.
@@ -24,9 +25,9 @@ type SearchAllGamesHandler decorator.QueryHandler[SearchAllGames, SearchAllGames
 // PlatformGames holds the games a global search found for one platform.
 type PlatformGames struct {
 	// Platform is the system the games belong to.
-	Platform rom.Platform
+	Platform catalog.Platform
 	// Games are the games that matched the text.
-	Games []rom.Game
+	Games []catalog.Game
 	// FailedSources are the names of the sources that did not answer.
 	FailedSources []string
 }
@@ -63,21 +64,21 @@ func (q searchAllGamesQuery) Handle(ctx context.Context, query SearchAllGames) (
 	}
 	var failures []error
 	found := 0
-	for _, platform := range rom.Platforms() {
+	for _, platform := range catalog.Platforms() {
 		page, err := q.listings.ObtainPlatformListing(ctx, platform.Slug())
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", platform.Slug(), err))
 			result.FailedPlatforms = append(result.FailedPlatforms, platform.Slug())
 			continue
 		}
-		matches := rom.PreferCompatible(rom.FilterByTitle(page.Games(), query.Text), platform)
+		matches := compatibility.PreferCompatible(catalog.FilterByTitle(page.Games(), query.Text), platform)
 		found += len(matches)
 		if len(matches) == 0 && len(page.FailedSources()) == 0 {
 			continue
 		}
 		result.Platforms = append(result.Platforms, PlatformGames{
 			Platform:      platform,
-			Games:         rom.Page(matches, 0, query.Limit),
+			Games:         catalog.Page(matches, 0, query.Limit),
 			FailedSources: page.FailedSources(),
 		})
 	}

@@ -20,7 +20,8 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romcache"
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -29,11 +30,11 @@ type independentSource struct{ calls atomic.Int32 }
 
 func (*independentSource) Name() string        { return "synthetic" }
 func (*independentSource) Platforms() []string { return nil }
-func (s *independentSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
+func (s *independentSource) Search(context.Context, catalog.Query) ([]catalog.Game, error) {
 	s.calls.Add(1)
-	return []rom.Game{
-		rom.NewGame(rom.WithGameID("ok"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Synthetic"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Synthetic.sfc"), rom.WithFileSize(9))})),
-		rom.NewGame(rom.WithGameID("nofile"), rom.WithGamePlatform("snes"), rom.WithGameTitle("No file")),
+	return []catalog.Game{
+		catalog.NewGame(catalog.WithGameID("ok"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Synthetic"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Synthetic.sfc"), catalog.WithFileSize(9))})),
+		catalog.NewGame(catalog.WithGameID("nofile"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("No file")),
 	}, nil
 }
 
@@ -46,16 +47,16 @@ type independentLibrary struct {
 	block   bool
 }
 
-func (l *independentLibrary) Install(ctx context.Context, _ rom.InstallRequest, p func(int64, int64)) (rom.InstallResult, error) {
+func (l *independentLibrary) Install(ctx context.Context, _ install.InstallRequest, p func(int64, int64)) (install.InstallResult, error) {
 	p(3, 15)
 	if l.entered != nil {
 		close(l.entered)
 	}
 	if l.block {
 		<-ctx.Done()
-		return rom.InstallResult{}, ctx.Err()
+		return install.InstallResult{}, ctx.Err()
 	}
-	return rom.NewInstallResult("/synthetic/game.sfc", 15, false, false), nil
+	return install.NewInstallResult("/synthetic/game.sfc", 15, false, false), nil
 }
 
 func independentRequest(h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -94,7 +95,7 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 			if _, err := cache.Load(platform); err == nil || err.Error() != "unknown cache platform "+strconvQuote(platform) {
 				t.Fatalf("Load %q: %v", platform, err)
 			}
-			if err := cache.Store(platform, rom.Listing{}); err == nil || err.Error() != "unknown cache platform "+strconvQuote(platform) {
+			if err := cache.Store(platform, catalog.Listing{}); err == nil || err.Error() != "unknown cache platform "+strconvQuote(platform) {
 				t.Fatalf("Store %q: %v", platform, err)
 			}
 			after, err := os.ReadFile(neighbor)
@@ -155,7 +156,7 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 		deadline := time.Now().Add(time.Second)
 		for {
 			j := getJob(t, jobs, queued.ID)
-			if j.Status() == rom.JobDone {
+			if j.Status() == install.JobDone {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -202,7 +203,7 @@ func TestIndependentShutdownCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := getJob(t, jobs, "1")
-	if j.Status() != rom.JobQueued || j.ErrorMessage() != "" || !j.Finished().IsZero() || j.Total() != 9 {
+	if j.Status() != install.JobQueued || j.ErrorMessage() != "" || !j.Finished().IsZero() || j.Total() != 9 {
 		t.Fatal("an interrupted download must stay resumable", j)
 	}
 }

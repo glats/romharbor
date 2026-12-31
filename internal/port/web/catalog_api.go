@@ -9,7 +9,8 @@ import (
 
 	"app.ddd/internal/app/command"
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func (h *Handler) catalogAPIPlatforms(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +42,7 @@ func (h *Handler) catalogAPIGames(w http.ResponseWriter, r *http.Request) {
 		limit = maxCatalogLimit
 	}
 	games, err := h.catalogGames(r.Context(), params.Get("platform"), params.Get("q"), offset, limit)
-	if errors.Is(err, rom.ErrUnknownPlatform) {
+	if errors.Is(err, catalog.ErrUnknownPlatform) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "unknown platform"})
 		return
 	}
@@ -54,7 +55,7 @@ func (h *Handler) catalogAPIGames(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) catalogAPIGame(w http.ResponseWriter, r *http.Request) {
 	game, err := h.app.Query.ObtainGame.Handle(r.Context(), query.ObtainGame{ID: r.URL.Query().Get("id")})
-	if errors.Is(err, rom.ErrGameNotFound) {
+	if errors.Is(err, catalog.ErrGameNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "game not found"})
 		return
 	}
@@ -76,7 +77,7 @@ func (h *Handler) catalogAPIJobs(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) catalogAPIJob(w http.ResponseWriter, r *http.Request) {
 	job, err := h.app.Query.ObtainJob.Handle(r.Context(), query.ObtainJob{ID: r.URL.Query().Get("id")})
-	if errors.Is(err, rom.ErrJobNotFound) {
+	if errors.Is(err, install.ErrJobNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "job not found"})
 		return
 	}
@@ -89,7 +90,7 @@ func (h *Handler) catalogAPIJob(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) catalogAPIJobReadiness(w http.ResponseWriter, r *http.Request) {
 	report, err := h.app.Query.ObtainGameReadiness.Handle(r.Context(), query.ObtainGameReadiness{ID: r.URL.Query().Get("id")})
-	if errors.Is(err, rom.ErrJobNotFound) {
+	if errors.Is(err, install.ErrJobNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "job not found"})
 		return
 	}
@@ -103,9 +104,9 @@ func (h *Handler) catalogAPIJobReadiness(w http.ResponseWriter, r *http.Request)
 func (h *Handler) catalogAPIJobBundle(w http.ResponseWriter, r *http.Request) {
 	bundle, err := h.app.Query.ObtainGameBundle.Handle(r.Context(), query.ObtainGameBundle{ID: r.URL.Query().Get("id")})
 	switch {
-	case errors.Is(err, rom.ErrJobNotFound):
+	case errors.Is(err, install.ErrJobNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "job not found"})
-	case errors.Is(err, rom.ErrBundleUnavailable):
+	case errors.Is(err, install.ErrBundleUnavailable):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": "portable bundle unavailable; inspect job readiness"})
 	case err != nil:
 		h.failJSON(w, r, http.StatusInternalServerError, err)
@@ -140,13 +141,13 @@ func (h *Handler) catalogAPIDownload(w http.ResponseWriter, r *http.Request) {
 		GameID: body.ID,
 	})
 	switch {
-	case errors.Is(err, rom.ErrGameNotFound):
+	case errors.Is(err, catalog.ErrGameNotFound):
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": "game not found"})
-	case errors.Is(err, rom.ErrNoDownloadFile):
+	case errors.Is(err, catalog.ErrNoDownloadFile):
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "game has no file"})
-	case errors.Is(err, rom.ErrUnknownPlatform):
+	case errors.Is(err, catalog.ErrUnknownPlatform):
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "unknown platform"})
-	case errors.Is(err, rom.ErrShuttingDown):
+	case errors.Is(err, catalog.ErrShuttingDown):
 		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "service is shutting down"})
 	case err != nil:
 		h.failJSON(w, r, http.StatusInternalServerError, err)
@@ -158,7 +159,7 @@ func (h *Handler) catalogAPIDownload(w http.ResponseWriter, r *http.Request) {
 		}
 		job, ok := latestJobForGame(jobs, body.ID)
 		if !ok {
-			h.failJSON(w, r, http.StatusInternalServerError, rom.ErrJobNotFound)
+			h.failJSON(w, r, http.StatusInternalServerError, install.ErrJobNotFound)
 			return
 		}
 		writeJSON(w, http.StatusAccepted, newJobResponse(job))

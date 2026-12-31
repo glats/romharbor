@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type fakeQueue struct {
@@ -28,18 +28,18 @@ type fakeQueue struct {
 	releases     int
 }
 
-func (q *fakeQueue) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
+func (q *fakeQueue) Heartbeat(ctx context.Context, lease install.JobLease, downloaded, total int64, duration time.Duration) (install.JobLease, error) {
 	q.mu.Lock()
 	q.heartbeats++
 	err := q.heartbeatErr
 	q.mu.Unlock()
 	if err != nil {
-		return rom.JobLease{}, err
+		return install.JobLease{}, err
 	}
 	return q.JobStore.Heartbeat(ctx, lease, downloaded, total, duration)
 }
 
-func (q *fakeQueue) Complete(ctx context.Context, lease rom.JobLease, result rom.InstallResult) error {
+func (q *fakeQueue) Complete(ctx context.Context, lease install.JobLease, result install.InstallResult) error {
 	q.mu.Lock()
 	q.completes++
 	err := q.completeErr
@@ -50,21 +50,21 @@ func (q *fakeQueue) Complete(ctx context.Context, lease rom.JobLease, result rom
 	return q.JobStore.Complete(ctx, lease, result)
 }
 
-func (q *fakeQueue) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
+func (q *fakeQueue) Retry(ctx context.Context, lease install.JobLease, cause error, runAt time.Time) error {
 	q.mu.Lock()
 	q.retries++
 	q.mu.Unlock()
 	return q.JobStore.Retry(ctx, lease, cause, runAt)
 }
 
-func (q *fakeQueue) Fail(ctx context.Context, lease rom.JobLease, cause error) error {
+func (q *fakeQueue) Fail(ctx context.Context, lease install.JobLease, cause error) error {
 	q.mu.Lock()
 	q.fails++
 	q.mu.Unlock()
 	return q.JobStore.Fail(ctx, lease, cause)
 }
 
-func (q *fakeQueue) Release(ctx context.Context, lease rom.JobLease) error {
+func (q *fakeQueue) Release(ctx context.Context, lease install.JobLease) error {
 	q.mu.Lock()
 	q.releases++
 	q.mu.Unlock()
@@ -120,11 +120,11 @@ func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 	logs := &logCapture{}
 	started := make(chan struct{}, 1)
 	cancelled := make(chan struct{})
-	library := &fakeLibrary{install: func(ctx context.Context, _ rom.InstallRequest, _ func(int64, int64)) (rom.InstallResult, error) {
+	library := &fakeLibrary{install: func(ctx context.Context, _ install.InstallRequest, _ func(int64, int64)) (install.InstallResult, error) {
 		started <- struct{}{}
 		<-ctx.Done()
 		close(cancelled)
-		return rom.InstallResult{}, ctx.Err()
+		return install.InstallResult{}, ctx.Err()
 	}}
 	prev := slog.Default()
 	slog.SetDefault(logs.logger())
@@ -155,7 +155,7 @@ func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 	assert.Empty(t, logs.at(slog.LevelError))
 	stored, _, err := store.Get(context.Background(), job.ID())
 	require.NoError(t, err)
-	assert.Equal(t, rom.JobRunning, stored.Status(), "the job keeps running until its lease expires")
+	assert.Equal(t, install.JobRunning, stored.Status(), "the job keeps running until its lease expires")
 }
 
 func TestALostLeaseOnCompleteIsLoggedAndStopsTheWrites(t *testing.T) {
@@ -194,8 +194,8 @@ func TestANotRetryableFailureFailsTheJobOnTheFirstAttempt(t *testing.T) {
 	store, path := openStore(t)
 	enqueuer := NewEnqueuer(store)
 	queue := &fakeQueue{JobStore: store}
-	library := &fakeLibrary{install: func(context.Context, rom.InstallRequest, func(int64, int64)) (rom.InstallResult, error) {
-		return rom.InstallResult{}, fmt.Errorf("checksum mismatch: %w", rom.ErrNotRetryable)
+	library := &fakeLibrary{install: func(context.Context, install.InstallRequest, func(int64, int64)) (install.InstallResult, error) {
+		return install.InstallResult{}, fmt.Errorf("checksum mismatch: %w", install.ErrNotRetryable)
 	}}
 	runner := newTestRunner(t, library, fakePorts(queue))
 	require.NoError(t, runner.Resume(context.Background()))
@@ -203,14 +203,14 @@ func TestANotRetryableFailureFailsTheJobOnTheFirstAttempt(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	failed := waitForJob(t, store, job.ID(), status(rom.JobFailed))
+	failed := waitForJob(t, store, job.ID(), status(install.JobFailed))
 	assert.Contains(t, failed.ErrorMessage(), "checksum mismatch")
 	_, completes, retries, fails, _ := queue.counts()
 	assert.Zero(t, completes)
 	assert.Zero(t, retries, "a permanent failure is not retried")
 	assert.Equal(t, 1, fails, "a permanent failure fails the job once")
 	state, attempts, _ := storedAttempts(t, path, job.ID())
-	assert.Equal(t, rom.JobFailed.String(), state)
+	assert.Equal(t, install.JobFailed.String(), state)
 	assert.Equal(t, 1, attempts, "the permanent failure ends the first attempt")
 }
 
@@ -219,11 +219,11 @@ func TestAFailedHeartbeatKeepsTheInstallRunning(t *testing.T) {
 	enqueuer := NewEnqueuer(store)
 	queue := &fakeQueue{JobStore: store, heartbeatErr: errors.New("database is busy")}
 	logs := &logCapture{}
-	library := &fakeLibrary{install: func(ctx context.Context, req rom.InstallRequest, p func(int64, int64)) (rom.InstallResult, error) {
+	library := &fakeLibrary{install: func(ctx context.Context, req install.InstallRequest, p func(int64, int64)) (install.InstallResult, error) {
 		select {
 		case <-time.After(50 * time.Millisecond):
 		case <-ctx.Done():
-			return rom.InstallResult{}, ctx.Err()
+			return install.InstallResult{}, ctx.Err()
 		}
 		return succeeds(ctx, req, p)
 	}}
@@ -236,7 +236,7 @@ func TestAFailedHeartbeatKeepsTheInstallRunning(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	done := waitForJob(t, store, job.ID(), status(rom.JobDone))
+	done := waitForJob(t, store, job.ID(), status(install.JobDone))
 	assert.Equal(t, "/library/a.sfc", done.Path())
 	heartbeats, _, _, _, _ := queue.counts()
 	assert.Positive(t, heartbeats, "the heartbeat that failed was sent")

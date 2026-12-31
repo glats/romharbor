@@ -4,12 +4,12 @@ import (
 	"net/url"
 	"strings"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 const thumbnailForbidden = "&*/:`<>?\\|"
 
-func CoverURL(platform rom.Platform, title string) string {
+func CoverURL(platform catalog.Platform, title string) string {
 	if platform.Thumbnails() == "" || title == "" {
 		return ""
 	}
@@ -19,7 +19,7 @@ func CoverURL(platform rom.Platform, title string) string {
 		url.PathEscape(thumbnailTitle(title)) + ".png"
 }
 
-func (s *Store) CoverURL(platform rom.Platform, title string) string {
+func (s *Store) CoverURL(platform catalog.Platform, title string) string {
 	return CoverURL(platform, title)
 }
 

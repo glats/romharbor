@@ -8,7 +8,8 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type StartDownload struct {
@@ -32,20 +33,20 @@ func (c startDownloadCommand) Handle(ctx context.Context, cmd StartDownload) err
 		return fmt.Errorf("look up game %q: %w", cmd.GameID, err)
 	}
 	if !ok {
-		return rom.ErrGameNotFound
+		return catalog.ErrGameNotFound
 	}
 	file, ok := game.Main()
 	if !ok {
-		return rom.ErrNoDownloadFile
+		return catalog.ErrNoDownloadFile
 	}
-	platform, ok := rom.PlatformBySlug(game.Platform())
+	platform, ok := catalog.PlatformBySlug(game.Platform())
 	if !ok {
-		return rom.ErrUnknownPlatform
+		return catalog.ErrUnknownPlatform
 	}
-	if _, err := c.downloads.Start(ctx, rom.NewInstallRequest(game, file, platform)); err != nil {
+	if _, err := c.downloads.Start(ctx, install.NewInstallRequest(game, file, platform)); err != nil {
 		return err
 	}
-	if _, _, multiDisc := rom.DiscOf(game.Title()); multiDisc {
+	if _, _, multiDisc := catalog.DiscOf(game.Title()); multiDisc {
 		c.startOtherDiscs(ctx, game, platform)
 	}
 	return nil
@@ -57,14 +58,14 @@ const siblingLookupTimeout = 2 * time.Minute
 // so the set is complete and the library can write its playlist. A disc that
 // cannot be found or queued is skipped: the requested download stands on its
 // own.
-func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game rom.Game, platform rom.Platform) {
+func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game catalog.Game, platform catalog.Platform) {
 	ctx, cancel := context.WithTimeout(ctx, siblingLookupTimeout)
 	defer cancel()
-	group, disc, _ := rom.DiscOf(game.Title())
+	group, disc, _ := catalog.DiscOf(game.Title())
 	candidates := c.candidateDiscs(ctx, game)
 	queued := map[int]bool{disc: true}
 	for _, other := range candidates {
-		otherGroup, number, ok := rom.DiscOf(other.Title())
+		otherGroup, number, ok := catalog.DiscOf(other.Title())
 		if !ok || queued[number] || otherGroup != group || other.Source() != game.Source() || other.Platform() != game.Platform() {
 			continue
 		}
@@ -72,7 +73,7 @@ func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game rom.Game
 		if !ok {
 			continue
 		}
-		if _, err := c.downloads.Start(ctx, rom.NewInstallRequest(other, file, platform)); err == nil {
+		if _, err := c.downloads.Start(ctx, install.NewInstallRequest(other, file, platform)); err == nil {
 			queued[number] = true
 		}
 	}
@@ -81,8 +82,8 @@ func (c startDownloadCommand) startOtherDiscs(ctx context.Context, game rom.Game
 // candidateDiscs gathers the games that may be other discs of the game: the
 // hits of the search sources for its title and the platform listing of the
 // listing sources.
-func (c startDownloadCommand) candidateDiscs(ctx context.Context, game rom.Game) []rom.Game {
-	var candidates []rom.Game
+func (c startDownloadCommand) candidateDiscs(ctx context.Context, game catalog.Game) []catalog.Game {
+	var candidates []catalog.Game
 	if page, err := c.listings.SearchSources(ctx, discSearchText(game.Title()), game.Platform()); err == nil {
 		candidates = append(candidates, page.Games()...)
 	}

@@ -18,7 +18,7 @@ import (
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/app/command"
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -26,17 +26,17 @@ import (
 func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 	ctx := context.Background()
 	cache := romcache.New(t.TempDir())
-	game := rom.NewGame(
-		rom.WithGameID("warm"),
-		rom.WithGamePlatform("snes"),
-		rom.WithGameTitle("Warm"),
-		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Warm.sfc"))}),
+	game := catalog.NewGame(
+		catalog.WithGameID("warm"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle("Warm"),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Warm.sfc"))}),
 	)
-	require.NoError(t, cache.Store("snes", rom.NewListing(time.Now(), []rom.Game{game})))
+	require.NoError(t, cache.Store("snes", catalog.NewListing(time.Now(), []catalog.Game{game})))
 	listings := romlistings.NewListings(nil, cache, time.Hour)
 	_, err := listings.ObtainPlatformListing(ctx, "snes")
 	require.NoError(t, err)
-	require.NoError(t, cache.Store("snes", rom.NewListing(time.Now(), nil)))
+	require.NoError(t, cache.Store("snes", catalog.NewListing(time.Now(), nil)))
 	jobs := newJobs(t)
 	downloads := newDownloads(t, nil, jobs, nil)
 	require.NoError(t, downloads.Shutdown(ctx))
@@ -45,12 +45,12 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 		Platform: "snes", Limit: 1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, []rom.Game{game}, games.Page.Items)
+	require.Equal(t, []catalog.Game{game}, games.Page.Items)
 	require.Empty(t, games.FailedSources)
 	err = application.Command.StartDownload.Handle(ctx, command.StartDownload{
 		GameID: "warm",
 	})
-	require.ErrorIs(t, err, rom.ErrShuttingDown)
+	require.ErrorIs(t, err, catalog.ErrShuttingDown)
 	require.Empty(t, listJobs(t, jobs))
 }
 
@@ -58,9 +58,9 @@ func TestSharedCompositionServesCachedCatalog(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	cache := romcache.New(root)
-	require.NoError(t, cache.Store("snes", rom.NewListing(
+	require.NoError(t, cache.Store("snes", catalog.NewListing(
 		time.Now(),
-		[]rom.Game{rom.NewGame(rom.WithGameID("fixture:one"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Fixture"))},
+		[]catalog.Game{catalog.NewGame(catalog.WithGameID("fixture:one"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Fixture"))},
 	)))
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	jobs := newJobs(t)

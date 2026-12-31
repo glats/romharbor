@@ -6,7 +6,8 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
 	"app.ddd/internal/common/model"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
 )
 
 type BrowsePlatformGames struct {
@@ -16,7 +17,7 @@ type BrowsePlatformGames struct {
 }
 
 type PaginatedGames struct {
-	Page          model.Paginator[rom.Game]
+	Page          model.Paginator[catalog.Game]
 	FailedSources []string
 }
 
@@ -41,10 +42,10 @@ func (q browsePlatformGamesQuery) Handle(ctx context.Context, query BrowsePlatfo
 	}, nil
 }
 
-func preferCompatible(games []rom.Game, slug string) []rom.Game {
-	platform, ok := rom.PlatformBySlug(slug)
+func preferCompatible(games []catalog.Game, slug string) []catalog.Game {
+	platform, ok := catalog.PlatformBySlug(slug)
 	if !ok {
 		return games
 	}
-	return rom.PreferCompatible(games, platform)
+	return compatibility.PreferCompatible(games, platform)
 }

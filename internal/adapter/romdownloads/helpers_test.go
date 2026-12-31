@@ -10,16 +10,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type fakeLibrary struct {
 	mu       sync.Mutex
 	installs []string
-	install  func(ctx context.Context, req rom.InstallRequest, progress func(int64, int64)) (rom.InstallResult, error)
+	install  func(ctx context.Context, req install.InstallRequest, progress func(int64, int64)) (install.InstallResult, error)
 }
 
-func (f *fakeLibrary) Install(ctx context.Context, req rom.InstallRequest, progress func(int64, int64)) (rom.InstallResult, error) {
+func (f *fakeLibrary) Install(ctx context.Context, req install.InstallRequest, progress func(int64, int64)) (install.InstallResult, error) {
 	f.mu.Lock()
 	f.installs = append(f.installs, req.Game().ID())
 	f.mu.Unlock()
@@ -32,15 +33,15 @@ func (f *fakeLibrary) installed() []string {
 	return append([]string(nil), f.installs...)
 }
 
-func succeeds(ctx context.Context, req rom.InstallRequest, _ func(int64, int64)) (rom.InstallResult, error) {
-	return rom.NewInstallResult("/library/"+req.File().Name(), req.File().Size(), false, false), nil
+func succeeds(ctx context.Context, req install.InstallRequest, _ func(int64, int64)) (install.InstallResult, error) {
+	return install.NewInstallResult("/library/"+req.File().Name(), req.File().Size(), false, false), nil
 }
 
-func blocksUntilCancelled(started chan<- struct{}) func(context.Context, rom.InstallRequest, func(int64, int64)) (rom.InstallResult, error) {
-	return func(ctx context.Context, _ rom.InstallRequest, _ func(int64, int64)) (rom.InstallResult, error) {
+func blocksUntilCancelled(started chan<- struct{}) func(context.Context, install.InstallRequest, func(int64, int64)) (install.InstallResult, error) {
+	return func(ctx context.Context, _ install.InstallRequest, _ func(int64, int64)) (install.InstallResult, error) {
 		started <- struct{}{}
 		<-ctx.Done()
-		return rom.InstallResult{}, ctx.Err()
+		return install.InstallResult{}, ctx.Err()
 	}
 }
 
@@ -69,14 +70,14 @@ func newTestRunner(t *testing.T, library *fakeLibrary, jobs JobPorts, options ..
 	return runner
 }
 
-func gameRequest(id string) rom.InstallRequest {
-	file := rom.NewFile(rom.WithFileName(id+".sfc"), rom.WithFileSize(100), rom.WithFileURL("http://unused.invalid/"+id))
-	game := rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle("Title "+id), rom.WithGameFiles([]rom.File{file}))
-	platform, _ := rom.PlatformBySlug("snes")
-	return rom.NewInstallRequest(game, file, platform)
+func gameRequest(id string) install.InstallRequest {
+	file := catalog.NewFile(catalog.WithFileName(id+".sfc"), catalog.WithFileSize(100), catalog.WithFileURL("http://unused.invalid/"+id))
+	game := catalog.NewGame(catalog.WithGameID(id), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Title "+id), catalog.WithGameFiles([]catalog.File{file}))
+	platform, _ := catalog.PlatformBySlug("snes")
+	return install.NewInstallRequest(game, file, platform)
 }
 
-func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(rom.Job) bool) rom.Job {
+func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(install.Job) bool) install.Job {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -92,6 +93,6 @@ func waitForJob(t *testing.T, store *sqlite.JobStore, id string, ok func(rom.Job
 	}
 }
 
-func status(want rom.JobStatus) func(rom.Job) bool {
-	return func(j rom.Job) bool { return j.Status() == want }
+func status(want install.JobStatus) func(install.Job) bool {
+	return func(j install.Job) bool { return j.Status() == want }
 }

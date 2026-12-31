@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app.ddd/internal/adapter/romsource"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestIndependentHTMLMarkupAndBound(t *testing.T) {
@@ -34,7 +34,7 @@ func TestIndependentHTMLMarkupAndBound(t *testing.T) {
 			})}
 			source := romsource.NewLolRoms(client)
 			source.BaseURL = "https://local.invalid"
-			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("A"), rom.WithQueryPlatform("nes")))
+			games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("A"), catalog.WithQueryPlatform("nes")))
 			if (err != nil) != tt.wantErr || len(games) != tt.want || !body.closed {
 				t.Fatalf("games=%+v err=%v closed=%t", games, err, body.closed)
 			}

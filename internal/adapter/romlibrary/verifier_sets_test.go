@@ -6,7 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestVerifierSetInputs(t *testing.T) {
@@ -15,7 +16,7 @@ func TestVerifierSetInputs(t *testing.T) {
 			a := zipArchive(t, []zipEntry{{name: "Game.cue", body: "FILE \"" + ref + "\" BINARY\n"}, {name: "one.bin", body: "track"}})
 			s := serve(t, servedBody(a))
 			l, _ := newLibrary(t)
-			_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.zip"), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
+			_, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.zip"), catalog.WithFileURL(s.URL)), catalog.NewPlatform(catalog.WithPlatformDir("psx"), catalog.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 			if e == nil {
 				t.Fatal("unsafe reference accepted")
 			}
@@ -41,7 +42,7 @@ func TestVerifierSetInputs(t *testing.T) {
 			}
 			s := serve(t, servedBody(a))
 			l, _ := newLibrary(t)
-			req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game."+ext), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".gdi", ".m3u", ".bin"})))
+			req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game."+ext), catalog.WithFileURL(s.URL)), catalog.NewPlatform(catalog.WithPlatformDir("psx"), catalog.WithPlatformExtensions([]string{".cue", ".gdi", ".m3u", ".bin"})))
 			r, e := l.Install(context.Background(), req, nil)
 			if e != nil {
 				t.Fatal(e)

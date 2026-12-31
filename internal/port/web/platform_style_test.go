@@ -3,13 +3,12 @@ package web
 import (
 	"testing"
 
+	"app.ddd/internal/domain/rom/catalog"
 	"github.com/stretchr/testify/assert"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestEveryCatalogPlatformHasItsOwnIconMarkAndBrand(t *testing.T) {
-	for _, platform := range rom.Platforms() {
+	for _, platform := range catalog.Platforms() {
 		style := platformStyle(platform.Slug())
 		assert.NotEqual(t, genericPlatformStyle, style, platform.Slug())
 		assert.NotEmpty(t, style.Symbol, platform.Slug())
@@ -28,7 +27,7 @@ func TestPlatformStyleSymbolsAreDefinedInTheSpriteSet(t *testing.T) {
 	for _, symbol := range platformSymbols {
 		known[symbol] = true
 	}
-	for _, platform := range rom.Platforms() {
+	for _, platform := range catalog.Platforms() {
 		assert.True(t, known[platformStyle(platform.Slug()).Symbol], platform.Slug())
 	}
 	assert.True(t, known[genericPlatformStyle.Symbol])

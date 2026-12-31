@@ -14,7 +14,8 @@ import (
 
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -28,7 +29,7 @@ func TestJobReadinessReportsFilesThatAreMissingNow(t *testing.T) {
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), rom.NewInstallResult("psx/game", 0, false, false)))
+	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), install.NewInstallResult("psx/game", 0, false, false)))
 	folder := filepath.Join(root, "psx", "game")
 	require.NoError(t, os.MkdirAll(folder, 0o755))
 	for name, data := range map[string]string{
@@ -97,12 +98,12 @@ func get(t *testing.T, h http.Handler, path, ifNoneMatch string) *httptest.Respo
 	return rec
 }
 
-func queueJob(t *testing.T, jobs *sqlite.JobStore, id string) rom.Job {
+func queueJob(t *testing.T, jobs *sqlite.JobStore, id string) install.Job {
 	t.Helper()
-	file := rom.NewFile(rom.WithFileName(id+".sfc"), rom.WithFileSize(100), rom.WithFileURL("http://unused.invalid/"+id))
-	platform, _ := rom.PlatformBySlug("snes")
-	job, err := jobs.Enqueue(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle(id), rom.WithGameFiles([]rom.File{file})),
+	file := catalog.NewFile(catalog.WithFileName(id+".sfc"), catalog.WithFileSize(100), catalog.WithFileURL("http://unused.invalid/"+id))
+	platform, _ := catalog.PlatformBySlug("snes")
+	job, err := jobs.Enqueue(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(catalog.WithGameID(id), catalog.WithGamePlatform("snes"), catalog.WithGameTitle(id), catalog.WithGameFiles([]catalog.File{file})),
 		file,
 		platform,
 	))

@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestInstallRejectsAnImpossibleContentRange(t *testing.T) {
@@ -41,9 +42,9 @@ func TestInstallRejectsAnImpossibleContentRange(t *testing.T) {
 				_, _ = w.Write([]byte("abcdef"))
 			})
 
-			res, err := l.Install(context.Background(), rom.NewInstallRequest(
-				rom.NewGame(),
-				rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL), rom.WithFileSize(6)),
+			res, err := l.Install(context.Background(), install.NewInstallRequest(
+				catalog.NewGame(),
+				catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL), catalog.WithFileSize(6)),
 				snesPlatform,
 			), nil)
 			if err != nil {
@@ -76,9 +77,9 @@ func TestInstallAcceptsAContentRangeWithoutATotal(t *testing.T) {
 		_, _ = w.Write([]byte("abcdef"))
 	})
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 	if err != nil {
