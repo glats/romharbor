@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type scriptedSource struct {
 	name  string
-	games []rom.Game
+	games []catalog.Game
 	err   error
 	delay time.Duration
 }
@@ -20,7 +20,7 @@ type scriptedSource struct {
 func (s scriptedSource) Name() string        { return s.name }
 func (s scriptedSource) Platforms() []string { return nil }
 
-func (s scriptedSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, error) {
+func (s scriptedSource) Search(ctx context.Context, _ catalog.Query) ([]catalog.Game, error) {
 	if s.delay > 0 {
 		timer := time.NewTimer(s.delay)
 		defer timer.Stop()
@@ -40,10 +40,10 @@ func TestSearchKeepsTheGamesOfTheSourcesThatAnsweredAndNamesTheFailedOnes(t *tes
 	captureLogs(t)
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "broken", err: errors.New("upstream unavailable")},
-		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}},
+		scriptedSource{name: "healthy", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("g"), catalog.WithGameTitle("G"))}},
 	}, time.Second)
 
-	page, err := r.search(context.Background(), rom.Query{})
+	page, err := r.search(context.Background(), catalog.Query{})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -59,11 +59,11 @@ func TestSearchBoundsEverySourceWithItsOwnTimeout(t *testing.T) {
 	captureLogs(t)
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "slow", delay: time.Minute},
-		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"))}},
+		scriptedSource{name: "healthy", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("g"))}},
 	}, 20*time.Millisecond)
 
 	started := time.Now()
-	page, err := r.search(context.Background(), rom.Query{})
+	page, err := r.search(context.Background(), catalog.Query{})
 	elapsed := time.Since(started)
 
 	if err != nil {
@@ -82,11 +82,11 @@ func TestSearchBoundsEverySourceWithItsOwnTimeout(t *testing.T) {
 
 func TestSearchResolvesADuplicateByConfigurationOrderEvenWhenTheLaterSourceAnswersFirst(t *testing.T) {
 	r := newRegistry([]adapter.RomSource{
-		scriptedSource{name: "first", games: []rom.Game{rom.NewGame(rom.WithGameID("dup"), rom.WithGameTitle("From first"), rom.WithGameSource("first"))}, delay: 50 * time.Millisecond},
-		scriptedSource{name: "second", games: []rom.Game{rom.NewGame(rom.WithGameID("dup"), rom.WithGameTitle("From second"), rom.WithGameSource("second")), rom.NewGame(rom.WithGameID("other"), rom.WithGameTitle("Other"), rom.WithGameSource("second"))}},
+		scriptedSource{name: "first", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("dup"), catalog.WithGameTitle("From first"), catalog.WithGameSource("first"))}, delay: 50 * time.Millisecond},
+		scriptedSource{name: "second", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("dup"), catalog.WithGameTitle("From second"), catalog.WithGameSource("second")), catalog.NewGame(catalog.WithGameID("other"), catalog.WithGameTitle("Other"), catalog.WithGameSource("second"))}},
 	}, time.Second)
 
-	page, err := r.search(context.Background(), rom.Query{})
+	page, err := r.search(context.Background(), catalog.Query{})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestSearchFailsOnlyWhenEveryQueriedSourceFailed(t *testing.T) {
 		scriptedSource{name: "second", err: secondFailure},
 	}, time.Second)
 
-	page, err := r.search(context.Background(), rom.Query{})
+	page, err := r.search(context.Background(), catalog.Query{})
 
 	if err == nil {
 		t.Fatalf("search returned %+v, want the error of the first configured source", page)
@@ -127,10 +127,10 @@ func TestSearchLogsEverySourceErrorWithItsSourceName(t *testing.T) {
 	logs := captureLogs(t)
 	r := newRegistry([]adapter.RomSource{
 		scriptedSource{name: "broken", err: errors.New("upstream unavailable")},
-		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"))}},
+		scriptedSource{name: "healthy", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("g"))}},
 	}, time.Second)
 
-	if _, err := r.search(context.Background(), rom.Query{}); err != nil {
+	if _, err := r.search(context.Background(), catalog.Query{}); err != nil {
 		t.Fatalf("search: %v", err)
 	}
 

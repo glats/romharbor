@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app.ddd/internal/adapter/romcache"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestIndependentNeighborInvariant(t *testing.T) {
@@ -25,7 +25,7 @@ func TestIndependentNeighborInvariant(t *testing.T) {
 	if err == nil {
 		t.Errorf("rejected read leaked %v", loaded)
 	}
-	if err := c.Store("../neighbor", rom.Listing{}); err == nil {
+	if err := c.Store("../neighbor", catalog.Listing{}); err == nil {
 		t.Error("rejected store succeeded")
 	}
 	after, err := os.ReadFile(p)

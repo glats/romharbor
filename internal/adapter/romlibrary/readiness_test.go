@@ -7,19 +7,20 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestInspectGameIndexEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		name, entry, title, body string
-		status                   rom.ReadinessStatus
+		status                   compatibility.ReadinessStatus
 		discs                    []int
 	}{
-		{"partial cue", "game.cue", "", "FILE \"one.bin\" BINARY\nFILE\n", rom.ReadinessUnknown, nil},
-		{"playlist cycle", "game.m3u", "", "game.m3u\n", rom.ReadinessUnknown, nil},
-		{"unknown count", "game.m3u", "Game", "Game (Disc 1).cue\nGame (Disc 3).cue\n", rom.ReadinessUnknown, nil},
-		{"known count", "game.m3u", "Game (Disc 1 of 2)", "Game (Disc 1).cue\n", rom.ReadinessIncomplete, []int{2}},
+		{"partial cue", "game.cue", "", "FILE \"one.bin\" BINARY\nFILE\n", compatibility.ReadinessUnknown, nil},
+		{"playlist cycle", "game.m3u", "", "game.m3u\n", compatibility.ReadinessUnknown, nil},
+		{"unknown count", "game.m3u", "Game", "Game (Disc 1).cue\nGame (Disc 3).cue\n", compatibility.ReadinessUnknown, nil},
+		{"known count", "game.m3u", "Game (Disc 1 of 2)", "Game (Disc 1).cue\n", compatibility.ReadinessIncomplete, []int{2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			library := Library{Root: t.TempDir()}
@@ -36,7 +37,7 @@ func TestInspectGameIndexEvidence(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobPath("psx/"+tc.entry), rom.WithJobTitle(tc.title), rom.WithJobStatus(rom.JobDone)))
+			got := library.InspectGame(t.Context(), install.NewJob(install.WithJobPath("psx/"+tc.entry), install.WithJobTitle(tc.title), install.WithJobStatus(install.JobDone)))
 			if got.Status() != tc.status || !reflect.DeepEqual(got.MissingDiscs(), tc.discs) || len(got.MissingFiles()) != 0 {
 				t.Fatalf("inspect = %+v, want %s with missing discs %v and no missing files", got, tc.status, tc.discs)
 			}
@@ -61,8 +62,8 @@ func TestInspectInstalledGameDoesNotFollowEscapingReferences(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(psx, "game.cue"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobPath("psx/game.cue"), rom.WithJobStatus(rom.JobDone)))
-	if got.Status() != rom.ReadinessUnknown || len(got.Files()) != 1 || len(got.MissingFiles()) != 0 || !strings.Contains(got.Reason(), "unsafe") {
+	got := library.InspectGame(t.Context(), install.NewJob(install.WithJobPath("psx/game.cue"), install.WithJobStatus(install.JobDone)))
+	if got.Status() != compatibility.ReadinessUnknown || len(got.Files()) != 1 || len(got.MissingFiles()) != 0 || !strings.Contains(got.Reason(), "unsafe") {
 		t.Fatalf("inspect = %+v, want an unknown result without escaped paths", got)
 	}
 }
@@ -75,15 +76,15 @@ func TestInspectInstalledGame(t *testing.T) {
 	)
 	for _, tc := range []struct {
 		name, title, playlist string
-		status                rom.ReadinessStatus
+		status                compatibility.ReadinessStatus
 		track                 bool
 		missing               []string
 		discs                 []int
 	}{
-		{"complete", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", rom.ReadinessComplete, true, nil, nil},
-		{"missing track", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", rom.ReadinessIncomplete, false, []string{d2 + "/game.bin"}, nil},
-		{"missing disc", filepath.Base(d1), "", rom.ReadinessIncomplete, false, nil, []int{2}},
-		{"unknown count", "Driver 2 (USA) (Disc 1)", "", rom.ReadinessUnknown, false, nil, nil},
+		{"complete", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", compatibility.ReadinessComplete, true, nil, nil},
+		{"missing track", filepath.Base(d1), filepath.Base(d1) + "/game.cue\n" + filepath.Base(d2) + "/game.cue\n", compatibility.ReadinessIncomplete, false, []string{d2 + "/game.bin"}, nil},
+		{"missing disc", filepath.Base(d1), "", compatibility.ReadinessIncomplete, false, nil, []int{2}},
+		{"unknown count", "Driver 2 (USA) (Disc 1)", "", compatibility.ReadinessUnknown, false, nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			library := Library{Root: t.TempDir()}
@@ -106,11 +107,11 @@ func TestInspectInstalledGame(t *testing.T) {
 			if tc.track {
 				put(d2+"/game.bin", "data")
 			}
-			got := library.InspectGame(t.Context(), rom.NewJob(rom.WithJobTitle(tc.title), rom.WithJobPath(d1), rom.WithJobStatus(rom.JobDone)))
+			got := library.InspectGame(t.Context(), install.NewJob(install.WithJobTitle(tc.title), install.WithJobPath(d1), install.WithJobStatus(install.JobDone)))
 			if got.Status() != tc.status || !reflect.DeepEqual(got.MissingFiles(), tc.missing) || !reflect.DeepEqual(got.MissingDiscs(), tc.discs) {
 				t.Fatalf("inspect = %+v, want %s with files %v and discs %v", got, tc.status, tc.missing, tc.discs)
 			}
-			if tc.status == rom.ReadinessComplete && (got.EntryPoint() != pl || len(got.Files()) != 5) {
+			if tc.status == compatibility.ReadinessComplete && (got.EntryPoint() != pl || len(got.Files()) != 5) {
 				t.Fatalf("complete set = %+v", got)
 			}
 		})

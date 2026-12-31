@@ -9,10 +9,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestCatalogErrorPagesKeepLegacyHeaders(t *testing.T) {
@@ -53,9 +53,9 @@ func (f *failingWriter) Write([]byte) (int, error) { return 0, errors.New("sink 
 
 type instantLibrary struct{}
 
-func (instantLibrary) Install(_ context.Context, _ rom.InstallRequest, progress func(int64, int64)) (rom.InstallResult, error) {
+func (instantLibrary) Install(_ context.Context, _ install.InstallRequest, progress func(int64, int64)) (install.InstallResult, error) {
 	progress(42, 42)
-	return rom.NewInstallResult("snes/Instant.sfc", 42, false, false), nil
+	return install.NewInstallResult("snes/Instant.sfc", 42, false, false), nil
 }
 
 func assertAcceptedInstantJob(t *testing.T, accepted map[string]any, id, gameID, title string) {
@@ -82,7 +82,7 @@ func assertAcceptedInstantJob(t *testing.T, accepted map[string]any, id, gameID,
 }
 
 func TestAcceptedDownloadReturnsLiveJobSnapshotWhenTheWorkerAdvances(t *testing.T) {
-	game := snesGame("fixture:instant", "Instant", rom.NewFile(rom.WithFileName("Instant.sfc"), rom.WithFileSize(42)))
+	game := snesGame("fixture:instant", "Instant", catalog.NewFile(catalog.WithFileName("Instant.sfc"), catalog.WithFileSize(42)))
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:instant")
@@ -93,7 +93,7 @@ func TestAcceptedDownloadReturnsLiveJobSnapshotWhenTheWorkerAdvances(t *testing.
 }
 
 func TestAcceptedDownloadAnswersLiveJobSnapshot(t *testing.T) {
-	game := snesGame("fixture:snapshot", "Snapshot", rom.NewFile(rom.WithFileName("Snapshot.sfc"), rom.WithFileSize(42)))
+	game := snesGame("fixture:snapshot", "Snapshot", catalog.NewFile(catalog.WithFileName("Snapshot.sfc"), catalog.WithFileSize(42)))
 	handler := newCatalogHandlerWithLibrary(t, t.TempDir(), instantLibrary{}, game)
 
 	rec := postDownload(t, handler, "fixture:snapshot")

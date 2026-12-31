@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestCacheKeepsLegacyListingFormat(t *testing.T) {
@@ -18,7 +18,7 @@ func TestCacheKeepsLegacyListingFormat(t *testing.T) {
 	fetched := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
 	c := New(dir)
 
-	if err := c.Store("snes", rom.NewListing(fetched, []rom.Game{rom.NewGame(rom.WithGameID("a"), rom.WithGameTitle("A"))})); err != nil {
+	if err := c.Store("snes", catalog.NewListing(fetched, []catalog.Game{catalog.NewGame(catalog.WithGameID("a"), catalog.WithGameTitle("A"))})); err != nil {
 		t.Fatalf("Store() error = %v", err)
 	}
 
@@ -117,7 +117,7 @@ func TestCacheRejectsPathsOutsideItsDirectory(t *testing.T) {
 			if got, err := c.Load(key); err == nil {
 				t.Errorf("Load(%q) = %+v without rejection", key, got)
 			}
-			if err := c.Store(key, rom.Listing{}); err == nil {
+			if err := c.Store(key, catalog.Listing{}); err == nil {
 				t.Errorf("Store(%q) succeeded", key)
 			}
 			if got, err := os.ReadFile(outside); err != nil || !bytes.Equal(got, before) {

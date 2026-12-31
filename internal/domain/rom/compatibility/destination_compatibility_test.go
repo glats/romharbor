@@ -1,8 +1,10 @@
-package rom
+package compatibility
 
 import (
 	"reflect"
 	"testing"
+
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestPlayStationCompatibility(t *testing.T) {
@@ -18,21 +20,21 @@ func TestPlayStationCompatibility(t *testing.T) {
 		{"unclassified format", "game.other", ReadinessComplete, []string{"unknown", "unknown", "unknown"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			report := PlayStationCompatibility(GameReadiness{status: tc.readiness, entryPoint: tc.entry})
-			platform, ok := PlatformBySlug("psx")
+			report := PlayStationCompatibility(NewGameReadiness(WithReadinessStatus(tc.readiness), WithReadinessEntryPoint(tc.entry)))
+			platform, ok := catalog.PlatformBySlug("psx")
 			if !ok {
 				t.Fatal("PS1 platform missing")
 			}
 			var ids, statuses []string
 			for _, result := range report {
-				ids = append(ids, result.destination)
-				statuses = append(statuses, result.status)
-				if result.gameplayVerified || result.reason == "" || result.evidence == "" {
+				ids = append(ids, result.Destination())
+				statuses = append(statuses, result.Status())
+				if result.GameplayVerified() || result.Reason() == "" || result.Evidence() == "" {
 					t.Fatalf("unexpected evidence: %+v", result)
 				}
 			}
-			if !reflect.DeepEqual(ids, append([]string{"knulli"}, platform.cores...)) || !reflect.DeepEqual(statuses, tc.statuses) {
-				t.Fatalf("destinations = %v, statuses = %v; want %v for Knulli and %v", ids, statuses, tc.statuses, platform.cores)
+			if !reflect.DeepEqual(ids, append([]string{"knulli"}, platform.Cores()...)) || !reflect.DeepEqual(statuses, tc.statuses) {
+				t.Fatalf("destinations = %v, statuses = %v; want %v for Knulli and %v", ids, statuses, tc.statuses, platform.Cores())
 			}
 		})
 	}

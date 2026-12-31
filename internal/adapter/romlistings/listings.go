@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -24,7 +24,7 @@ type Listings struct {
 	now     func() time.Time
 
 	mu       sync.RWMutex
-	listings map[string]rom.Listing
+	listings map[string]catalog.Listing
 
 	flights singleflight.Group
 }
@@ -49,7 +49,7 @@ func NewListings(sources []adapter.RomSource, cache adapter.RomListingCache, ttl
 		cache:    cache,
 		ttl:      ttl,
 		now:      time.Now,
-		listings: map[string]rom.Listing{},
+		listings: map[string]catalog.Listing{},
 	}
 	for _, option := range options {
 		option(l)
@@ -57,21 +57,21 @@ func NewListings(sources []adapter.RomSource, cache adapter.RomListingCache, ttl
 	return l
 }
 
-func (l *Listings) PlatformCounts(ctx context.Context) ([]rom.PlatformCount, error) {
-	out := []rom.PlatformCount{}
+func (l *Listings) PlatformCounts(ctx context.Context) ([]catalog.PlatformCount, error) {
+	out := []catalog.PlatformCount{}
 	var errs []error
-	for _, p := range rom.Platforms() {
+	for _, p := range catalog.Platforms() {
 		count, err := l.Count(ctx, p.Slug())
 		if err != nil {
 			slog.Error("platform count failed", "platform", p.Slug(), "error", err)
 			if last, ok := l.lastKnownCount(p.Slug()); ok {
-				out = append(out, rom.NewPlatformCount(p, last))
+				out = append(out, catalog.NewPlatformCount(p, last))
 			} else {
 				errs = append(errs, fmt.Errorf("count %s: %w", p.Slug(), err))
 			}
 			continue
 		}
-		out = append(out, rom.NewPlatformCount(p, count))
+		out = append(out, catalog.NewPlatformCount(p, count))
 	}
 	if len(out) == 0 && len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -81,13 +81,13 @@ func (l *Listings) PlatformCounts(ctx context.Context) ([]rom.PlatformCount, err
 
 // ObtainPlatformListing returns every game of a platform, or of all platforms
 // when the platform is empty.
-func (l *Listings) ObtainPlatformListing(ctx context.Context, platform string) (rom.GamePage, error) {
+func (l *Listings) ObtainPlatformListing(ctx context.Context, platform string) (catalog.GamePage, error) {
 	return l.listing(ctx, platform)
 }
 
 // SearchSources asks the sources that can search for the text. Games found
 // this way are remembered so they can be resolved by ID later.
-func (l *Listings) SearchSources(ctx context.Context, text, platform string) (rom.GamePage, error) {
+func (l *Listings) SearchSources(ctx context.Context, text, platform string) (catalog.GamePage, error) {
 	return l.sources.search(ctx, text, platform)
 }
 
@@ -99,18 +99,18 @@ func (l *Listings) Count(ctx context.Context, platform string) (int, error) {
 	return len(listing.Games()), nil
 }
 
-func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) {
+func (l *Listings) Game(ctx context.Context, id string) (catalog.Game, bool, error) {
 	if game, ok := l.sources.resolve(id); ok {
 		return game, true, nil
 	}
 	platform, ok, err := l.sources.resolvePlatform(ctx, id)
 	if err != nil {
-		return rom.Game{}, false, err
+		return catalog.Game{}, false, err
 	}
 	if ok {
 		listing, err := l.listing(ctx, platform)
 		if err != nil {
-			return rom.Game{}, false, err
+			return catalog.Game{}, false, err
 		}
 		if game, found := gameOfID(listing.Games(), id); found {
 			return game, true, nil
@@ -119,11 +119,11 @@ func (l *Listings) Game(ctx context.Context, id string) (rom.Game, bool, error) 
 	if game, ok := l.knownGame(id); ok {
 		return game, true, nil
 	}
-	return rom.Game{}, false, nil
+	return catalog.Game{}, false, nil
 }
 
-func (l *Listings) knownGame(id string) (rom.Game, bool) {
-	for _, p := range rom.Platforms() {
+func (l *Listings) knownGame(id string) (catalog.Game, bool) {
+	for _, p := range catalog.Platforms() {
 		l.mu.RLock()
 		listing, ok := l.listings[p.Slug()]
 		l.mu.RUnlock()
@@ -140,30 +140,30 @@ func (l *Listings) knownGame(id string) (rom.Game, bool) {
 			return game, true
 		}
 	}
-	return rom.Game{}, false
+	return catalog.Game{}, false
 }
 
-func gameOfID(games []rom.Game, id string) (rom.Game, bool) {
+func gameOfID(games []catalog.Game, id string) (catalog.Game, bool) {
 	for _, game := range games {
 		if game.ID() == id {
 			return game, true
 		}
 	}
-	return rom.Game{}, false
+	return catalog.Game{}, false
 }
 
-func (l *Listings) listing(ctx context.Context, platform string) (rom.GamePage, error) {
-	if _, ok := rom.PlatformBySlug(platform); platform != "" && !ok {
-		return rom.GamePage{}, rom.ErrUnknownPlatform
+func (l *Listings) listing(ctx context.Context, platform string) (catalog.GamePage, error) {
+	if _, ok := catalog.PlatformBySlug(platform); platform != "" && !ok {
+		return catalog.GamePage{}, catalog.ErrUnknownPlatform
 	}
 	l.mu.RLock()
 	cached, ok := l.listings[platform]
 	l.mu.RUnlock()
 	if ok && l.fresh(cached) {
-		return rom.NewGamePage(cached.Games(), nil), nil
+		return catalog.NewGamePage(cached.Games(), nil), nil
 	}
 	if err := ctx.Err(); err != nil {
-		return rom.GamePage{}, err
+		return catalog.GamePage{}, err
 	}
 	ch := l.flights.DoChan(platform, func() (any, error) {
 		return l.refresh(ctx, platform)
@@ -171,15 +171,15 @@ func (l *Listings) listing(ctx context.Context, platform string) (rom.GamePage, 
 	select {
 	case res := <-ch:
 		if res.Err != nil {
-			return rom.GamePage{}, res.Err
+			return catalog.GamePage{}, res.Err
 		}
-		return res.Val.(rom.GamePage), nil
+		return res.Val.(catalog.GamePage), nil
 	case <-ctx.Done():
-		return rom.GamePage{}, ctx.Err()
+		return catalog.GamePage{}, ctx.Err()
 	}
 }
 
-func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, error) {
+func (l *Listings) refresh(ctx context.Context, platform string) (catalog.GamePage, error) {
 	l.mu.RLock()
 	cached, ok := l.listings[platform]
 	l.mu.RUnlock()
@@ -190,17 +190,17 @@ func (l *Listings) refresh(ctx context.Context, platform string) (rom.GamePage, 
 		}
 	} else if l.fresh(disk) {
 		l.remember(platform, disk)
-		return rom.NewGamePage(disk.Games(), nil), nil
+		return catalog.NewGamePage(disk.Games(), nil), nil
 	}
 
 	page, err := l.sources.fetch(ctx, platform)
 	if err != nil {
 		if ok {
-			return rom.NewGamePage(cached.Games(), page.FailedSources()), nil
+			return catalog.NewGamePage(cached.Games(), page.FailedSources()), nil
 		}
 		return page, err
 	}
-	fresh := rom.NewListing(l.now(), page.Games())
+	fresh := catalog.NewListing(l.now(), page.Games())
 	if len(page.FailedSources()) == 0 {
 		l.remember(platform, fresh)
 		if err := l.cache.Store(platform, fresh); err != nil {
@@ -224,7 +224,7 @@ func (l *Listings) lastKnownCount(platform string) (int, bool) {
 	return len(disk.Games()), true
 }
 
-func (l *Listings) remember(platform string, listing rom.Listing) {
+func (l *Listings) remember(platform string, listing catalog.Listing) {
 	l.mu.Lock()
 	l.listings[platform] = listing
 	l.mu.Unlock()
@@ -235,7 +235,7 @@ func (l *Listings) remember(platform string, listing rom.Listing) {
 // so it must not hide a corrected source for the whole ttl.
 const emptyListingTTL = 5 * time.Minute
 
-func (l *Listings) fresh(listing rom.Listing) bool {
+func (l *Listings) fresh(listing catalog.Listing) bool {
 	ttl := l.ttl
 	if len(listing.Games()) == 0 && ttl > emptyListingTTL {
 		ttl = emptyListingTTL

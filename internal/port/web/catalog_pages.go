@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 const (
@@ -19,8 +19,8 @@ const (
 
 type catalogPageData struct {
 	Title         string
-	Platforms     []rom.Platform
-	Platform      *rom.Platform
+	Platforms     []catalog.Platform
+	Platform      *catalog.Platform
 	Listing       bool
 	Searching     bool
 	Groups        []searchGroupView
@@ -42,7 +42,7 @@ type catalogPageData struct {
 }
 
 type searchGroupView struct {
-	Platform rom.Platform
+	Platform catalog.Platform
 	Games    []gameView
 }
 
@@ -91,7 +91,7 @@ func (h *Handler) catalogSearch(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) catalogPlatform(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	detail, err := h.app.Query.ObtainPlatform.Handle(r.Context(), query.ObtainPlatform{Slug: slug})
-	if errors.Is(err, rom.ErrUnknownPlatform) {
+	if errors.Is(err, catalog.ErrUnknownPlatform) {
 		h.catalogRender(w, http.StatusNotFound, catalogPageData{Title: "Unknown platform", Error: "unknown platform " + slug})
 		return
 	}
@@ -147,7 +147,7 @@ func (h *Handler) catalogGame(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	game, err := h.app.Query.ObtainGame.Handle(r.Context(), query.ObtainGame{ID: id})
-	if errors.Is(err, rom.ErrGameNotFound) {
+	if errors.Is(err, catalog.ErrGameNotFound) {
 		h.catalogRender(w, http.StatusNotFound, catalogPageData{Title: "Unknown game", Error: "game not found"})
 		return
 	}
@@ -192,7 +192,7 @@ func (h *Handler) catalogCover(w http.ResponseWriter, r *http.Request) {
 	}
 	cover, err := h.app.Query.ObtainCover.Handle(r.Context(), query.ObtainCover{Platform: platform, Title: title})
 	switch {
-	case errors.Is(err, rom.ErrCoverNotFound), errors.Is(err, rom.ErrUnknownPlatform):
+	case errors.Is(err, catalog.ErrCoverNotFound), errors.Is(err, catalog.ErrUnknownPlatform):
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		http.NotFound(w, r)
 		return

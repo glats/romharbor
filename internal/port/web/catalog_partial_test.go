@@ -17,21 +17,21 @@ import (
 	"app.ddd/internal/adapter/romfetch"
 	"app.ddd/internal/adapter/romlibrary"
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
 
 type partialSource struct {
 	name  string
-	games []rom.Game
+	games []catalog.Game
 	err   error
 }
 
 func (s partialSource) Name() string        { return s.name }
 func (s partialSource) Platforms() []string { return nil }
 
-func (s partialSource) Search(context.Context, rom.Query) ([]rom.Game, error) {
+func (s partialSource) Search(context.Context, catalog.Query) ([]catalog.Game, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -51,7 +51,7 @@ func newPartialCatalogHandler(t *testing.T, sources ...adapter.RomSource) http.H
 }
 
 func answeredGame() partialSource {
-	return partialSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("fixture:1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Answered"))}}
+	return partialSource{name: "healthy", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("fixture:1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Answered"))}}
 }
 
 func brokenSource() partialSource {

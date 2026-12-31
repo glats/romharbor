@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/catalog"
+
 	"app.ddd/internal/adapter/romfetch"
-	"app.ddd/internal/domain/rom"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -61,13 +63,13 @@ func TestMissingCoverIsRememberedForADay(t *testing.T) {
 
 	for range 3 {
 		_, err := store.Cover(context.Background(), "n64", "Nope")
-		assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+		assert.ErrorIs(t, err, catalog.ErrCoverNotFound)
 	}
 	assert.EqualValues(t, 1, requests.Load())
 
 	now = now.Add(25 * time.Hour)
 	_, err := store.Cover(context.Background(), "n64", "Nope")
-	assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+	assert.ErrorIs(t, err, catalog.ErrCoverNotFound)
 	assert.EqualValues(t, 2, requests.Load())
 }
 
@@ -173,7 +175,7 @@ func TestARemoteThatIsNotAPNGIsTreatedAsMissing(t *testing.T) {
 
 	_, err := store.Cover(context.Background(), "snes", "Html")
 
-	assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+	assert.ErrorIs(t, err, catalog.ErrCoverNotFound)
 }
 
 func TestAnOversizedImageIsNotStored(t *testing.T) {
@@ -184,7 +186,7 @@ func TestAnOversizedImageIsNotStored(t *testing.T) {
 
 	_, err := store.Cover(context.Background(), "snes", "Huge")
 
-	assert.ErrorIs(t, err, rom.ErrCoverNotFound)
+	assert.ErrorIs(t, err, catalog.ErrCoverNotFound)
 	files, _ := filepath.Glob(filepath.Join(dir, "*.png"))
 	assert.Empty(t, files)
 }
@@ -197,8 +199,8 @@ func TestUnknownPlatformAndEmptyTitleNeverReachTheNetwork(t *testing.T) {
 	_, unknown := store.Cover(context.Background(), "nope", "Game")
 	_, empty := store.Cover(context.Background(), "snes", "")
 
-	assert.ErrorIs(t, unknown, rom.ErrUnknownPlatform)
-	assert.ErrorIs(t, empty, rom.ErrCoverNotFound)
+	assert.ErrorIs(t, unknown, catalog.ErrUnknownPlatform)
+	assert.ErrorIs(t, empty, catalog.ErrCoverNotFound)
 	assert.Zero(t, requests.Load())
 }
 
@@ -312,7 +314,7 @@ func TestShutdownCancelsInFlightFetchWithoutWritingMarker(t *testing.T) {
 	<-started
 
 	require.NoError(t, store.Shutdown(context.Background()))
-	assert.ErrorIs(t, <-errCh, rom.ErrShuttingDown)
+	assert.ErrorIs(t, <-errCh, catalog.ErrShuttingDown)
 	assert.NoFileExists(t, store.markerPath(cacheKey("snes", "Slow")))
 	assert.NoError(t, store.Shutdown(context.Background()))
 }
@@ -327,6 +329,6 @@ func TestCoverAfterShutdownReturnsShuttingDownWithoutCallingUpstream(t *testing.
 	require.NoError(t, store.Shutdown(context.Background()))
 
 	_, err := store.Cover(context.Background(), "snes", "After")
-	assert.ErrorIs(t, err, rom.ErrShuttingDown)
+	assert.ErrorIs(t, err, catalog.ErrShuttingDown)
 	assert.Zero(t, requests.Load())
 }

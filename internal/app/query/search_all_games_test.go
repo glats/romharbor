@@ -9,34 +9,34 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type platformListings struct {
-	pages    map[string]rom.GamePage
+	pages    map[string]catalog.GamePage
 	failures map[string]error
 }
 
-func (p platformListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
+func (p platformListings) PlatformCounts(context.Context) ([]catalog.PlatformCount, error) {
 	return nil, nil
 }
 
-func (p platformListings) ObtainPlatformListing(_ context.Context, platform string) (rom.GamePage, error) {
+func (p platformListings) ObtainPlatformListing(_ context.Context, platform string) (catalog.GamePage, error) {
 	if err, ok := p.failures[platform]; ok {
-		return rom.GamePage{}, err
+		return catalog.GamePage{}, err
 	}
 	return p.pages[platform], nil
 }
 
-func (p platformListings) SearchSources(context.Context, string, string) (rom.GamePage, error) {
-	return rom.GamePage{}, nil
+func (p platformListings) SearchSources(context.Context, string, string) (catalog.GamePage, error) {
+	return catalog.GamePage{}, nil
 }
 
-func (p platformListings) Game(context.Context, string) (rom.Game, bool, error) {
-	return rom.Game{}, false, nil
+func (p platformListings) Game(context.Context, string) (catalog.Game, bool, error) {
+	return catalog.Game{}, false, nil
 }
 
-func gameTitles(games []rom.Game) []string {
+func gameTitles(games []catalog.Game) []string {
 	out := make([]string, 0, len(games))
 	for _, game := range games {
 		out = append(out, game.Title())
@@ -45,13 +45,13 @@ func gameTitles(games []rom.Game) []string {
 }
 
 func TestSearchAllGamesGroupsTheMatchesByPlatform(t *testing.T) {
-	listings := platformListings{pages: map[string]rom.GamePage{
-		"snes": rom.NewGamePage([]rom.Game{
-			rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Super Mario World")),
-			rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
+	listings := platformListings{pages: map[string]catalog.GamePage{
+		"snes": catalog.NewGamePage([]catalog.Game{
+			catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Super Mario World")),
+			catalog.NewGame(catalog.WithGameID("2"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Zelda")),
 		}, nil),
-		"nes": rom.NewGamePage([]rom.Game{
-			rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("nes"), rom.WithGameTitle("Super Mario Bros.")),
+		"nes": catalog.NewGamePage([]catalog.Game{
+			catalog.NewGame(catalog.WithGameID("3"), catalog.WithGamePlatform("nes"), catalog.WithGameTitle("Super Mario Bros.")),
 		}, nil),
 	}}
 
@@ -67,8 +67,8 @@ func TestSearchAllGamesGroupsTheMatchesByPlatform(t *testing.T) {
 }
 
 func TestSearchAllGamesFindsTheTextIgnoringCase(t *testing.T) {
-	listings := platformListings{pages: map[string]rom.GamePage{
-		"snes": rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Super Mario World"))}, nil),
+	listings := platformListings{pages: map[string]catalog.GamePage{
+		"snes": catalog.NewGamePage([]catalog.Game{catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Super Mario World"))}, nil),
 	}}
 
 	result, err := NewSearchAllGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchAllGames{Text: "MARIO"})
@@ -79,9 +79,9 @@ func TestSearchAllGamesFindsTheTextIgnoringCase(t *testing.T) {
 }
 
 func TestSearchAllGamesReportsTheFailedSourcesOfEveryPlatform(t *testing.T) {
-	listings := platformListings{pages: map[string]rom.GamePage{
-		"snes": rom.NewGamePage(
-			[]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario"))},
+	listings := platformListings{pages: map[string]catalog.GamePage{
+		"snes": catalog.NewGamePage(
+			[]catalog.Game{catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario"))},
 			[]string{"archive.org"},
 		),
 	}}
@@ -95,7 +95,7 @@ func TestSearchAllGamesReportsTheFailedSourcesOfEveryPlatform(t *testing.T) {
 
 func TestSearchAllGamesKeepsThePlatformsThatAnsweredWhenOneFails(t *testing.T) {
 	listings := platformListings{
-		pages:    map[string]rom.GamePage{"snes": rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario"))}, nil)},
+		pages:    map[string]catalog.GamePage{"snes": catalog.NewGamePage([]catalog.Game{catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario"))}, nil)},
 		failures: map[string]error{"nes": errors.New("listing down")},
 	}
 
@@ -116,8 +116,8 @@ func TestSearchAllGamesFailsWhenNoGameWasFoundAndAPlatformFailed(t *testing.T) {
 }
 
 func TestSearchAllGamesWithAnEmptyTextFindsNothing(t *testing.T) {
-	listings := platformListings{pages: map[string]rom.GamePage{
-		"snes": rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario"))}, nil),
+	listings := platformListings{pages: map[string]catalog.GamePage{
+		"snes": catalog.NewGamePage([]catalog.Game{catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario"))}, nil),
 	}}
 
 	result, err := NewSearchAllGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchAllGames{})
@@ -127,10 +127,10 @@ func TestSearchAllGamesWithAnEmptyTextFindsNothing(t *testing.T) {
 }
 
 func TestSearchAllGamesLimitsTheGamesOfEveryPlatform(t *testing.T) {
-	listings := platformListings{pages: map[string]rom.GamePage{
-		"snes": rom.NewGamePage([]rom.Game{
-			rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario One")),
-			rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Two")),
+	listings := platformListings{pages: map[string]catalog.GamePage{
+		"snes": catalog.NewGamePage([]catalog.Game{
+			catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario One")),
+			catalog.NewGame(catalog.WithGameID("2"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario Two")),
 		}, nil),
 	}}
 

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestStoreRemovesTheTemporaryFileWhenTheRenameFails(t *testing.T) {
@@ -21,7 +21,7 @@ func TestStoreRemovesTheTemporaryFileWhenTheRenameFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := New(dir).Store("snes", rom.NewListing(time.Now(), []rom.Game{rom.NewGame(rom.WithGameID("a"))}))
+	err := New(dir).Store("snes", catalog.NewListing(time.Now(), []catalog.Game{catalog.NewGame(catalog.WithGameID("a"))}))
 
 	if err == nil {
 		t.Fatal("Store() error = nil, want the failed rename reported")
@@ -43,9 +43,9 @@ func TestConcurrentStoreNeverPublishesAHalfWrittenListing(t *testing.T) {
 	path := filepath.Join(dir, "snes.json")
 
 	title := strings.Repeat("t", 2048)
-	games := make([]rom.Game, gameCount)
+	games := make([]catalog.Game, gameCount)
 	for i := range games {
-		games[i] = rom.NewGame(rom.WithGameID(fmt.Sprintf("game-%04d", i)), rom.WithGameTitle(title))
+		games[i] = catalog.NewGame(catalog.WithGameID(fmt.Sprintf("game-%04d", i)), catalog.WithGameTitle(title))
 	}
 
 	stop := make(chan struct{})
@@ -57,8 +57,8 @@ func TestConcurrentStoreNeverPublishesAHalfWrittenListing(t *testing.T) {
 	for w := range writers {
 		wg.Go(func() {
 			for r := range rounds {
-				content := append([]rom.Game{rom.NewGame(rom.WithGameID(fmt.Sprintf("writer-%d-%d", w, r)))}, games...)
-				if err := cache.Store("snes", rom.NewListing(time.Now(), content)); err != nil {
+				content := append([]catalog.Game{catalog.NewGame(catalog.WithGameID(fmt.Sprintf("writer-%d-%d", w, r)))}, games...)
+				if err := cache.Store("snes", catalog.NewListing(time.Now(), content)); err != nil {
 					errs <- err
 				}
 			}

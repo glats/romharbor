@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestObtainJobReadsTheStoredJob(t *testing.T) {
-	stored := rom.NewJob(rom.WithJobID("1"), rom.WithJobStatus(rom.JobDone), rom.WithJobTotal(10), rom.WithJobDownloaded(10), rom.WithJobPath("/library/Game.sfc"))
-	handler := NewObtainJobHandler(fakeJobs{jobs: []rom.Job{stored}}, metric.NoOp{})
+	stored := install.NewJob(install.WithJobID("1"), install.WithJobStatus(install.JobDone), install.WithJobTotal(10), install.WithJobDownloaded(10), install.WithJobPath("/library/Game.sfc"))
+	handler := NewObtainJobHandler(fakeJobs{jobs: []install.Job{stored}}, metric.NoOp{})
 	ctx := context.Background()
 
 	got, err := handler.Handle(ctx, ObtainJob{ID: "1"})
@@ -21,5 +21,5 @@ func TestObtainJobReadsTheStoredJob(t *testing.T) {
 	assert.Equal(t, stored, got)
 
 	_, err = handler.Handle(ctx, ObtainJob{ID: "missing"})
-	assert.ErrorIs(t, err, rom.ErrJobNotFound)
+	assert.ErrorIs(t, err, install.ErrJobNotFound)
 }

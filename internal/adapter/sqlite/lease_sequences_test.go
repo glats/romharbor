@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
@@ -56,7 +56,7 @@ func TestStaleHolderCannotWriteAfterAnyRequeueSequence(t *testing.T) {
 					_, e := s.Heartbeat(ctx, first.Lease(), 100, 100, time.Minute)
 					return e
 				},
-				func() error { return s.Complete(ctx, first.Lease(), rom.InstallResult{}) },
+				func() error { return s.Complete(ctx, first.Lease(), install.InstallResult{}) },
 				func() error { return s.Retry(ctx, first.Lease(), errors.New("old"), clock.Now()) },
 				func() error { return s.Fail(ctx, first.Lease(), errors.New("old")) },
 				func() error { return s.Release(ctx, first.Lease()) },

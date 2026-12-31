@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestArchiveOrgSearch(t *testing.T) {
@@ -35,7 +35,7 @@ func TestArchiveOrgSearch(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestArchiveOrgSkipsFilesWithAnUnparsableSizeAndKeepsTheRest(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestArchiveOrgSearchFiltersByText(t *testing.T) {
 	source.BaseURL = server.URL
 	source.Sets = map[string][]string{"nes": {"item-one"}}
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("nes"), rom.WithQueryText("zelda")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("nes"), catalog.WithQueryText("zelda")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}

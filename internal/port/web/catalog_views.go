@@ -7,7 +7,9 @@ import (
 	"sort"
 
 	"app.ddd/internal/app/query"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 // humanSize renders a byte count for the gallery.
@@ -28,7 +30,7 @@ func humanSize(n int64) string {
 // view model carries none.
 func labelHint(label string) string {
 	switch label {
-	case rom.LabelHeavy:
+	case compatibility.LabelHeavy:
 		return "Demanding on a handheld. On Knulli set the core to mupen64plus-next and keep the ROM as .z64; if a menu ignores the D-pad, map the D-pad to the analog stick."
 	}
 	return ""
@@ -44,7 +46,7 @@ func compatibilityLabel(compatible *bool) string {
 	return "incompatible"
 }
 
-func coverURL(g rom.Game) string {
+func coverURL(g catalog.Game) string {
 	if g.Cover() == "" || g.Platform() == "" || g.Title() == "" {
 		return ""
 	}
@@ -52,7 +54,7 @@ func coverURL(g rom.Game) string {
 }
 
 // newGameView turns a catalog game into the view the pages render.
-func (h *Handler) newGameView(ctx context.Context, g rom.Game) gameView {
+func (h *Handler) newGameView(ctx context.Context, g catalog.Game) gameView {
 	var labels []string
 	var compatible *bool
 	if compat, err := h.app.Query.EvaluateCompatibility.Handle(ctx, query.EvaluateCompatibility{Game: g}); err == nil && compat.Known {
@@ -75,7 +77,7 @@ func (h *Handler) newGameView(ctx context.Context, g rom.Game) gameView {
 }
 
 // newGameViews turns the games of a listing into the views the pages render.
-func (h *Handler) newGameViews(ctx context.Context, games []rom.Game) []gameView {
+func (h *Handler) newGameViews(ctx context.Context, games []catalog.Game) []gameView {
 	views := make([]gameView, 0, len(games))
 	for _, g := range games {
 		views = append(views, h.newGameView(ctx, g))
@@ -84,7 +86,7 @@ func (h *Handler) newGameViews(ctx context.Context, games []rom.Game) []gameView
 }
 
 // newJobView turns a download job into the view the panel renders.
-func newJobView(j rom.Job) jobView {
+func newJobView(j install.Job) jobView {
 	return jobView{
 		ID:         j.ID(),
 		Title:      j.Title(),
@@ -100,7 +102,7 @@ func newJobView(j rom.Job) jobView {
 
 // newJobViews turns the download jobs into the views the panel renders, newest
 // job first.
-func newJobViews(jobs []rom.Job) []jobView {
+func newJobViews(jobs []install.Job) []jobView {
 	views := make([]jobView, 0, len(jobs))
 	for _, j := range jobs {
 		views = append(views, newJobView(j))
@@ -112,7 +114,7 @@ func newJobViews(jobs []rom.Job) []jobView {
 }
 
 // activeJobs counts the downloads that are still queued or running.
-func activeJobs(jobs []rom.Job) int {
+func activeJobs(jobs []install.Job) int {
 	count := 0
 	for _, j := range jobs {
 		if j.IsActive() {

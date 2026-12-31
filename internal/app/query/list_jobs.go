@@ -5,21 +5,21 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type ListJobs struct{}
 
-type ListJobsHandler decorator.QueryHandler[ListJobs, []rom.Job]
+type ListJobsHandler decorator.QueryHandler[ListJobs, []install.Job]
 
 type listJobsQuery struct {
 	jobs adapter.RomJobStore
 }
 
 func NewListJobsHandler(jobs adapter.RomJobStore, metric decorator.MetricsClient) ListJobsHandler {
-	return decorator.ApplyQueryDecorators[ListJobs, []rom.Job](listJobsQuery{jobs: jobs}, metric)
+	return decorator.ApplyQueryDecorators[ListJobs, []install.Job](listJobsQuery{jobs: jobs}, metric)
 }
 
-func (q listJobsQuery) Handle(ctx context.Context, _ ListJobs) ([]rom.Job, error) {
+func (q listJobsQuery) Handle(ctx context.Context, _ ListJobs) ([]install.Job, error) {
 	return q.jobs.List(ctx)
 }

@@ -15,7 +15,8 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/sqlite/models"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 const (
@@ -84,7 +85,7 @@ type storedRequest struct {
 	File storedFile
 }
 
-func toStoredFile(f rom.File) storedFile {
+func toStoredFile(f catalog.File) storedFile {
 	return storedFile{
 		Name:    f.Name(),
 		Size:    f.Size(),
@@ -96,19 +97,19 @@ func toStoredFile(f rom.File) storedFile {
 	}
 }
 
-func fromStoredFile(f storedFile) rom.File {
-	return rom.NewFile(
-		rom.WithFileName(f.Name),
-		rom.WithFileSize(f.Size),
-		rom.WithFileMD5(f.MD5),
-		rom.WithFileSHA1(f.SHA1),
-		rom.WithFileSHA256(f.SHA256),
-		rom.WithFileURL(f.URL),
-		rom.WithFileArchive(f.Archive),
+func fromStoredFile(f storedFile) catalog.File {
+	return catalog.NewFile(
+		catalog.WithFileName(f.Name),
+		catalog.WithFileSize(f.Size),
+		catalog.WithFileMD5(f.MD5),
+		catalog.WithFileSHA1(f.SHA1),
+		catalog.WithFileSHA256(f.SHA256),
+		catalog.WithFileURL(f.URL),
+		catalog.WithFileArchive(f.Archive),
 	)
 }
 
-func toStoredGame(g rom.Game) storedGame {
+func toStoredGame(g catalog.Game) storedGame {
 	var files []storedFile
 	if g.Files() != nil {
 		files = make([]storedFile, 0, len(g.Files()))
@@ -130,34 +131,34 @@ func toStoredGame(g rom.Game) storedGame {
 	}
 }
 
-func fromStoredGame(g storedGame) rom.Game {
-	var files []rom.File
+func fromStoredGame(g storedGame) catalog.Game {
+	var files []catalog.File
 	if g.Files != nil {
-		files = make([]rom.File, 0, len(g.Files))
+		files = make([]catalog.File, 0, len(g.Files))
 		for _, f := range g.Files {
 			files = append(files, fromStoredFile(f))
 		}
 	}
-	return rom.NewGame(
-		rom.WithGameID(g.ID),
-		rom.WithGameSource(g.Source),
-		rom.WithGamePlatform(g.Platform),
-		rom.WithGameTitle(g.Title),
-		rom.WithGameRegion(g.Region),
-		rom.WithGameSize(g.Size),
-		rom.WithGameCover(g.Cover),
-		rom.WithGameScreenshots(g.Screenshots),
-		rom.WithGamePageURL(g.PageURL),
-		rom.WithGameFiles(files),
+	return catalog.NewGame(
+		catalog.WithGameID(g.ID),
+		catalog.WithGameSource(g.Source),
+		catalog.WithGamePlatform(g.Platform),
+		catalog.WithGameTitle(g.Title),
+		catalog.WithGameRegion(g.Region),
+		catalog.WithGameSize(g.Size),
+		catalog.WithGameCover(g.Cover),
+		catalog.WithGameScreenshots(g.Screenshots),
+		catalog.WithGamePageURL(g.PageURL),
+		catalog.WithGameFiles(files),
 	)
 }
 
-func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job, error) {
+func (s *JobStore) Enqueue(ctx context.Context, req install.InstallRequest) (install.Job, error) {
 	game := req.Game()
 	file := req.File()
 	payload, err := json.Marshal(storedRequest{Game: toStoredGame(game), File: toStoredFile(file)})
 	if err != nil {
-		return rom.Job{}, fmt.Errorf("encode job request: %w", err)
+		return install.Job{}, fmt.Errorf("encode job request: %w", err)
 	}
 	at := s.now()
 	now := at.UnixMilli()
@@ -172,17 +173,17 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 			game.ID(), game.Title(), max(file.Size(), 0), string(payload), now, at.UnixNano(),
 		)
 		if err == nil {
-			return rom.NewJob(
-				rom.WithJobID(strconv.FormatInt(id, 10)),
-				rom.WithJobGameID(game.ID()),
-				rom.WithJobTitle(game.Title()),
-				rom.WithJobStatus(rom.JobQueued),
-				rom.WithJobTotal(max(file.Size(), 0)),
-				rom.WithJobStarted(time.Unix(0, at.UnixNano())),
+			return install.NewJob(
+				install.WithJobID(strconv.FormatInt(id, 10)),
+				install.WithJobGameID(game.ID()),
+				install.WithJobTitle(game.Title()),
+				install.WithJobStatus(install.JobQueued),
+				install.WithJobTotal(max(file.Size(), 0)),
+				install.WithJobStarted(time.Unix(0, at.UnixNano())),
 			), nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
-			return rom.Job{}, fmt.Errorf("enqueue job: %w", err)
+			return install.Job{}, fmt.Errorf("enqueue job: %w", err)
 		}
 
 		var active int64
@@ -193,13 +194,13 @@ func (s *JobStore) Enqueue(ctx context.Context, req rom.InstallRequest) (rom.Job
 			return s.mustGet(ctx, active)
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
-			return rom.Job{}, fmt.Errorf("find active job: %w", err)
+			return install.Job{}, fmt.Errorf("find active job: %w", err)
 		}
 	}
-	return rom.Job{}, errors.New("enqueue job: the active job kept changing")
+	return install.Job{}, errors.New("enqueue job: the active job kept changing")
 }
 
-func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim, bool, error) {
+func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (install.JobClaim, bool, error) {
 	for {
 		now := s.now()
 		until := now.Add(lease).UnixMilli()
@@ -219,25 +220,25 @@ func (s *JobStore) Claim(ctx context.Context, lease time.Duration) (rom.JobClaim
 			until, now.UnixMilli(),
 		)
 		if errors.Is(err, sql.ErrNoRows) {
-			return rom.JobClaim{}, false, nil
+			return install.JobClaim{}, false, nil
 		}
 		if err != nil {
-			return rom.JobClaim{}, false, fmt.Errorf("claim job: %w", err)
+			return install.JobClaim{}, false, fmt.Errorf("claim job: %w", err)
 		}
 
 		job, err := s.mustGet(ctx, id)
 		if err != nil {
-			return rom.JobClaim{}, false, err
+			return install.JobClaim{}, false, err
 		}
-		hold := rom.NewJobLease(job.ID(), time.UnixMilli(granted))
-		install, err := decodeRequest(request)
+		hold := install.NewJobLease(job.ID(), time.UnixMilli(granted))
+		req, err := decodeRequest(request)
 		if err != nil {
 			if failErr := s.Fail(ctx, hold, err); failErr != nil {
-				return rom.JobClaim{}, false, failErr
+				return install.JobClaim{}, false, failErr
 			}
 			continue
 		}
-		return rom.NewJobClaim(job, install, attempts, hold), true, nil
+		return install.NewJobClaim(job, req, attempts, hold), true, nil
 	}
 }
 
@@ -259,23 +260,23 @@ func (s *JobStore) scanOne(ctx context.Context, dest []any, query string, args .
 	return rows.Close()
 }
 
-func decodeRequest(payload string) (rom.InstallRequest, error) {
+func decodeRequest(payload string) (install.InstallRequest, error) {
 	var stored storedRequest
 	if err := json.Unmarshal([]byte(payload), &stored); err != nil {
-		return rom.InstallRequest{}, fmt.Errorf("decode stored job request: %w", err)
+		return install.InstallRequest{}, fmt.Errorf("decode stored job request: %w", err)
 	}
 	game := fromStoredGame(stored.Game)
-	platform, ok := rom.PlatformBySlug(game.Platform())
+	platform, ok := catalog.PlatformBySlug(game.Platform())
 	if !ok {
-		return rom.InstallRequest{}, rom.ErrUnknownPlatform
+		return install.InstallRequest{}, catalog.ErrUnknownPlatform
 	}
-	return rom.NewInstallRequest(game, fromStoredFile(stored.File), platform), nil
+	return install.NewInstallRequest(game, fromStoredFile(stored.File), platform), nil
 }
 
-func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded, total int64, duration time.Duration) (rom.JobLease, error) {
+func (s *JobStore) Heartbeat(ctx context.Context, lease install.JobLease, downloaded, total int64, duration time.Duration) (install.JobLease, error) {
 	number, err := jobNumber(lease.JobID())
 	if err != nil {
-		return rom.JobLease{}, err
+		return install.JobLease{}, err
 	}
 	now := s.now()
 	until := now.Add(duration).UnixMilli()
@@ -287,36 +288,36 @@ func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded
 		 RETURNING lease_until`,
 		downloaded, total, total, until, number, lease.Until().UnixMilli(), now.UnixMilli())
 	if errors.Is(err, sql.ErrNoRows) {
-		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), ErrLeaseLost)
+		return install.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), ErrLeaseLost)
 	}
 	if err != nil {
-		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), err)
+		return install.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), err)
 	}
-	return rom.NewJobLease(lease.JobID(), time.UnixMilli(granted)), nil
+	return install.NewJobLease(lease.JobID(), time.UnixMilli(granted)), nil
 }
 
-func (s *JobStore) Complete(ctx context.Context, lease rom.JobLease, result rom.InstallResult) error {
+func (s *JobStore) Complete(ctx context.Context, lease install.JobLease, result install.InstallResult) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'done', path = ?, total = ?, error = '', lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		result.Path(), result.Size(), s.now().UnixNano())
 }
 
-func (s *JobStore) Retry(ctx context.Context, lease rom.JobLease, cause error, runAt time.Time) error {
+func (s *JobStore) Retry(ctx context.Context, lease install.JobLease, cause error, runAt time.Time) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'queued', error = ?, run_at = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		cause.Error(), runAt.UnixMilli())
 }
 
-func (s *JobStore) Fail(ctx context.Context, lease rom.JobLease, cause error) error {
+func (s *JobStore) Fail(ctx context.Context, lease install.JobLease, cause error) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'failed', error = ?, lease_until = 0, finished = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
 		cause.Error(), s.now().UnixNano())
 }
 
-func (s *JobStore) Release(ctx context.Context, lease rom.JobLease) error {
+func (s *JobStore) Release(ctx context.Context, lease install.JobLease) error {
 	return s.updateLeased(ctx, lease,
 		`UPDATE jobs SET status = 'queued', attempts = MAX(attempts - 1, 0), run_at = ?
 		 WHERE id = ? AND status = 'running' AND lease_until = ? AND lease_until >= ?`,
@@ -337,40 +338,40 @@ func (s *JobStore) Prune(ctx context.Context, finishedBefore time.Time) (int, er
 	return affected(res, err, "prune jobs")
 }
 
-func (s *JobStore) Get(ctx context.Context, id string) (rom.Job, bool, error) {
+func (s *JobStore) Get(ctx context.Context, id string) (install.Job, bool, error) {
 	number, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
-		return rom.Job{}, false, nil
+		return install.Job{}, false, nil
 	}
 	row, err := models.Jobs.Query(sm.Where(models.Jobs.Columns.ID.EQ(bobsqlite.Arg(number)))).One(ctx, s.db)
 	if errors.Is(err, sql.ErrNoRows) {
-		return rom.Job{}, false, nil
+		return install.Job{}, false, nil
 	}
 	if err != nil {
-		return rom.Job{}, false, fmt.Errorf("get job: %w", err)
+		return install.Job{}, false, fmt.Errorf("get job: %w", err)
 	}
 	return toJob(row), true, nil
 }
 
-func (s *JobStore) List(ctx context.Context) ([]rom.Job, error) {
+func (s *JobStore) List(ctx context.Context) ([]install.Job, error) {
 	rows, err := models.Jobs.Query(sm.OrderBy(models.Jobs.Columns.ID).Desc(), sm.Limit(maxListRows)).All(ctx, s.db)
 	if err != nil {
 		return nil, fmt.Errorf("list jobs: %w", err)
 	}
-	jobs := make([]rom.Job, 0, len(rows))
+	jobs := make([]install.Job, 0, len(rows))
 	for _, row := range rows {
 		jobs = append(jobs, toJob(row))
 	}
 	return jobs, nil
 }
 
-func (s *JobStore) mustGet(ctx context.Context, id int64) (rom.Job, error) {
+func (s *JobStore) mustGet(ctx context.Context, id int64) (install.Job, error) {
 	job, ok, err := s.Get(ctx, strconv.FormatInt(id, 10))
 	if err != nil {
-		return rom.Job{}, err
+		return install.Job{}, err
 	}
 	if !ok {
-		return rom.Job{}, rom.ErrJobNotFound
+		return install.Job{}, install.ErrJobNotFound
 	}
 	return job, nil
 }
@@ -378,12 +379,12 @@ func (s *JobStore) mustGet(ctx context.Context, id int64) (rom.Job, error) {
 func jobNumber(id string) (int64, error) {
 	number, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("update job %s: %w", id, rom.ErrJobNotFound)
+		return 0, fmt.Errorf("update job %s: %w", id, install.ErrJobNotFound)
 	}
 	return number, nil
 }
 
-func (s *JobStore) updateLeased(ctx context.Context, lease rom.JobLease, statement string, args ...any) error {
+func (s *JobStore) updateLeased(ctx context.Context, lease install.JobLease, statement string, args ...any) error {
 	number, err := jobNumber(lease.JobID())
 	if err != nil {
 		return err
@@ -411,21 +412,21 @@ func affected(res sql.Result, err error, what string) (int, error) {
 	return int(n), nil
 }
 
-func toJob(row *models.Job) rom.Job {
-	status, _ := rom.JobStatusFromString(row.Status)
-	opts := []rom.JobOption{
-		rom.WithJobID(strconv.FormatInt(row.ID, 10)),
-		rom.WithJobGameID(row.GameID),
-		rom.WithJobTitle(row.Title),
-		rom.WithJobStatus(status),
-		rom.WithJobDownloaded(row.Downloaded),
-		rom.WithJobTotal(row.Total),
-		rom.WithJobErrorMessage(row.Error),
-		rom.WithJobPath(row.Path),
-		rom.WithJobStarted(time.Unix(0, row.Started)),
+func toJob(row *models.Job) install.Job {
+	status, _ := install.JobStatusFromString(row.Status)
+	opts := []install.JobOption{
+		install.WithJobID(strconv.FormatInt(row.ID, 10)),
+		install.WithJobGameID(row.GameID),
+		install.WithJobTitle(row.Title),
+		install.WithJobStatus(status),
+		install.WithJobDownloaded(row.Downloaded),
+		install.WithJobTotal(row.Total),
+		install.WithJobErrorMessage(row.Error),
+		install.WithJobPath(row.Path),
+		install.WithJobStarted(time.Unix(0, row.Started)),
 	}
 	if row.Finished > 0 {
-		opts = append(opts, rom.WithJobFinished(time.Unix(0, row.Finished)))
+		opts = append(opts, install.WithJobFinished(time.Unix(0, row.Finished)))
 	}
-	return rom.NewJob(opts...)
+	return install.NewJob(opts...)
 }

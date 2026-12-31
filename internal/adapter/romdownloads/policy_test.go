@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestDefaultPolicyKeepsTheValuesTheRunnerUsedBefore(t *testing.T) {
@@ -30,8 +29,8 @@ func TestDefaultPolicyKeepsTheValuesTheRunnerUsedBefore(t *testing.T) {
 func TestThePolicyDecidesHowManyAttemptsAJobGets(t *testing.T) {
 	store, _ := openStore(t)
 	enqueuer := NewEnqueuer(store)
-	library := &fakeLibrary{install: func(context.Context, rom.InstallRequest, func(int64, int64)) (rom.InstallResult, error) {
-		return rom.InstallResult{}, errors.New("connection reset")
+	library := &fakeLibrary{install: func(context.Context, install.InstallRequest, func(int64, int64)) (install.InstallResult, error) {
+		return install.InstallResult{}, errors.New("connection reset")
 	}}
 	policy := DefaultPolicy()
 	policy.MaxAttempts = 1
@@ -43,7 +42,7 @@ func TestThePolicyDecidesHowManyAttemptsAJobGets(t *testing.T) {
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 	require.NoError(t, err)
 
-	failed := waitForJob(t, store, job.ID(), status(rom.JobFailed))
+	failed := waitForJob(t, store, job.ID(), status(install.JobFailed))
 	assert.Equal(t, "connection reset", failed.ErrorMessage())
 	assert.Len(t, library.installed(), 1, "the job gets a single attempt")
 }
@@ -55,7 +54,7 @@ func TestThePolicyDecidesWhenTheFinishedJobsArePruned(t *testing.T) {
 	require.NoError(t, err)
 	claim, _, err := store.Claim(ctx, time.Hour)
 	require.NoError(t, err)
-	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
+	require.NoError(t, store.Complete(ctx, claim.Lease(), install.NewInstallResult("/x", 1, false, false)))
 
 	policy := DefaultPolicy()
 	policy.Retention = 0

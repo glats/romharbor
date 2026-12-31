@@ -1,4 +1,4 @@
-package rom
+package catalog
 
 import (
 	"fmt"
@@ -210,4 +210,20 @@ func DiscOf(name string) (group string, disc int, ok bool) {
 	}
 	rest := name[:match[0]] + name[match[1]:]
 	return strings.Join(strings.Fields(rest), " "), number, true
+}
+
+func AcceptsExtension(extensions []string, ext string) bool {
+	if ext == "" {
+		return false
+	}
+	for _, candidate := range extensions {
+		if strings.EqualFold(candidate, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+func IsPlainName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
 }

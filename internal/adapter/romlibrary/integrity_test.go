@@ -18,7 +18,8 @@ import (
 	"testing"
 
 	"app.ddd/internal/adapter/romfetch"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func md5Hex(body []byte) string {
@@ -71,9 +72,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			run: func(t *testing.T) error {
 				srv := serve(t, servedBody([]byte("permanent")))
 				l, _ := newLibrary(t)
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(9), rom.WithFileURL(srv.URL), rom.WithFileMD5(strings.Repeat("0", 32))),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(9), catalog.WithFileURL(srv.URL), catalog.WithFileMD5(strings.Repeat("0", 32))),
 					snesPlatform,
 				), nil)
 				return err
@@ -85,9 +86,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 				archive := zipArchive(t, []zipEntry{{name: "notes.txt", body: "read me"}})
 				srv := serve(t, servedBody(archive))
 				l, _ := newLibrary(t)
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Bundle.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Bundle.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 					snesPlatform,
 				), nil)
 				return err
@@ -98,9 +99,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			run: func(t *testing.T) error {
 				srv := serve(t, servedBody([]byte("rom")))
 				l, _ := newLibrary(t)
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(3), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(3), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 					snesPlatform,
 				), nil)
 				return err
@@ -113,9 +114,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 				srv := serve(t, servedBody(archive))
 				l, _ := newLibrary(t)
 				l.limits = extractLimits{entries: 0, bytes: defaultExtractLimits.bytes}
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Bundle.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Bundle.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 					snesPlatform,
 				), nil)
 				return err
@@ -128,9 +129,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 				srv := serve(t, servedBody(archive))
 				l, _ := newLibrary(t)
 				l.limits = extractLimits{entries: defaultExtractLimits.entries, bytes: 1}
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Bundle.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Bundle.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 					snesPlatform,
 				), nil)
 				return err
@@ -140,10 +141,10 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			name: "path containment rejection",
 			run: func(t *testing.T) error {
 				l, _ := newLibrary(t)
-				escaping := rom.NewPlatform(rom.WithPlatformSlug("snes"), rom.WithPlatformDir("../escape"), rom.WithPlatformExtensions([]string{".sfc"}))
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL("http://unused.invalid/game")),
+				escaping := catalog.NewPlatform(catalog.WithPlatformSlug("snes"), catalog.WithPlatformDir("../escape"), catalog.WithPlatformExtensions([]string{".sfc"}))
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL("http://unused.invalid/game")),
 					escaping,
 				), nil)
 				return err
@@ -153,9 +154,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			name: "download URL with an unsupported scheme",
 			run: func(t *testing.T) error {
 				l, _ := newLibrary(t)
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL("file:///etc/passwd")),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL("file:///etc/passwd")),
 					snesPlatform,
 				), nil)
 				return err
@@ -165,9 +166,9 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 			name: "download URL without a host",
 			run: func(t *testing.T) error {
 				l, _ := newLibrary(t)
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL("http:///game.sfc")),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL("http:///game.sfc")),
 					snesPlatform,
 				), nil)
 				return err
@@ -177,7 +178,7 @@ func TestInstallMarksTheFailuresARetryCannotFix(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := tt.run(t)
-			if !errors.Is(err, rom.ErrNotRetryable) {
+			if !errors.Is(err, install.ErrNotRetryable) {
 				t.Fatalf("Install() error = %v, want a failure a retry cannot fix", err)
 			}
 		})
@@ -207,16 +208,16 @@ func TestInstallClassifiesTheHTTPStatuses(t *testing.T) {
 			})
 			l, root := newLibrary(t)
 
-			_, err := l.Install(context.Background(), rom.NewInstallRequest(
-				rom.NewGame(),
-				rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+			_, err := l.Install(context.Background(), install.NewInstallRequest(
+				catalog.NewGame(),
+				catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL)),
 				snesPlatform,
 			), nil)
 
 			if err == nil {
 				t.Fatal("Install() error = nil, want the status to fail the download")
 			}
-			if got := errors.Is(err, rom.ErrNotRetryable); got != tt.notRetryable {
+			if got := errors.Is(err, install.ErrNotRetryable); got != tt.notRetryable {
 				t.Errorf("Install() error = %v, not retryable = %v, want %v", err, got, tt.notRetryable)
 			}
 			if files := installedFiles(t, root); len(files) != 0 {
@@ -232,9 +233,9 @@ func TestInstallRejectsADownloadWhoseSizeDoesNotMatch(t *testing.T) {
 	srv := serve(t, servedBody(body))
 	l, root := newLibrary(t)
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(4321), rom.WithFileURL(srv.URL)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(4321), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 
@@ -244,7 +245,7 @@ func TestInstallRejectsADownloadWhoseSizeDoesNotMatch(t *testing.T) {
 	if !strings.Contains(err.Error(), "4321") || !strings.Contains(err.Error(), "got 7") {
 		t.Errorf("error %q does not name the expected and the downloaded size", err)
 	}
-	if errors.Is(err, rom.ErrNotRetryable) {
+	if errors.Is(err, install.ErrNotRetryable) {
 		t.Errorf("error %v is marked as unfixable, want a retryable failure", err)
 	}
 	if files := installedFiles(t, root); len(files) != 0 {
@@ -268,9 +269,9 @@ func TestInstallDiscardsAPartWhenTheContentRangeDoesNotStartAtTheOffset(t *testi
 	l, root := newLibrary(t)
 	writePart(t, root, "Game.sfc", body[:4])
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 	if err != nil {
@@ -297,9 +298,9 @@ func TestInstallDiscardsAPartWhenTheContentRangeTotalDoesNotMatchTheSize(t *test
 	l, root := newLibrary(t)
 	writePart(t, root, "Game.sfc", body[:4])
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 	if err != nil {
@@ -319,9 +320,9 @@ func TestInstallTreatsARangeNotSatisfiableOverACompletePartAsTheWholeFile(t *tes
 	l, root := newLibrary(t)
 	writePart(t, root, "Game.sfc", body)
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL), rom.WithFileSHA1(sha1Hex(body))),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL), catalog.WithFileSHA1(sha1Hex(body))),
 		snesPlatform,
 	), nil)
 	if err != nil {
@@ -342,9 +343,9 @@ func TestInstallDiscardsAnIncompletePartWhenTheRangeIsNotSatisfiable(t *testing.
 	l, root := newLibrary(t)
 	part := writePart(t, root, "Game.sfc", body[:4])
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 
@@ -359,11 +360,11 @@ func TestInstallKeepsAnArcadeArchiveAsTheROM(t *testing.T) {
 	archive := zipArchive(t, []zipEntry{{name: "Game.sfc", body: "inside"}})
 	srv := serve(t, servedBody(archive))
 	l, root := newLibrary(t)
-	arcade := rom.NewPlatform(rom.WithPlatformSlug("arcade"), rom.WithPlatformName("Arcade"), rom.WithPlatformExtensions([]string{".zip", ".7z"}))
+	arcade := catalog.NewPlatform(catalog.WithPlatformSlug("arcade"), catalog.WithPlatformName("Arcade"), catalog.WithPlatformExtensions([]string{".zip", ".7z"}))
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("pacman.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("pacman.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 		arcade,
 	), nil)
 	if err != nil {
@@ -407,9 +408,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 					}
 				})
 				l.Fetcher = romfetch.New(srv.Client())
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 					snesPlatform,
 				), nil)
 				return err
@@ -429,9 +430,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 					}
 					<-r.Context().Done()
 				})
-				_, err := l.Install(ctx, rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+				_, err := l.Install(ctx, install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 					snesPlatform,
 				), func(downloaded, _ int64) {
 					if downloaded > 0 {
@@ -446,9 +447,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 			name: "a checksum mismatch",
 			run: func(t *testing.T, l *Library, root string) error {
 				srv := serve(t, servedBody(body))
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL), rom.WithFileMD5(strings.Repeat("0", 32))),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL), catalog.WithFileMD5(strings.Repeat("0", 32))),
 					snesPlatform,
 				), nil)
 				return err
@@ -458,9 +459,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 			name: "a size mismatch",
 			run: func(t *testing.T, l *Library, root string) error {
 				srv := serve(t, servedBody(body))
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(4321), rom.WithFileURL(srv.URL)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(4321), catalog.WithFileURL(srv.URL)),
 					snesPlatform,
 				), nil)
 				return err
@@ -471,9 +472,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 			run: func(t *testing.T, l *Library, root string) error {
 				archive := zipArchive(t, []zipEntry{{name: "notes.txt", body: "read me"}})
 				srv := serve(t, servedBody(archive))
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Bundle.zip"), rom.WithFileSize(int64(len(archive))), rom.WithFileURL(srv.URL), rom.WithFileArchive(true)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Bundle.zip"), catalog.WithFileSize(int64(len(archive))), catalog.WithFileURL(srv.URL), catalog.WithFileArchive(true)),
 					snesPlatform,
 				), nil)
 				return err
@@ -485,9 +486,9 @@ func TestInstallLeavesNoPartBehindWhenItFails(t *testing.T) {
 				srv := serve(t, func(w http.ResponseWriter, _ *http.Request) {
 					http.Error(w, "gone", http.StatusNotFound)
 				})
-				_, err := l.Install(context.Background(), rom.NewInstallRequest(
-					rom.NewGame(),
-					rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+				_, err := l.Install(context.Background(), install.NewInstallRequest(
+					catalog.NewGame(),
+					catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL)),
 					snesPlatform,
 				), nil)
 				return err
@@ -524,9 +525,9 @@ func TestInstallKeepsTheDownloadWhenTheInstallFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), nil)
 
@@ -549,9 +550,9 @@ func TestInstallDoesNotReadTheFinishedDownloadAgain(t *testing.T) {
 	l, root := newLibrary(t)
 	part := filepath.Join(root, "snes", "Game.sfc.part")
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL), rom.WithFileMD5(md5Hex(body))),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL), catalog.WithFileMD5(md5Hex(body))),
 		snesPlatform,
 	), func(downloaded, _ int64) {
 		if downloaded == int64(len(body)) {
@@ -584,9 +585,9 @@ func TestInstallVerifiesTheChecksumAcrossAResumedPart(t *testing.T) {
 	l, root := newLibrary(t)
 	writePart(t, root, "Game.sfc", body[:4])
 
-	res, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL), rom.WithFileSHA1(sha1Hex(body))),
+	res, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL), catalog.WithFileSHA1(sha1Hex(body))),
 		snesPlatform,
 	), nil)
 	if err != nil {
@@ -604,9 +605,9 @@ func TestInstallReportsTheWholeFileAsTheTotal(t *testing.T) {
 	l, _ := newLibrary(t)
 
 	var lastDownloaded, lastTotal int64
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), func(downloaded, total int64) {
 		lastDownloaded, lastTotal = downloaded, total
@@ -635,9 +636,9 @@ func TestInstallReportsTheWholeFileAsTheTotalWhenItResumes(t *testing.T) {
 	writePart(t, root, "Game.sfc", body[:4])
 
 	var lastDownloaded, lastTotal int64
-	_, err := l.Install(context.Background(), rom.NewInstallRequest(
-		rom.NewGame(),
-		rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(srv.URL)),
+	_, err := l.Install(context.Background(), install.NewInstallRequest(
+		catalog.NewGame(),
+		catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(srv.URL)),
 		snesPlatform,
 	), func(downloaded, total int64) {
 		lastDownloaded, lastTotal = downloaded, total
@@ -683,14 +684,14 @@ func conditionalDownload(requests *[]http.Header, body []byte, validator string)
 	}
 }
 
-func installTwice(t *testing.T, first, second http.HandlerFunc, opts ...rom.FileOption) (rom.InstallResult, string, error) {
+func installTwice(t *testing.T, first, second http.HandlerFunc, opts ...catalog.FileOption) (install.InstallResult, string, error) {
 	t.Helper()
 	var current atomic.Value
 	current.Store(first)
 	srv := serve(t, func(w http.ResponseWriter, r *http.Request) { current.Load().(http.HandlerFunc)(w, r) })
 	l, root := newLibrary(t)
-	file := rom.NewFile(append(append([]rom.FileOption(nil), opts...), rom.WithFileURL(srv.URL))...)
-	req := rom.NewInstallRequest(rom.NewGame(), file, snesPlatform)
+	file := catalog.NewFile(append(append([]catalog.FileOption(nil), opts...), catalog.WithFileURL(srv.URL))...)
+	req := install.NewInstallRequest(catalog.NewGame(), file, snesPlatform)
 	if _, err := l.Install(context.Background(), req, nil); err == nil {
 		t.Fatal("first Install() error = nil, want the cut download to fail")
 	}
@@ -707,7 +708,7 @@ func TestInstallResumesWithIfRangeWhenTheFileIsUnchanged(t *testing.T) {
 	res, root, err := installTwice(t,
 		breakingDownload(body, 4, `"v1"`),
 		conditionalDownload(&requests, body, `"v1"`),
-		rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))))
+		catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))))
 	if err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
@@ -729,7 +730,7 @@ func TestInstallRestartsWhenTheFileChangedSinceThePartWasDownloaded(t *testing.T
 	res, root, err := installTwice(t,
 		breakingDownload(oldBody, 4, `"v1"`),
 		conditionalDownload(&requests, newBody, `"v2"`),
-		rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(newBody))), rom.WithFileSHA1(sha1Hex(newBody)))
+		catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(newBody))), catalog.WithFileSHA1(sha1Hex(newBody)))
 	if err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
@@ -749,7 +750,7 @@ func TestInstallSendsNoIfRangeWhenTheServerGaveNoValidator(t *testing.T) {
 	res, root, err := installTwice(t,
 		breakingDownload(body, 4, ""),
 		conditionalDownload(&requests, body, ""),
-		rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))))
+		catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))))
 	if err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
@@ -768,7 +769,7 @@ func TestInstallDiscardsTheValidatorWithThePart(t *testing.T) {
 	current.Store(breakingDownload(body, 4, `"v1"`))
 	srv := serve(t, func(w http.ResponseWriter, r *http.Request) { current.Load().(http.HandlerFunc)(w, r) })
 	l, root := newLibrary(t)
-	req := rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(body))), rom.WithFileURL(srv.URL), rom.WithFileSHA1(sha1Hex([]byte("other")))), snesPlatform)
+	req := install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(body))), catalog.WithFileURL(srv.URL), catalog.WithFileSHA1(sha1Hex([]byte("other")))), snesPlatform)
 	if _, err := l.Install(context.Background(), req, nil); err == nil {
 		t.Fatal("first Install() error = nil")
 	}
@@ -776,7 +777,7 @@ func TestInstallDiscardsTheValidatorWithThePart(t *testing.T) {
 
 	_, err := l.Install(context.Background(), req, nil)
 
-	if !errors.Is(err, rom.ErrNotRetryable) {
+	if !errors.Is(err, install.ErrNotRetryable) {
 		t.Fatalf("Install() error = %v, want a checksum failure marked not retryable", err)
 	}
 	assertAbsent(t, filepath.Join(root, "snes", "Game.sfc.part"))

@@ -11,14 +11,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
-func installReq(id, title string) rom.InstallRequest {
-	platform, _ := rom.PlatformBySlug("snes")
-	return rom.NewInstallRequest(
-		rom.NewGame(rom.WithGameID(id), rom.WithGamePlatform("snes"), rom.WithGameTitle(title)),
-		rom.NewFile(rom.WithFileName("game.sfc"), rom.WithFileSize(100), rom.WithFileURL("https://example.com/game.sfc")),
+func installReq(id, title string) install.InstallRequest {
+	platform, _ := catalog.PlatformBySlug("snes")
+	return install.NewInstallRequest(
+		catalog.NewGame(catalog.WithGameID(id), catalog.WithGamePlatform("snes"), catalog.WithGameTitle(title)),
+		catalog.NewFile(catalog.WithFileName("game.sfc"), catalog.WithFileSize(100), catalog.WithFileURL("https://example.com/game.sfc")),
 		platform,
 	)
 }

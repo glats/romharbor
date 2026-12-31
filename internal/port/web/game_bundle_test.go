@@ -15,7 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/adapter/romlibrary"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -30,7 +31,7 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 	claim, ok, err := jobs.Claim(t.Context(), time.Minute)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), rom.NewInstallResult("psx/Game", 0, false, false)))
+	require.NoError(t, jobs.Complete(t.Context(), claim.Lease(), install.NewInstallResult("psx/Game", 0, false, false)))
 	original := filepath.Join(root, "psx", "Game")
 	const (
 		playlist = "Game.m3u"
@@ -69,10 +70,10 @@ func TestDownloadGameBundleResolvesReferencesAfterExtraction(t *testing.T) {
 		assert.Equal(t, expected, string(body))
 		writeBundleTestFile(t, extracted, member.Name, string(body))
 	}
-	copied := romlibrary.New(filepath.Dir(extracted)).InspectGame(t.Context(), rom.NewJob(
-		rom.WithJobPath("psx/"+playlist), rom.WithJobTitle(job.Title()), rom.WithJobStatus(rom.JobDone),
+	copied := romlibrary.New(filepath.Dir(extracted)).InspectGame(t.Context(), install.NewJob(
+		install.WithJobPath("psx/"+playlist), install.WithJobTitle(job.Title()), install.WithJobStatus(install.JobDone),
 	))
-	assert.Equal(t, rom.ReadinessComplete, copied.Status())
+	assert.Equal(t, compatibility.ReadinessComplete, copied.Status())
 	assert.Len(t, copied.Files(), len(contents))
 	assert.Empty(t, copied.MissingFiles())
 	assert.Empty(t, copied.MissingDiscs())

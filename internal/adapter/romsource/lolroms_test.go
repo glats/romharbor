@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,7 +29,7 @@ func TestLolRomsSearch(t *testing.T) {
 	source := NewLolRoms(server.Client())
 	source.BaseURL = server.URL
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("snes"), rom.WithQueryText("super mario")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("snes"), catalog.WithQueryText("super mario")))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestLolRomsWithoutHTTPClientReportsErrorAndSendsNothing(t *testing.T) {
 		"field":       {BaseURL: "https://provider.invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario")))
+			games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("mario")))
 			if err == nil || err.Error() != "lolroms: no HTTP client configured" {
 				t.Fatalf("err = %v, want the no-client error", err)
 			}
@@ -101,7 +101,7 @@ func TestLolRomsBaseURLWithTrailingSlashSendsSingleSlash(t *testing.T) {
 				paths <- r.URL.Path
 			})
 			source.BaseURL += tt.suffix
-			if _, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("mario"))); err != nil {
+			if _, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("mario"))); err != nil {
 				t.Fatalf("search: %v", err)
 			}
 			if got := <-paths; got != tt.wantPath {
@@ -115,7 +115,7 @@ func TestLolRomsMatchesArchiveExtensionsCaseInsensitively(t *testing.T) {
 	source := newLolRomsSource(t, func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`<a href="/Nintendo/Game%20Boy/Upper%20(USA).7Z">a</a><a href="/Nintendo/Game%20Boy/Text%20(USA).txt">b</a>`))
 	})
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("a")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("a")))
 	if err != nil || len(games) != 1 || games[0].Files()[0].Name() != "Upper (USA).7Z" {
 		t.Fatalf("games = %+v err = %v", games, err)
 	}
@@ -128,7 +128,7 @@ func TestLolRomsSkipsEntriesThatCannotBeDecoded(t *testing.T) {
 			`<a href="/Nintendo/Game%zz/Other%20Game.7z">Other</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gb"), rom.WithQueryLimit(10)))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("game"), catalog.WithQueryPlatform("gb"), catalog.WithQueryLimit(10)))
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -142,7 +142,7 @@ func TestLolRomsReportsAnErrorWhenEveryEntryCannotBeDecoded(t *testing.T) {
 		_, _ = w.Write([]byte(`<a href="/Nintendo/Game%20Boy/Bad%zz.7z">Bad</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryText("game"), rom.WithQueryPlatform("gb"), rom.WithQueryLimit(10)))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryText("game"), catalog.WithQueryPlatform("gb"), catalog.WithQueryLimit(10)))
 
 	if err == nil {
 		t.Fatal("search reported no error for a listing with no decodable entry")
@@ -188,7 +188,7 @@ func TestLolRomsFindsAPlayStationGameUnderTheSonyFolder(t *testing.T) {
 <a href="/Microsoft/Xbox/TOCA%20Race%20Driver%202%20(USA).7z">TOCA Race Driver 2 (USA).7z</a>`))
 	})
 
-	games, err := source.Search(context.Background(), rom.NewQuery(rom.WithQueryPlatform("psx"), rom.WithQueryText("driver 2")))
+	games, err := source.Search(context.Background(), catalog.NewQuery(catalog.WithQueryPlatform("psx"), catalog.WithQueryText("driver 2")))
 
 	require.NoError(t, err)
 	require.Len(t, games, 1)

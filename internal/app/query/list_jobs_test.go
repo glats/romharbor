@@ -8,13 +8,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestListJobsReturnsEveryStoredJob(t *testing.T) {
-	jobs := fakeJobs{jobs: []rom.Job{
-		rom.NewJob(rom.WithJobID("2"), rom.WithJobStatus(rom.JobDone)),
-		rom.NewJob(rom.WithJobID("1"), rom.WithJobStatus(rom.JobQueued)),
+	jobs := fakeJobs{jobs: []install.Job{
+		install.NewJob(install.WithJobID("2"), install.WithJobStatus(install.JobDone)),
+		install.NewJob(install.WithJobID("1"), install.WithJobStatus(install.JobQueued)),
 	}}
 
 	got, err := NewListJobsHandler(jobs, metric.NoOp{}).Handle(context.Background(), ListJobs{})

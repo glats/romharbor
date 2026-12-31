@@ -4,11 +4,12 @@ import (
 	"context"
 
 	"app.ddd/internal/common/decorator"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
 )
 
 type EvaluateCompatibility struct {
-	Game rom.Game
+	Game catalog.Game
 }
 
 type GameCompatibility struct {
@@ -26,11 +27,11 @@ func NewEvaluateCompatibilityHandler(metric decorator.MetricsClient) EvaluateCom
 }
 
 func (q evaluateCompatibilityQuery) Handle(_ context.Context, input EvaluateCompatibility) (GameCompatibility, error) {
-	platform, ok := rom.PlatformBySlug(input.Game.Platform())
+	platform, ok := catalog.PlatformBySlug(input.Game.Platform())
 	if !ok {
 		return GameCompatibility{}, nil
 	}
-	result := rom.KnulliCompatibility(input.Game, platform)
+	result := compatibility.KnulliCompatibility(input.Game, platform)
 	return GameCompatibility{
 		Known:      true,
 		Compatible: result.Compatible(),

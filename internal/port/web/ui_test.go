@@ -10,95 +10,95 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
+	"app.ddd/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
-	"app.ddd/internal/service"
 )
 
 type uiListings struct {
-	games []rom.Game
+	games []catalog.Game
 }
 
-func (l uiListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
-	return []rom.PlatformCount{rom.NewPlatformCount(
-		rom.NewPlatform(
-			rom.WithPlatformSlug("snes"),
-			rom.WithPlatformName("Super Nintendo Entertainment System"),
-			rom.WithPlatformCores([]string{"snes9x"}),
+func (l uiListings) PlatformCounts(context.Context) ([]catalog.PlatformCount, error) {
+	return []catalog.PlatformCount{catalog.NewPlatformCount(
+		catalog.NewPlatform(
+			catalog.WithPlatformSlug("snes"),
+			catalog.WithPlatformName("Super Nintendo Entertainment System"),
+			catalog.WithPlatformCores([]string{"snes9x"}),
 		),
 		len(l.games),
 	)}, nil
 }
 
-func (l uiListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {
-	return rom.NewGamePage(l.games, nil), nil
+func (l uiListings) ObtainPlatformListing(context.Context, string) (catalog.GamePage, error) {
+	return catalog.NewGamePage(l.games, nil), nil
 }
 
-func (l uiListings) SearchSources(_ context.Context, text, _ string) (rom.GamePage, error) {
-	var out []rom.Game
+func (l uiListings) SearchSources(_ context.Context, text, _ string) (catalog.GamePage, error) {
+	var out []catalog.Game
 	for _, g := range l.games {
 		if strings.Contains(strings.ToLower(g.Title()), strings.ToLower(text)) {
 			out = append(out, g)
 		}
 	}
-	return rom.NewGamePage(out, nil), nil
+	return catalog.NewGamePage(out, nil), nil
 }
 
-func (l uiListings) Game(_ context.Context, id string) (rom.Game, bool, error) {
+func (l uiListings) Game(_ context.Context, id string) (catalog.Game, bool, error) {
 	for _, g := range l.games {
 		if g.ID() == id {
 			return g, true, nil
 		}
 	}
-	return rom.Game{}, false, nil
+	return catalog.Game{}, false, nil
 }
 
 type uiJobs struct {
-	jobs []rom.Job
+	jobs []install.Job
 }
 
-func (s uiJobs) Get(_ context.Context, id string) (rom.Job, bool, error) {
+func (s uiJobs) Get(_ context.Context, id string) (install.Job, bool, error) {
 	for _, j := range s.jobs {
 		if j.ID() == id {
 			return j, true, nil
 		}
 	}
-	return rom.Job{}, false, nil
+	return install.Job{}, false, nil
 }
 
-func (s uiJobs) List(context.Context) ([]rom.Job, error) {
+func (s uiJobs) List(context.Context) ([]install.Job, error) {
 	return s.jobs, nil
 }
 
-func uiGame(id, title string) rom.Game {
-	return rom.NewGame(
-		rom.WithGameID(id),
-		rom.WithGameSource("fixture"),
-		rom.WithGamePlatform("snes"),
-		rom.WithGameTitle(title),
-		rom.WithGameRegion("USA"),
-		rom.WithGameSize(2048),
-		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName(title+".sfc"), rom.WithFileSize(2048))}),
+func uiGame(id, title string) catalog.Game {
+	return catalog.NewGame(
+		catalog.WithGameID(id),
+		catalog.WithGameSource("fixture"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle(title),
+		catalog.WithGameRegion("USA"),
+		catalog.WithGameSize(2048),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName(title+".sfc"), catalog.WithFileSize(2048))}),
 	)
 }
 
-func uiJob(id, title string, status rom.JobStatus, downloaded, total int64, path, failure string) rom.Job {
-	return rom.NewJob(
-		rom.WithJobID(id),
-		rom.WithJobGameID("fixture:"+id),
-		rom.WithJobTitle(title),
-		rom.WithJobStatus(status),
-		rom.WithJobDownloaded(downloaded),
-		rom.WithJobTotal(total),
-		rom.WithJobPath(path),
-		rom.WithJobErrorMessage(failure),
-		rom.WithJobStarted(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
+func uiJob(id, title string, status install.JobStatus, downloaded, total int64, path, failure string) install.Job {
+	return install.NewJob(
+		install.WithJobID(id),
+		install.WithJobGameID("fixture:"+id),
+		install.WithJobTitle(title),
+		install.WithJobStatus(status),
+		install.WithJobDownloaded(downloaded),
+		install.WithJobTotal(total),
+		install.WithJobPath(path),
+		install.WithJobErrorMessage(failure),
+		install.WithJobStarted(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)),
 	)
 }
 
-func newUIHandler(t *testing.T, jobs []rom.Job, games ...rom.Game) http.Handler {
+func newUIHandler(t *testing.T, jobs []install.Job, games ...catalog.Game) http.Handler {
 	t.Helper()
 
 	application := service.NewApp(uiListings{games: games}, nil, uiJobs{jobs: jobs})
@@ -163,7 +163,7 @@ func TestStaticStylesheetAndScriptAreServedFromTheBinary(t *testing.T) {
 
 func TestDownloadsPanelIsOnEveryCatalogPageAndReusesTheJobsEndpoint(t *testing.T) {
 	game := uiGame("fixture:one", "One")
-	h := newUIHandler(t, []rom.Job{uiJob("1", "One", rom.JobDone, 10, 10, "snes/One.sfc", "")}, game)
+	h := newUIHandler(t, []install.Job{uiJob("1", "One", install.JobDone, 10, 10, "snes/One.sfc", "")}, game)
 
 	targets := []string{"/", "/platform/snes", "/game/" + base64.RawURLEncoding.EncodeToString([]byte(game.ID()))}
 
@@ -181,11 +181,11 @@ func TestDownloadsPanelIsOnEveryCatalogPageAndReusesTheJobsEndpoint(t *testing.T
 }
 
 func TestDownloadsPanelShowsTheJobsWithTheirProgressAndOutcome(t *testing.T) {
-	jobs := []rom.Job{
-		uiJob("1", "Queued", rom.JobQueued, 0, 100, "", ""),
-		uiJob("2", "Running", rom.JobRunning, 40, 100, "", ""),
-		uiJob("3", "Done", rom.JobDone, 100, 100, "snes/Done.sfc", ""),
-		uiJob("4", "Broken", rom.JobFailed, 0, 100, "", "md5 checksum mismatch"),
+	jobs := []install.Job{
+		uiJob("1", "Queued", install.JobQueued, 0, 100, "", ""),
+		uiJob("2", "Running", install.JobRunning, 40, 100, "", ""),
+		uiJob("3", "Done", install.JobDone, 100, 100, "snes/Done.sfc", ""),
+		uiJob("4", "Broken", install.JobFailed, 0, 100, "", "md5 checksum mismatch"),
 	}
 	body := uiGet(t, newUIHandler(t, jobs, uiGame("fixture:one", "One")), "/platform/snes").Body.String()
 
@@ -203,10 +203,10 @@ func TestDownloadsPanelShowsTheJobsWithTheirProgressAndOutcome(t *testing.T) {
 }
 
 func TestDownloadsPanelListsTheNewestJobFirst(t *testing.T) {
-	jobs := []rom.Job{
-		uiJob("1", "Oldest", rom.JobDone, 1, 1, "snes/Oldest.sfc", ""),
-		uiJob("3", "Newest", rom.JobDone, 1, 1, "snes/Newest.sfc", ""),
-		uiJob("2", "Middle", rom.JobDone, 1, 1, "snes/Middle.sfc", ""),
+	jobs := []install.Job{
+		uiJob("1", "Oldest", install.JobDone, 1, 1, "snes/Oldest.sfc", ""),
+		uiJob("3", "Newest", install.JobDone, 1, 1, "snes/Newest.sfc", ""),
+		uiJob("2", "Middle", install.JobDone, 1, 1, "snes/Middle.sfc", ""),
 	}
 	body := uiGet(t, newUIHandler(t, jobs), "/platform/snes").Body.String()
 
@@ -221,10 +221,10 @@ func TestDownloadsPanelListsTheNewestJobFirst(t *testing.T) {
 }
 
 func TestDownloadsPanelCountsTheActiveJobs(t *testing.T) {
-	jobs := []rom.Job{
-		uiJob("1", "Queued", rom.JobQueued, 0, 100, "", ""),
-		uiJob("2", "Running", rom.JobRunning, 40, 100, "", ""),
-		uiJob("3", "Done", rom.JobDone, 100, 100, "snes/Done.sfc", ""),
+	jobs := []install.Job{
+		uiJob("1", "Queued", install.JobQueued, 0, 100, "", ""),
+		uiJob("2", "Running", install.JobRunning, 40, 100, "", ""),
+		uiJob("3", "Done", install.JobDone, 100, 100, "snes/Done.sfc", ""),
 	}
 	body := uiGet(t, newUIHandler(t, jobs), "/platform/snes").Body.String()
 
@@ -233,7 +233,7 @@ func TestDownloadsPanelCountsTheActiveJobs(t *testing.T) {
 }
 
 func TestPlatformPageOffersTheFilterAndPaginationControls(t *testing.T) {
-	games := []rom.Game{
+	games := []catalog.Game{
 		uiGame("fixture:one", "One"),
 		uiGame("fixture:two", "Two"),
 		uiGame("fixture:three", "Three"),
@@ -368,23 +368,23 @@ func TestCompatibilityBadgeRendersTheCompatibleState(t *testing.T) {
 }
 
 func TestCompatibilityBadgesComeFromTheClassifier(t *testing.T) {
-	clean := rom.NewGame(
-		rom.WithGameID("fixture:clean"),
-		rom.WithGameSource("fixture"),
-		rom.WithGamePlatform("snes"),
-		rom.WithGameTitle("Clean Game (USA)"),
-		rom.WithGameRegion("USA"),
-		rom.WithGameSize(2048),
-		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Clean Game (USA).sfc"), rom.WithFileSize(2048))}),
+	clean := catalog.NewGame(
+		catalog.WithGameID("fixture:clean"),
+		catalog.WithGameSource("fixture"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle("Clean Game (USA)"),
+		catalog.WithGameRegion("USA"),
+		catalog.WithGameSize(2048),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Clean Game (USA).sfc"), catalog.WithFileSize(2048))}),
 	)
-	translated := rom.NewGame(
-		rom.WithGameID("fixture:translated"),
-		rom.WithGameSource("fixture"),
-		rom.WithGamePlatform("snes"),
-		rom.WithGameTitle("Other Game (Europe) [T+Spa1.0_Someone]"),
-		rom.WithGameRegion("USA"),
-		rom.WithGameSize(2048),
-		rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Other Game (Europe) [T+Spa1.0_Someone].sfc"), rom.WithFileSize(2048))}),
+	translated := catalog.NewGame(
+		catalog.WithGameID("fixture:translated"),
+		catalog.WithGameSource("fixture"),
+		catalog.WithGamePlatform("snes"),
+		catalog.WithGameTitle("Other Game (Europe) [T+Spa1.0_Someone]"),
+		catalog.WithGameRegion("USA"),
+		catalog.WithGameSize(2048),
+		catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Other Game (Europe) [T+Spa1.0_Someone].sfc"), catalog.WithFileSize(2048))}),
 	)
 	h := newUIHandler(t, nil, clean, translated)
 

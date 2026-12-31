@@ -15,26 +15,27 @@ import (
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type fixtureSource struct {
-	games      []rom.Game
+	games      []catalog.Game
 	searchOnly bool
 }
 
 func (f fixtureSource) SearchOnly() bool { return f.searchOnly }
 
-func (f fixtureSource) ResolveGame(id string) (rom.Game, bool) {
+func (f fixtureSource) ResolveGame(id string) (catalog.Game, bool) {
 	if !f.searchOnly {
-		return rom.Game{}, false
+		return catalog.Game{}, false
 	}
 	for _, g := range f.games {
 		if g.ID() == id {
 			return g, true
 		}
 	}
-	return rom.Game{}, false
+	return catalog.Game{}, false
 }
 
 func (f fixtureSource) Name() string { return "fixture" }
@@ -50,7 +51,7 @@ func (f fixtureSource) Platforms() []string {
 	return slugs
 }
 
-func (f fixtureSource) Search(_ context.Context, _ rom.Query) ([]rom.Game, error) {
+func (f fixtureSource) Search(_ context.Context, _ catalog.Query) ([]catalog.Game, error) {
 	return f.games, nil
 }
 
@@ -65,20 +66,20 @@ func (f fixtureSource) ResolvePlatform(_ context.Context, id string) (string, bo
 
 type noCache struct{}
 
-func (noCache) Load(string) (rom.Listing, error) { return rom.Listing{}, context.Canceled }
-func (noCache) Store(string, rom.Listing) error  { return nil }
+func (noCache) Load(string) (catalog.Listing, error) { return catalog.Listing{}, context.Canceled }
+func (noCache) Store(string, catalog.Listing) error  { return nil }
 
 type blockingLibrary struct {
 	started chan struct{}
 }
 
-func (b *blockingLibrary) Install(ctx context.Context, _ rom.InstallRequest, _ func(int64, int64)) (rom.InstallResult, error) {
+func (b *blockingLibrary) Install(ctx context.Context, _ install.InstallRequest, _ func(int64, int64)) (install.InstallResult, error) {
 	select {
 	case b.started <- struct{}{}:
 	default:
 	}
 	<-ctx.Done()
-	return rom.InstallResult{}, ctx.Err()
+	return install.InstallResult{}, ctx.Err()
 }
 
 type recordingMetrics struct {
@@ -96,12 +97,12 @@ type downloadFixture struct {
 	library   *blockingLibrary
 }
 
-func newDownloadFixture(t *testing.T, games ...rom.Game) downloadFixture {
+func newDownloadFixture(t *testing.T, games ...catalog.Game) downloadFixture {
 	t.Helper()
 	return newSourceFixture(t, false, games...)
 }
 
-func newSourceFixture(t *testing.T, searchOnly bool, games ...rom.Game) downloadFixture {
+func newSourceFixture(t *testing.T, searchOnly bool, games ...catalog.Game) downloadFixture {
 	t.Helper()
 	library := &blockingLibrary{started: make(chan struct{}, 1)}
 	path := filepath.Join(t.TempDir(), "app.db")
@@ -137,15 +138,15 @@ func awaitInstall(t *testing.T, library *blockingLibrary) {
 }
 
 func TestStartDownloadRejectsInvalidGamesBeforeQueueingAJob(t *testing.T) {
-	snes := rom.NewGame(rom.WithGameID("ok"), rom.WithGamePlatform("snes"), rom.WithGameTitle("OK"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("OK.sfc"), rom.WithFileURL("http://unused.invalid/ok"))}))
-	noFile := rom.NewGame(rom.WithGameID("nofile"), rom.WithGamePlatform("snes"), rom.WithGameTitle("No file"))
+	snes := catalog.NewGame(catalog.WithGameID("ok"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("OK"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("OK.sfc"), catalog.WithFileURL("http://unused.invalid/ok"))}))
+	noFile := catalog.NewGame(catalog.WithGameID("nofile"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("No file"))
 	tests := []struct {
 		name    string
 		gameID  string
 		wantErr error
 	}{
-		{name: "unknown game", gameID: "missing", wantErr: rom.ErrGameNotFound},
-		{name: "game without a file", gameID: "nofile", wantErr: rom.ErrNoDownloadFile},
+		{name: "unknown game", gameID: "missing", wantErr: catalog.ErrGameNotFound},
+		{name: "game without a file", gameID: "nofile", wantErr: catalog.ErrNoDownloadFile},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -164,7 +165,7 @@ func TestStartDownloadRejectsInvalidGamesBeforeQueueingAJob(t *testing.T) {
 }
 
 func TestStartDownloadRejectsGamesOnUnknownPlatforms(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("odd"), rom.WithGamePlatform("nope"), rom.WithGameTitle("Nope Game"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("Nope.bin"), rom.WithFileURL("http://unused.invalid/nope"))}))
+	game := catalog.NewGame(catalog.WithGameID("odd"), catalog.WithGamePlatform("nope"), catalog.WithGameTitle("Nope Game"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("Nope.bin"), catalog.WithFileURL("http://unused.invalid/nope"))}))
 	fx := newDownloadFixture(t, game)
 	_, err := fx.listings.SearchSources(context.Background(), "nope", "")
 	require.NoError(t, err)
@@ -173,14 +174,14 @@ func TestStartDownloadRejectsGamesOnUnknownPlatforms(t *testing.T) {
 		GameID: "odd",
 	})
 
-	require.ErrorIs(t, err, rom.ErrUnknownPlatform)
+	require.ErrorIs(t, err, catalog.ErrUnknownPlatform)
 	jobs, listErr := fx.jobs.List(context.Background())
 	require.NoError(t, listErr)
 	assert.Empty(t, jobs)
 }
 
 func TestStartDownloadQueuesAValidGame(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileSize(7), rom.WithFileURL("http://unused.invalid/g"))}))
+	game := catalog.NewGame(catalog.WithGameID("g"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("G.sfc"), catalog.WithFileSize(7), catalog.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 
 	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
@@ -200,7 +201,7 @@ func TestStartDownloadQueuesAValidGame(t *testing.T) {
 }
 
 func TestStartDownloadPersistsTheQueuedJobInTheStore(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileSize(7), rom.WithFileURL("http://unused.invalid/g"))}))
+	game := catalog.NewGame(catalog.WithGameID("g"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("G.sfc"), catalog.WithFileSize(7), catalog.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 
 	err := NewStartDownloadHandler(fx.listings, fx.downloads, metric.NoOp{}).Handle(context.Background(), StartDownload{
@@ -218,7 +219,7 @@ func TestStartDownloadPersistsTheQueuedJobInTheStore(t *testing.T) {
 }
 
 func TestStartDownloadRejectsNewDownloadsAfterShutdownWithoutQueueingAJob(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileURL("http://unused.invalid/g"))}))
+	game := catalog.NewGame(catalog.WithGameID("g"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("G.sfc"), catalog.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 	require.NoError(t, fx.downloads.Shutdown(context.Background()))
 
@@ -226,7 +227,7 @@ func TestStartDownloadRejectsNewDownloadsAfterShutdownWithoutQueueingAJob(t *tes
 		GameID: "g",
 	})
 
-	require.ErrorIs(t, err, rom.ErrShuttingDown)
+	require.ErrorIs(t, err, catalog.ErrShuttingDown)
 	jobs, listErr := fx.jobs.List(context.Background())
 	require.NoError(t, listErr)
 	assert.Empty(t, jobs)
@@ -236,28 +237,28 @@ type failingListings struct {
 	err error
 }
 
-func (f failingListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
+func (f failingListings) PlatformCounts(context.Context) ([]catalog.PlatformCount, error) {
 	return nil, f.err
 }
 
-func (f failingListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {
-	return rom.GamePage{}, f.err
+func (f failingListings) ObtainPlatformListing(context.Context, string) (catalog.GamePage, error) {
+	return catalog.GamePage{}, f.err
 }
 
-func (f failingListings) SearchSources(context.Context, string, string) (rom.GamePage, error) {
-	return rom.GamePage{}, f.err
+func (f failingListings) SearchSources(context.Context, string, string) (catalog.GamePage, error) {
+	return catalog.GamePage{}, f.err
 }
 
-func (f failingListings) Game(context.Context, string) (rom.Game, bool, error) {
-	return rom.Game{}, false, f.err
+func (f failingListings) Game(context.Context, string) (catalog.Game, bool, error) {
+	return catalog.Game{}, false, f.err
 }
 
 type failingDownloads struct {
 	err error
 }
 
-func (f failingDownloads) Start(context.Context, rom.InstallRequest) (rom.Job, error) {
-	return rom.Job{}, f.err
+func (f failingDownloads) Start(context.Context, install.InstallRequest) (install.Job, error) {
+	return install.Job{}, f.err
 }
 
 func TestStartDownloadReportsListingFailuresInsteadOfGameNotFound(t *testing.T) {
@@ -267,17 +268,17 @@ func TestStartDownloadReportsListingFailuresInsteadOfGameNotFound(t *testing.T) 
 	err := handler.Handle(context.Background(), StartDownload{GameID: "g"})
 
 	require.ErrorIs(t, err, cause)
-	assert.NotErrorIs(t, err, rom.ErrGameNotFound)
+	assert.NotErrorIs(t, err, catalog.ErrGameNotFound)
 }
 
 func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
-	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("G"), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName("G.sfc"), rom.WithFileURL("http://unused.invalid/g"))}))
+	game := catalog.NewGame(catalog.WithGameID("g"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("G"), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName("G.sfc"), catalog.WithFileURL("http://unused.invalid/g"))}))
 	fx := newDownloadFixture(t, game)
 	metrics := &recordingMetrics{}
 	handler := NewStartDownloadHandler(fx.listings, fx.downloads, metrics)
 
 	err := handler.Handle(context.Background(), StartDownload{GameID: "missing"})
-	require.ErrorIs(t, err, rom.ErrGameNotFound)
+	require.ErrorIs(t, err, catalog.ErrGameNotFound)
 	err = handler.Handle(context.Background(), StartDownload{GameID: "g"})
 	require.NoError(t, err)
 
@@ -286,8 +287,8 @@ func TestStartDownloadReportsDecoratorMetrics(t *testing.T) {
 	awaitInstall(t, fx.library)
 }
 
-func discGame(id, title string) rom.Game {
-	return rom.NewGame(rom.WithGameID(id), rom.WithGameSource("fixture"), rom.WithGamePlatform("psx"), rom.WithGameTitle(title), rom.WithGameFiles([]rom.File{rom.NewFile(rom.WithFileName(title+".7z"), rom.WithFileURL("http://unused.invalid/"+id), rom.WithFileArchive(true))}))
+func discGame(id, title string) catalog.Game {
+	return catalog.NewGame(catalog.WithGameID(id), catalog.WithGameSource("fixture"), catalog.WithGamePlatform("psx"), catalog.WithGameTitle(title), catalog.WithGameFiles([]catalog.File{catalog.NewFile(catalog.WithFileName(title+".7z"), catalog.WithFileURL("http://unused.invalid/"+id), catalog.WithFileArchive(true))}))
 }
 
 func TestStartDownloadOfOneDiscAlsoQueuesTheOtherDiscsOfTheSameRelease(t *testing.T) {

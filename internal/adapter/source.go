@@ -3,13 +3,13 @@ package adapter
 import (
 	"context"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type RomSource interface {
 	Name() string
 	Platforms() []string
-	Search(ctx context.Context, q rom.Query) ([]rom.Game, error)
+	Search(ctx context.Context, q catalog.Query) ([]catalog.Game, error)
 }
 
 // RomSearchOnlySource is a source that cannot list a platform: it answers text
@@ -29,7 +29,7 @@ type RomPlatformLister interface {
 // RomGameResolver is a source that can rebuild a game from its ID alone, so a
 // game found by a search stays reachable after a restart.
 type RomGameResolver interface {
-	ResolveGame(id string) (rom.Game, bool)
+	ResolveGame(id string) (catalog.Game, bool)
 }
 
 type RomPlatformResolver interface {

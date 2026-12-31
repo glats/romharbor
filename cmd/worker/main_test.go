@@ -16,7 +16,8 @@ import (
 	"app.ddd/internal/adapter/config"
 	"app.ddd/internal/adapter/romdownloads"
 	"app.ddd/internal/adapter/sqlite"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestMain(m *testing.M) {
@@ -37,11 +38,11 @@ func romServer(t *testing.T) *httptest.Server {
 	return server
 }
 
-func installRequest(url string) rom.InstallRequest {
-	file := rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileSize(int64(len(romBytes))), rom.WithFileURL(url))
-	game := rom.NewGame(rom.WithGameID("g"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Game"), rom.WithGameFiles([]rom.File{file}))
-	platform, _ := rom.PlatformBySlug("snes")
-	return rom.NewInstallRequest(game, file, platform)
+func installRequest(url string) install.InstallRequest {
+	file := catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileSize(int64(len(romBytes))), catalog.WithFileURL(url))
+	game := catalog.NewGame(catalog.WithGameID("g"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Game"), catalog.WithGameFiles([]catalog.File{file}))
+	platform, _ := catalog.PlatformBySlug("snes")
+	return install.NewInstallRequest(game, file, platform)
 }
 
 func workerConfig(t *testing.T) config.Config {
@@ -81,14 +82,14 @@ func startWorker(t *testing.T, cfg config.Config) func() error {
 	return stop
 }
 
-func waitForJob(t *testing.T, store *sqlite.JobStore, id string) rom.Job {
+func waitForJob(t *testing.T, store *sqlite.JobStore, id string) install.Job {
 	t.Helper()
 
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		job, found, err := store.Get(context.Background(), id)
 		require.NoError(t, err)
-		if found && job.Status() == rom.JobDone {
+		if found && job.Status() == install.JobDone {
 			return job
 		}
 		if time.Now().After(deadline) {
@@ -153,7 +154,7 @@ func TestTheWebAndTheWorkerShareTheDatabase(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = worker.Close() }()
 	done := waitForJob(t, sqlite.NewJobStore(worker), queued.ID())
-	assert.Equal(t, rom.JobDone, done.Status())
+	assert.Equal(t, install.JobDone, done.Status())
 	assert.Equal(t, "snes/Game.sfc", done.Path())
 
 	require.NoError(t, stop())

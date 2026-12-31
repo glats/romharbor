@@ -13,14 +13,14 @@ import (
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/romlistings"
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestSearchGamesFiltersTheListingByTextIgnoringCase(t *testing.T) {
 	handler := NewSearchGamesHandler(newListings(
-		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Super Mario World")),
-		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
-		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Kart")),
+		catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Super Mario World")),
+		catalog.NewGame(catalog.WithGameID("2"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Zelda")),
+		catalog.NewGame(catalog.WithGameID("3"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario Kart")),
 	), metric.NoOp{})
 
 	matches, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "MARIO", Limit: 10})
@@ -33,10 +33,10 @@ func TestSearchGamesFiltersTheListingByTextIgnoringCase(t *testing.T) {
 }
 
 func TestSearchGamesListsAGameOnceWhenTheListingAndTheSearchBothReturnIt(t *testing.T) {
-	listed := fixtureSource{games: []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Listed"))}}
-	found := searchOnlySource{fixtureSource{games: []rom.Game{
-		rom.NewGame(rom.WithGameID("same"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Found")),
-		rom.NewGame(rom.WithGameID("other"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario Other")),
+	listed := fixtureSource{games: []catalog.Game{catalog.NewGame(catalog.WithGameID("same"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario Listed"))}}
+	found := searchOnlySource{fixtureSource{games: []catalog.Game{
+		catalog.NewGame(catalog.WithGameID("same"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario Found")),
+		catalog.NewGame(catalog.WithGameID("other"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario Other")),
 	}}}
 	listings := romlistings.NewListings([]adapter.RomSource{listed, found}, noCache{}, time.Hour)
 
@@ -52,9 +52,9 @@ func TestSearchGamesListsAGameOnceWhenTheListingAndTheSearchBothReturnIt(t *test
 
 func TestSearchGamesPagesTheMatches(t *testing.T) {
 	handler := NewSearchGamesHandler(newListings(
-		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario A")),
-		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario B")),
-		rom.NewGame(rom.WithGameID("3"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
+		catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario A")),
+		catalog.NewGame(catalog.WithGameID("2"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario B")),
+		catalog.NewGame(catalog.WithGameID("3"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Zelda")),
 	), metric.NoOp{})
 
 	page, err := handler.Handle(context.Background(), SearchGames{Platform: "snes", Text: "mario", Offset: 1, Limit: 1})
@@ -67,36 +67,36 @@ func TestSearchGamesPagesTheMatches(t *testing.T) {
 func TestSearchGamesRejectsUnknownPlatforms(t *testing.T) {
 	_, err := NewSearchGamesHandler(newListings(), metric.NoOp{}).Handle(context.Background(), SearchGames{Platform: "../neighbor", Text: "mario"})
 
-	assert.ErrorIs(t, err, rom.ErrUnknownPlatform)
+	assert.ErrorIs(t, err, catalog.ErrUnknownPlatform)
 }
 
 type scriptedListings struct {
-	listing    rom.GamePage
+	listing    catalog.GamePage
 	listingErr error
-	found      rom.GamePage
+	found      catalog.GamePage
 	foundErr   error
 }
 
-func (s scriptedListings) PlatformCounts(context.Context) ([]rom.PlatformCount, error) {
+func (s scriptedListings) PlatformCounts(context.Context) ([]catalog.PlatformCount, error) {
 	return nil, nil
 }
 
-func (s scriptedListings) ObtainPlatformListing(context.Context, string) (rom.GamePage, error) {
+func (s scriptedListings) ObtainPlatformListing(context.Context, string) (catalog.GamePage, error) {
 	return s.listing, s.listingErr
 }
 
-func (s scriptedListings) SearchSources(context.Context, string, string) (rom.GamePage, error) {
+func (s scriptedListings) SearchSources(context.Context, string, string) (catalog.GamePage, error) {
 	return s.found, s.foundErr
 }
 
-func (s scriptedListings) Game(context.Context, string) (rom.Game, bool, error) {
-	return rom.Game{}, false, nil
+func (s scriptedListings) Game(context.Context, string) (catalog.Game, bool, error) {
+	return catalog.Game{}, false, nil
 }
 
 func TestSearchGamesKeepsTheListingWhenTheSearchFailsAndReportsFailedSources(t *testing.T) {
 	listings := scriptedListings{
-		listing:  rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("1"), rom.WithGameTitle("Mario"))}, []string{"a"}),
-		found:    rom.NewGamePage(nil, []string{"b"}),
+		listing:  catalog.NewGamePage([]catalog.Game{catalog.NewGame(catalog.WithGameID("1"), catalog.WithGameTitle("Mario"))}, []string{"a"}),
+		found:    catalog.NewGamePage(nil, []string{"b"}),
 		foundErr: errors.New("search down"),
 	}
 
@@ -110,7 +110,7 @@ func TestSearchGamesKeepsTheListingWhenTheSearchFailsAndReportsFailedSources(t *
 func TestSearchGamesKeepsTheFoundGamesWhenTheListingFails(t *testing.T) {
 	listings := scriptedListings{
 		listingErr: errors.New("listing down"),
-		found:      rom.NewGamePage([]rom.Game{rom.NewGame(rom.WithGameID("9"), rom.WithGameTitle("Mario Found"))}, nil),
+		found:      catalog.NewGamePage([]catalog.Game{catalog.NewGame(catalog.WithGameID("9"), catalog.WithGameTitle("Mario Found"))}, nil),
 	}
 
 	page, err := NewSearchGamesHandler(listings, metric.NoOp{}).Handle(context.Background(), SearchGames{Text: "mario", Limit: 10})

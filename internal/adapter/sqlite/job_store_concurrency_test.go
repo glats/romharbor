@@ -10,9 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
@@ -41,7 +40,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		other.Add(1)
 		t.Logf("unexpected error: %v", err)
 	}
-	held := rom.NewJobLease("1", time.Now())
+	held := install.NewJobLease("1", time.Now())
 	deadline := time.Now().Add(1500 * time.Millisecond)
 	var wg sync.WaitGroup
 	run := func(workers int, work func(i int)) {
@@ -58,7 +57,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		claim, ok, err := store.Claim(ctx, time.Minute)
 		check(err)
 		if ok {
-			check(store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/x", 1, false, false)))
+			check(store.Complete(ctx, claim.Lease(), install.NewInstallResult("/x", 1, false, false)))
 		}
 	})
 	run(2, func(i int) { _, err := store.Enqueue(ctx, installRequest(fmt.Sprintf("n%d", i))); check(err) })

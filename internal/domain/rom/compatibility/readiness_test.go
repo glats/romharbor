@@ -1,4 +1,4 @@
-package rom
+package compatibility
 
 import "testing"
 

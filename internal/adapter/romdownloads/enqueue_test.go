@@ -5,10 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/catalog"
+
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestTheEnqueuerQueuesTheJobWithoutRunningIt(t *testing.T) {
@@ -19,7 +20,7 @@ func TestTheEnqueuerQueuesTheJobWithoutRunningIt(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "1", job.ID())
-	assert.Equal(t, rom.JobQueued, job.Status())
+	assert.Equal(t, install.JobQueued, job.Status())
 	assert.Equal(t, "Title a", job.Title())
 	assert.Equal(t, int64(100), job.Total())
 
@@ -27,7 +28,7 @@ func TestTheEnqueuerQueuesTheJobWithoutRunningIt(t *testing.T) {
 	queued, found, err := store.Get(context.Background(), job.ID())
 	require.NoError(t, err)
 	require.True(t, found)
-	assert.Equal(t, rom.JobQueued, queued.Status(), "the web server does not run the download")
+	assert.Equal(t, install.JobQueued, queued.Status(), "the web server does not run the download")
 	assert.Zero(t, queued.Downloaded())
 }
 
@@ -38,7 +39,7 @@ func TestTheEnqueuerRefusesToQueueAfterItsShutdown(t *testing.T) {
 
 	job, err := enqueuer.Start(context.Background(), gameRequest("a"))
 
-	require.ErrorIs(t, err, rom.ErrShuttingDown)
+	require.ErrorIs(t, err, catalog.ErrShuttingDown)
 	assert.Empty(t, job)
 	jobs, err := store.List(context.Background())
 	require.NoError(t, err)

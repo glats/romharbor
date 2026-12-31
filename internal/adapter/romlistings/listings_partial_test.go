@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestPartialListingIsNotCached(t *testing.T) {
@@ -15,7 +15,7 @@ func TestPartialListingIsNotCached(t *testing.T) {
 	cache := &listingCache{}
 	listings := NewListings([]adapter.RomSource{
 		scriptedSource{name: "broken", err: errors.New("upstream unavailable")},
-		scriptedSource{name: "healthy", games: []rom.Game{rom.NewGame(rom.WithGameID("g"), rom.WithGameTitle("G"))}},
+		scriptedSource{name: "healthy", games: []catalog.Game{catalog.NewGame(catalog.WithGameID("g"), catalog.WithGameTitle("G"))}},
 	}, cache, time.Hour)
 
 	page, err := listings.ObtainPlatformListing(context.Background(), "snes")

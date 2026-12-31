@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type verifierSource struct {
@@ -21,20 +21,22 @@ type verifierSource struct {
 
 func (s *verifierSource) Name() string        { return s.name }
 func (s *verifierSource) Platforms() []string { return nil }
-func (s *verifierSource) Search(ctx context.Context, _ rom.Query) ([]rom.Game, error) {
+func (s *verifierSource) Search(ctx context.Context, _ catalog.Query) ([]catalog.Game, error) {
 	s.calls.Add(1)
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(s.delay):
 	}
-	return []rom.Game{rom.NewGame(rom.WithGameID("same"), rom.WithGameTitle(s.name))}, s.err
+	return []catalog.Game{catalog.NewGame(catalog.WithGameID("same"), catalog.WithGameTitle(s.name))}, s.err
 }
 
 type verifierCache struct{ stores int }
 
-func (c *verifierCache) Load(string) (rom.Listing, error) { return rom.Listing{}, fs.ErrNotExist }
-func (c *verifierCache) Store(string, rom.Listing) error  { c.stores++; return nil }
+func (c *verifierCache) Load(string) (catalog.Listing, error) {
+	return catalog.Listing{}, fs.ErrNotExist
+}
+func (c *verifierCache) Store(string, catalog.Listing) error { c.stores++; return nil }
 func TestVerifierPartialPriority(t *testing.T) {
 	a := &verifierSource{name: "first", delay: 10 * time.Millisecond}
 	b := &verifierSource{name: "second"}

@@ -8,19 +8,19 @@ import (
 	"strings"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 	"app.ddd/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 type coverStub struct {
-	cover rom.Cover
+	cover catalog.Cover
 	err   error
 	asked [][2]string
 }
 
-func (c *coverStub) Cover(_ context.Context, platform, title string) (rom.Cover, error) {
+func (c *coverStub) Cover(_ context.Context, platform, title string) (catalog.Cover, error) {
 	c.asked = append(c.asked, [2]string{platform, title})
 	return c.cover, c.err
 }
@@ -30,15 +30,15 @@ func newCoverHandler(covers *coverStub) http.Handler {
 	if covers != nil {
 		options = append(options, service.WithCovers(covers))
 	}
-	return NewHandler(service.NewApp(uiListings{games: []rom.Game{coverGame()}}, nil, uiJobs{}, options...))
+	return NewHandler(service.NewApp(uiListings{games: []catalog.Game{coverGame()}}, nil, uiJobs{}, options...))
 }
 
-func coverGame() rom.Game {
+func coverGame() catalog.Game {
 	return uiGame("fixture:cover", "Mario & Luigi (USA)").WithCover("https://raw.githubusercontent.com/libretro-thumbnails/x/master/Named_Boxarts/Mario.png")
 }
 
 func TestCoverIsServedWithALongCacheLifetime(t *testing.T) {
-	covers := &coverStub{cover: rom.NewCover([]byte("png-bytes"), "image/png")}
+	covers := &coverStub{cover: catalog.NewCover([]byte("png-bytes"), "image/png")}
 
 	rec := uiGet(t, newCoverHandler(covers), "/cover?platform=snes&title=Mario+%26+Luigi+%28USA%29")
 
@@ -51,7 +51,7 @@ func TestCoverIsServedWithALongCacheLifetime(t *testing.T) {
 }
 
 func TestAMissingCoverAnswersNotFoundAndMayBeCachedBriefly(t *testing.T) {
-	for _, failure := range []error{rom.ErrCoverNotFound, rom.ErrUnknownPlatform} {
+	for _, failure := range []error{catalog.ErrCoverNotFound, catalog.ErrUnknownPlatform} {
 		rec := uiGet(t, newCoverHandler(&coverStub{err: failure}), "/cover?platform=snes&title=Nope")
 
 		assert.Equal(t, http.StatusNotFound, rec.Code)

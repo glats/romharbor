@@ -11,38 +11,40 @@ import (
 	"sort"
 	"strings"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/compatibility"
+	"app.ddd/internal/domain/rom/install"
 )
 
 const undeclaredDiscCount = "The source did not declare how many discs this release has."
 
-func installedPlayStationJob(job rom.Job) bool {
-	return job.Status() == rom.JobDone && job.IsPlayStation() && containedReference(job.Path()) && fs.ValidPath(job.Path())
+func installedPlayStationJob(job install.Job) bool {
+	return job.Status() == install.JobDone && job.IsPlayStation() && containedReference(job.Path()) && fs.ValidPath(job.Path())
 }
 
-func (l *Library) InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness {
+func (l *Library) InspectGame(ctx context.Context, job install.Job) compatibility.GameReadiness {
 	if !installedPlayStationJob(job) {
-		return rom.NewGameReadiness(
-			rom.WithReadinessStatus(rom.ReadinessUnknown),
-			rom.WithReadinessReason("Installed PlayStation game not available for inspection."),
+		return compatibility.NewGameReadiness(
+			compatibility.WithReadinessStatus(compatibility.ReadinessUnknown),
+			compatibility.WithReadinessReason("Installed PlayStation game not available for inspection."),
 		)
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return rom.NewGameReadiness(
-			rom.WithReadinessStatus(rom.ReadinessUnknown),
-			rom.WithReadinessReason("The library cannot be read."),
+		return compatibility.NewGameReadiness(
+			compatibility.WithReadinessStatus(compatibility.ReadinessUnknown),
+			compatibility.WithReadinessReason("The library cannot be read."),
 		)
 	}
 	defer func() { _ = root.Close() }()
 	return inspectInstalledGame(ctx, root, job, nil)
 }
 
-func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, indexes map[string][sha256.Size]byte) rom.GameReadiness {
-	status := rom.ReadinessComplete
+func inspectInstalledGame(ctx context.Context, root *os.Root, job install.Job, indexes map[string][sha256.Size]byte) compatibility.GameReadiness {
+	status := compatibility.ReadinessComplete
 	entryPoint := job.Path()
 	artifact := path.Base(job.Path())
-	group, disc, numbered := rom.DiscOf(strings.TrimSuffix(artifact, path.Ext(artifact)))
+	group, disc, numbered := catalog.DiscOf(strings.TrimSuffix(artifact, path.Ext(artifact)))
 	if numbered {
 		playlist := path.Join(path.Dir(job.Path()), group+".m3u")
 		if _, err := root.Stat(playlist); !errors.Is(err, fs.ErrNotExist) {
@@ -52,9 +54,9 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 	if info, err := root.Stat(entryPoint); err == nil && info.IsDir() {
 		entry, err := discDirectoryEntry(root, entryPoint)
 		if err != nil || entry == "" {
-			return rom.NewGameReadiness(
-				rom.WithReadinessStatus(rom.ReadinessUnknown),
-				rom.WithReadinessReason("No disc entry point could be identified."),
+			return compatibility.NewGameReadiness(
+				compatibility.WithReadinessStatus(compatibility.ReadinessUnknown),
+				compatibility.WithReadinessReason("No disc entry point could be identified."),
 			)
 		}
 		entryPoint = entry
@@ -66,7 +68,7 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 	}
 	walk.inspect(entryPoint, 0)
 	playlist := strings.EqualFold(path.Ext(entryPoint), ".m3u")
-	_, sourceDisc, sourceNumbered := rom.DiscOf(job.Title())
+	_, sourceDisc, sourceNumbered := catalog.DiscOf(job.Title())
 	if !playlist && len(walk.files) > 0 {
 		if numbered {
 			walk.discs[disc] = true
@@ -75,7 +77,7 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 		}
 	}
 	if playlist || numbered || sourceNumbered {
-		total := rom.DeclaredDiscCount(job.Title())
+		total := catalog.DeclaredDiscCount(job.Title())
 		switch {
 		case total == 0 && walk.reason == "":
 			walk.reason = undeclaredDiscCount
@@ -92,17 +94,17 @@ func inspectInstalledGame(ctx context.Context, root *os.Root, job rom.Job, index
 	sort.Strings(walk.missingFiles)
 	switch {
 	case len(walk.missingFiles) > 0 || len(walk.missingDiscs) > 0:
-		status = rom.ReadinessIncomplete
+		status = compatibility.ReadinessIncomplete
 	case walk.reason != "":
-		status = rom.ReadinessUnknown
+		status = compatibility.ReadinessUnknown
 	}
-	return rom.NewGameReadiness(
-		rom.WithReadinessStatus(status),
-		rom.WithReadinessEntryPoint(entryPoint),
-		rom.WithReadinessFiles(walk.files),
-		rom.WithReadinessMissingFiles(walk.missingFiles),
-		rom.WithReadinessMissingDiscs(walk.missingDiscs),
-		rom.WithReadinessReason(walk.reason),
+	return compatibility.NewGameReadiness(
+		compatibility.WithReadinessStatus(status),
+		compatibility.WithReadinessEntryPoint(entryPoint),
+		compatibility.WithReadinessFiles(walk.files),
+		compatibility.WithReadinessMissingFiles(walk.missingFiles),
+		compatibility.WithReadinessMissingDiscs(walk.missingDiscs),
+		compatibility.WithReadinessReason(walk.reason),
 	)
 }
 
@@ -219,7 +221,7 @@ func (w *bundleInspection) inspect(name string, depth int) {
 			continue
 		}
 		if strings.EqualFold(path.Ext(name), ".m3u") && depth == 0 {
-			if _, number, ok := rom.DiscOf(ref); ok {
+			if _, number, ok := catalog.DiscOf(ref); ok {
 				w.discs[number] = true
 			} else {
 				w.unnumberedEntry = true

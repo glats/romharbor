@@ -1,6 +1,9 @@
-package rom
+package catalog
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestLibraryFoldersAreTheSystemNamesKnulliScans(t *testing.T) {
 	want := map[string]string{
@@ -32,6 +35,32 @@ func TestDiscPlatformsAcceptAPlaylistThatKnulliLists(t *testing.T) {
 		}
 		if !AcceptsExtension(platform.extensions, ".m3u") {
 			t.Errorf("%s does not accept .m3u", slug)
+		}
+	}
+}
+
+func TestAcceptsExtensionComparesTheExtensionExactly(t *testing.T) {
+	if !AcceptsExtension([]string{".sfc", ".smc"}, ".SFC") {
+		t.Error("AcceptsExtension() = false, want the case of the extension ignored")
+	}
+	if AcceptsExtension([]string{".gba"}, ".g") {
+		t.Error("AcceptsExtension() = true, want a partial extension refused")
+	}
+	if AcceptsExtension(nil, "") {
+		t.Error("AcceptsExtension() = true, want an empty extension refused")
+	}
+}
+
+func TestPlatformDestinationRefusesAFolderOutsideTheLibrary(t *testing.T) {
+	for _, dir := range []string{".", "..", "../escape", "a/b", "/etc"} {
+		platform := Platform{slug: "snes", dir: dir}
+		got, err := platform.Destination()
+		if err == nil {
+			t.Errorf("Destination() = %q, want the folder %q refused", got, dir)
+			continue
+		}
+		if !errors.Is(err, ErrOutsideLibrary) {
+			t.Errorf("Destination() error = %v, want ErrOutsideLibrary", err)
 		}
 	}
 }

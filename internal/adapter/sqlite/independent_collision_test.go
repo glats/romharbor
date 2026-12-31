@@ -6,10 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"app.ddd/internal/domain/rom/install"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"app.ddd/internal/domain/rom"
 )
 
 func TestHeartbeatInvalidatesPreviousTokenWithinMillisecond(t *testing.T) {
@@ -25,7 +24,7 @@ func TestHeartbeatInvalidatesPreviousTokenWithinMillisecond(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, renewed.Until().After(claim.Lease().Until()), "the renewal issues a new token")
 
-	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
+	err = store.Complete(ctx, claim.Lease(), install.InstallResult{})
 	assert.ErrorIs(t, err, ErrLeaseLost, "the previous token completed the job")
 }
 
@@ -44,7 +43,7 @@ func TestReleasedHolderCannotFinishReplacementClaim(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, replacement.Lease().Until().After(claim.Lease().Until()), "the replacement issues a new token")
 
-	err = store.Complete(ctx, claim.Lease(), rom.InstallResult{})
+	err = store.Complete(ctx, claim.Lease(), install.InstallResult{})
 	assert.ErrorIs(t, err, ErrLeaseLost, "the released holder completed the replacement job")
 }
 
@@ -73,37 +72,37 @@ func TestARowWrittenByTheBaseStaysRecoverableAndClaimable(t *testing.T) {
 	require.Equal(t, first.Job().ID(), second.Job().ID())
 	assert.True(t, second.Lease().Until().After(first.Lease().Until()), "the recovered row keeps its lease sequence")
 
-	err = store.Complete(ctx, first.Lease(), rom.InstallResult{})
+	err = store.Complete(ctx, first.Lease(), install.InstallResult{})
 	assert.ErrorIs(t, err, ErrLeaseLost, "the previous holder completed the recovered job")
 }
 
 func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 	writes := []struct {
 		name  string
-		write func(ctx context.Context, store *JobStore, lease rom.JobLease) error
+		write func(ctx context.Context, store *JobStore, lease install.JobLease) error
 	}{
-		{"heartbeat", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
+		{"heartbeat", func(ctx context.Context, store *JobStore, lease install.JobLease) error {
 			_, err := store.Heartbeat(ctx, lease, 1, 10, time.Minute)
 			return err
 		}},
-		{"complete", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
-			return store.Complete(ctx, lease, rom.InstallResult{})
+		{"complete", func(ctx context.Context, store *JobStore, lease install.JobLease) error {
+			return store.Complete(ctx, lease, install.InstallResult{})
 		}},
-		{"retry", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
+		{"retry", func(ctx context.Context, store *JobStore, lease install.JobLease) error {
 			return store.Retry(ctx, lease, errors.New("late"), time.Now())
 		}},
-		{"fail", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
+		{"fail", func(ctx context.Context, store *JobStore, lease install.JobLease) error {
 			return store.Fail(ctx, lease, errors.New("late"))
 		}},
-		{"release", func(ctx context.Context, store *JobStore, lease rom.JobLease) error {
+		{"release", func(ctx context.Context, store *JobStore, lease install.JobLease) error {
 			return store.Release(ctx, lease)
 		}},
 	}
 	scenarios := []struct {
 		name  string
-		issue func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease
+		issue func(ctx context.Context, t *testing.T, store *JobStore) install.JobLease
 	}{
-		{"after a heartbeat", func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease {
+		{"after a heartbeat", func(ctx context.Context, t *testing.T, store *JobStore) install.JobLease {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)
@@ -112,7 +111,7 @@ func TestThePreviousTokenCannotWriteAfterANewTokenIsIssued(t *testing.T) {
 			require.True(t, renewed.Until().After(claim.Lease().Until()))
 			return claim.Lease()
 		}},
-		{"after a release and a new claim", func(ctx context.Context, t *testing.T, store *JobStore) rom.JobLease {
+		{"after a release and a new claim", func(ctx context.Context, t *testing.T, store *JobStore) install.JobLease {
 			claim, ok, err := store.Claim(ctx, time.Minute)
 			require.NoError(t, err)
 			require.True(t, ok)

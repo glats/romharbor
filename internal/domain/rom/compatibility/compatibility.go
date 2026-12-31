@@ -1,4 +1,4 @@
-package rom
+package compatibility
 
 import (
 	"path"
@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type Compatibility struct {
@@ -58,12 +60,12 @@ var heavyN64Titles = []string{
 // prototype, a demo, a sample and an unlicensed release do not run. A PAL
 // release runs and is labeled. A tag the rules do not know never makes a
 // game incompatible. The decision does not depend on the case of the title.
-func KnulliCompatibility(g Game, p Platform) Compatibility {
+func KnulliCompatibility(g catalog.Game, p catalog.Platform) Compatibility {
 	facts := factsOfGame(g)
 	return compatibilityOf(facts, g, p)
 }
 
-func compatibilityOf(facts variantFacts, g Game, p Platform) Compatibility {
+func compatibilityOf(facts variantFacts, g catalog.Game, p catalog.Platform) Compatibility {
 	var labels []string
 	compatible := true
 	note := func(label string) {
@@ -135,10 +137,10 @@ type variantFacts struct {
 	hasDisc     bool
 }
 
-func factsOfGame(g Game) variantFacts {
-	facts := factsOf(g.title)
-	for _, file := range g.files {
-		facts.merge(factsOf(CleanTitle(file.name)))
+func factsOfGame(g catalog.Game) variantFacts {
+	facts := factsOf(g.Title())
+	for _, file := range g.Files() {
+		facts.merge(factsOf(catalog.CleanTitle(file.Name())))
 	}
 	return facts
 }
@@ -152,7 +154,7 @@ func factsOf(text string) variantFacts {
 		facts.readBracket(strings.TrimSpace(match[1]))
 	}
 	if facts.region == "" {
-		facts.region = RegionOf(text)
+		facts.region = catalog.RegionOf(text)
 	}
 	return facts
 }
@@ -241,19 +243,19 @@ func (f *variantFacts) merge(other variantFacts) {
 	}
 }
 
-func formatOf(g Game, p Platform) (bool, string) {
-	if len(p.extensions) == 0 {
+func formatOf(g catalog.Game, p catalog.Platform) (bool, string) {
+	if len(p.Extensions()) == 0 {
 		return true, ""
 	}
 	main, ok := g.Main()
-	if !ok || IsArchive(main.name) {
+	if !ok || catalog.IsArchive(main.Name()) {
 		return true, ""
 	}
-	if !p.Accepts(main.name) {
+	if !p.Accepts(main.Name()) {
 		return false, LabelFormat
 	}
-	if p.slug == "n64" {
-		switch strings.ToLower(path.Ext(main.name)) {
+	if p.Slug() == "n64" {
+		switch strings.ToLower(path.Ext(main.Name())) {
 		case ".n64", ".v64":
 			return true, LabelZ64
 		}
@@ -265,15 +267,15 @@ func isPAL(region string) bool {
 	return region == "europe" || region == "australia"
 }
 
-func isHeavyGame(g Game, p Platform) bool {
-	if p.slug != "" && p.slug != "n64" {
+func isHeavyGame(g catalog.Game, p catalog.Platform) bool {
+	if p.Slug() != "" && p.Slug() != "n64" {
 		return false
 	}
-	if isHeavyTitle(baseTitle(g.title)) {
+	if isHeavyTitle(baseTitle(g.Title())) {
 		return true
 	}
-	for _, file := range g.files {
-		if isHeavyTitle(baseTitle(CleanTitle(file.name))) {
+	for _, file := range g.Files() {
+		if isHeavyTitle(baseTitle(catalog.CleanTitle(file.Name()))) {
 			return true
 		}
 	}

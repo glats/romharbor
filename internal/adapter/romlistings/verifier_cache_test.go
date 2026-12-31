@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"app.ddd/internal/adapter"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 func TestVerifierCacheFailureAndStale(t *testing.T) {
@@ -39,5 +39,5 @@ func TestVerifierCacheFailureAndStale(t *testing.T) {
 			t.Fatalf("stale %+v %v", p, e)
 		}
 	}
-	_ = rom.Game{}
+	_ = catalog.Game{}
 }

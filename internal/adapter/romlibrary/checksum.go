@@ -13,7 +13,7 @@ import (
 	"os"
 	"strings"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 // checksum is one digest computed while the bytes stream and the value the
@@ -30,7 +30,7 @@ type checksums struct {
 }
 
 // newChecksums returns the digests the source published for the file.
-func newChecksums(file rom.File) *checksums {
+func newChecksums(file catalog.File) *checksums {
 	c := &checksums{}
 	if file.MD5() != "" {
 		c.entries = append(c.entries, &checksum{algorithm: "md5", digest: md5.New(), expected: file.MD5()})

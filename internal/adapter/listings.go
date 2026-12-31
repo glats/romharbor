@@ -3,17 +3,17 @@ package adapter
 import (
 	"context"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
 )
 
 type RomListingCache interface {
-	Load(platform string) (rom.Listing, error)
-	Store(platform string, listing rom.Listing) error
+	Load(platform string) (catalog.Listing, error)
+	Store(platform string, listing catalog.Listing) error
 }
 
 type RomListings interface {
-	PlatformCounts(ctx context.Context) ([]rom.PlatformCount, error)
-	ObtainPlatformListing(ctx context.Context, platform string) (rom.GamePage, error)
-	SearchSources(ctx context.Context, text, platform string) (rom.GamePage, error)
-	Game(ctx context.Context, id string) (rom.Game, bool, error)
+	PlatformCounts(ctx context.Context) ([]catalog.PlatformCount, error)
+	ObtainPlatformListing(ctx context.Context, platform string) (catalog.GamePage, error)
+	SearchSources(ctx context.Context, text, platform string) (catalog.GamePage, error)
+	Game(ctx context.Context, id string) (catalog.Game, bool, error)
 }

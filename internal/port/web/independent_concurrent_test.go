@@ -13,7 +13,7 @@ import (
 	"app.ddd/internal/adapter/romcache"
 
 	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/install"
 	"app.ddd/internal/port/web"
 	"app.ddd/internal/service"
 )
@@ -86,7 +86,7 @@ func TestIndependentConcurrentStartShutdown(t *testing.T) {
 			if !accepted[job.ID()] {
 				t.Fatalf("stored job %s was never accepted", job.ID())
 			}
-			if job.Status() != rom.JobDone && job.Status() != rom.JobQueued {
+			if job.Status() != install.JobDone && job.Status() != install.JobQueued {
 				t.Fatalf("job left in %q after shutdown: %+v", job.Status(), job)
 			}
 		}

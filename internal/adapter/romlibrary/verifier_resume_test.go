@@ -7,7 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 func TestVerifierResume(t *testing.T) {
@@ -45,7 +46,7 @@ func TestVerifierResume(t *testing.T) {
 					_, _ = w.Write([]byte("def"))
 				}
 			})
-			r, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game.sfc"), rom.WithFileURL(s.URL), rom.WithFileSize(6)), snesPlatform), nil)
+			r, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game.sfc"), catalog.WithFileURL(s.URL), catalog.WithFileSize(6)), snesPlatform), nil)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -83,7 +84,7 @@ func TestVerifierSetCaps(t *testing.T) {
 				} else {
 					l.limits.bytes = 10
 				}
-				_, e := l.Install(context.Background(), rom.NewInstallRequest(rom.NewGame(), rom.NewFile(rom.WithFileName("Game."+format), rom.WithFileURL(s.URL)), rom.NewPlatform(rom.WithPlatformDir("psx"), rom.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
+				_, e := l.Install(context.Background(), install.NewInstallRequest(catalog.NewGame(), catalog.NewFile(catalog.WithFileName("Game."+format), catalog.WithFileURL(s.URL)), catalog.NewPlatform(catalog.WithPlatformDir("psx"), catalog.WithPlatformExtensions([]string{".cue", ".bin"}))), nil)
 				if e == nil {
 					t.Fatal("cap bypassed")
 				}

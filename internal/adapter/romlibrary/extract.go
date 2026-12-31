@@ -11,9 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"app.ddd/internal/domain/rom/catalog"
 	"github.com/bodgit/sevenzip"
-
-	"app.ddd/internal/domain/rom"
 )
 
 const (
@@ -115,9 +114,9 @@ func extractEntry(ctx context.Context, limits extractLimits, entries []archiveEn
 	for i, e := range entries {
 		names[i] = e.name
 	}
-	i, ok := rom.PickROM(names, exts)
+	i, ok := catalog.PickROM(names, exts)
 	if !ok {
-		return "", "", notRetryable(rom.NoROMError(exts))
+		return "", "", notRetryable(catalog.NoROMError(exts))
 	}
 	entry := entries[i]
 	if entry.size > uint64(limits.bytes) {

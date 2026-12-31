@@ -8,7 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"app.ddd/internal/common/metric"
-	"app.ddd/internal/domain/rom"
+	"app.ddd/internal/domain/rom/catalog"
+	"app.ddd/internal/domain/rom/install"
 )
 
 type recordingMetrics struct {
@@ -21,8 +22,8 @@ func (r *recordingMetrics) Inc(key string, _ int) {
 
 func TestListPlatformsCountsEachPlatformListing(t *testing.T) {
 	platforms, err := NewListPlatformsHandler(newListings(
-		rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")),
-		rom.NewGame(rom.WithGameID("2"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Mario")),
+		catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Zelda")),
+		catalog.NewGame(catalog.WithGameID("2"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Mario")),
 	), metric.NoOp{}).Handle(context.Background(), ListPlatforms{})
 
 	require.NoError(t, err)
@@ -31,13 +32,13 @@ func TestListPlatformsCountsEachPlatformListing(t *testing.T) {
 		counts[p.Platform().Slug()] = p.Count()
 	}
 	assert.Equal(t, 2, counts["snes"])
-	assert.Len(t, platforms, len(rom.Platforms()))
+	assert.Len(t, platforms, len(catalog.Platforms()))
 }
 
 func TestCatalogQueriesReportDecoratorMetrics(t *testing.T) {
 	ctx := context.Background()
-	listings := newListings(rom.NewGame(rom.WithGameID("1"), rom.WithGamePlatform("snes"), rom.WithGameTitle("Zelda")))
-	jobs := fakeJobs{jobs: []rom.Job{rom.NewJob(rom.WithJobID("1"))}}
+	listings := newListings(catalog.NewGame(catalog.WithGameID("1"), catalog.WithGamePlatform("snes"), catalog.WithGameTitle("Zelda")))
+	jobs := fakeJobs{jobs: []install.Job{install.NewJob(install.WithJobID("1"))}}
 	metrics := &recordingMetrics{}
 
 	calls := map[string]func() error{
