@@ -44,11 +44,11 @@ func TestTheHolderOfAJobClaimedByAnotherWorkerLosesItsWrites(t *testing.T) {
 	require.Equal(t, first.Job().ID(), second.Job().ID())
 
 	_, err = store.Heartbeat(ctx, first.Lease(), 10, 100, time.Minute)
-	assert.ErrorIs(t, err, rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, first.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Retry(ctx, first.Lease(), errors.New("late"), clk.Now()), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Fail(ctx, first.Lease(), errors.New("late")), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Release(ctx, first.Lease()), rom.ErrLeaseLost)
+	assert.ErrorIs(t, err, ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, first.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), ErrLeaseLost)
+	assert.ErrorIs(t, store.Retry(ctx, first.Lease(), errors.New("late"), clk.Now()), ErrLeaseLost)
+	assert.ErrorIs(t, store.Fail(ctx, first.Lease(), errors.New("late")), ErrLeaseLost)
+	assert.ErrorIs(t, store.Release(ctx, first.Lease()), ErrLeaseLost)
 
 	got, _, err := store.Get(ctx, first.Job().ID())
 	require.NoError(t, err)
@@ -71,11 +71,11 @@ func TestAHolderWhoseLeaseExpiredCannotFinishTheJob(t *testing.T) {
 	clk.Advance(2 * time.Minute)
 
 	_, err = store.Heartbeat(ctx, claim.Lease(), 10, 100, time.Minute)
-	assert.ErrorIs(t, err, rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), clk.Now()), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), rom.ErrLeaseLost)
+	assert.ErrorIs(t, err, ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), ErrLeaseLost)
+	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), clk.Now()), ErrLeaseLost)
+	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), ErrLeaseLost)
+	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), ErrLeaseLost)
 
 	got, _, err := store.Get(ctx, claim.Job().ID())
 	require.NoError(t, err)
@@ -96,10 +96,10 @@ func TestTheHolderOfARecoveredJobLosesItsWrites(t *testing.T) {
 	require.Equal(t, 1, recovered)
 
 	_, err = store.Heartbeat(ctx, claim.Lease(), 10, 100, time.Minute)
-	assert.ErrorIs(t, err, rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), clk.Now()), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), rom.ErrLeaseLost)
+	assert.ErrorIs(t, err, ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)), ErrLeaseLost)
+	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), clk.Now()), ErrLeaseLost)
+	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), ErrLeaseLost)
 
 	got, _, err := store.Get(ctx, claim.Job().ID())
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestTheHolderRenewsItsLeaseWithEveryHeartbeat(t *testing.T) {
 	assert.Equal(t, claim.Job().ID(), renewed.JobID())
 
 	_, err = store.Heartbeat(ctx, claim.Lease(), 20, 100, time.Minute)
-	assert.ErrorIs(t, err, rom.ErrLeaseLost, "the replaced lease does not write any more")
+	assert.ErrorIs(t, err, ErrLeaseLost, "the replaced lease does not write any more")
 
 	require.NoError(t, store.Complete(ctx, renewed, rom.NewInstallResult("/lib/a.nes", 10, false, false)))
 	got, _, err := store.Get(ctx, claim.Job().ID())

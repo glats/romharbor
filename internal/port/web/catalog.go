@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
-	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -199,7 +198,7 @@ func newJobResponse(j rom.Job) jobResponse {
 		ID:         j.ID(),
 		GameID:     j.GameID(),
 		Title:      j.Title(),
-		Status:     j.Status(),
+		Status:     j.Status().String(),
 		Downloaded: j.Downloaded(),
 		Total:      j.Total(),
 		Error:      j.ErrorMessage(),
@@ -232,7 +231,7 @@ func newGameReadinessResponse(r rom.GameReadiness) gameReadinessResponse {
 		}
 	}
 	return gameReadinessResponse{
-		Status:        r.Status(),
+		Status:        r.Status().String(),
 		EntryPoint:    r.EntryPoint(),
 		Files:         r.Files(),
 		MissingFiles:  r.MissingFiles(),
@@ -720,11 +719,11 @@ func newJobView(j rom.Job) jobView {
 	return jobView{
 		ID:         j.ID(),
 		Title:      j.Title(),
-		Status:     j.Status(),
-		Platform:   jobPlatform(j.Path()),
+		Status:     j.Status().String(),
+		Platform:   j.PlatformFolder(),
 		Downloaded: j.Downloaded(),
 		Total:      j.Total(),
-		Percent:    jobPercent(j),
+		Percent:    j.ProgressPercent(),
 		Error:      j.ErrorMessage(),
 		Path:       j.Path(),
 	}
@@ -747,39 +746,11 @@ func newJobViews(jobs []rom.Job) []jobView {
 func activeJobs(jobs []rom.Job) int {
 	count := 0
 	for _, j := range jobs {
-		if j.Status() == rom.JobQueued || j.Status() == rom.JobRunning {
+		if j.IsActive() {
 			count++
 		}
 	}
 	return count
-}
-
-// jobPlatform names the platform of a finished download through the library
-// folder of its path, empty while the path is unknown.
-func jobPlatform(path string) string {
-	folder, _, found := strings.Cut(path, "/")
-	if !found || folder == "" {
-		return ""
-	}
-	return folder
-}
-
-// jobPercent reports how much of a download is done, in percent.
-func jobPercent(j rom.Job) int {
-	if j.Status() == rom.JobDone {
-		return 100
-	}
-	if j.Total() <= 0 {
-		return 0
-	}
-	percent := int(math.Round(float64(j.Downloaded()) / float64(j.Total()) * 100))
-	if percent < 0 {
-		return 0
-	}
-	if percent > 100 {
-		return 100
-	}
-	return percent
 }
 
 // jobNumber reads the creation order of a job from its identifier.

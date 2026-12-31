@@ -84,7 +84,7 @@ func uiGame(id, title string) rom.Game {
 	)
 }
 
-func uiJob(id, title, status string, downloaded, total int64, path, failure string) rom.Job {
+func uiJob(id, title string, status rom.JobStatus, downloaded, total int64, path, failure string) rom.Job {
 	return rom.NewJob(
 		rom.WithJobID(id),
 		rom.WithJobGameID("fixture:"+id),

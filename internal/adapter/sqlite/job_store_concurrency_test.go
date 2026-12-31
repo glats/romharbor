@@ -29,7 +29,7 @@ func TestConcurrentWritersNeverSeeADatabaseLockError(t *testing.T) {
 		if err == nil {
 			return
 		}
-		if errors.Is(err, rom.ErrLeaseLost) {
+		if errors.Is(err, ErrLeaseLost) {
 			lost.Add(1)
 			return
 		}

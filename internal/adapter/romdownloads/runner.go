@@ -196,7 +196,7 @@ func (r *Runner) run(claim rom.JobClaim) {
 	if err == nil {
 		renewed, beatErr := r.worker.Heartbeat(persist, lease.get(), downloaded.Load(), total.Load(), r.policy.Lease)
 		if beatErr != nil {
-			if errors.Is(beatErr, rom.ErrLeaseLost) {
+			if isLeaseLost(beatErr) {
 				slog.Warn("download lease lost", "job", claim.Job().ID(), "error", beatErr)
 				return
 			}
@@ -228,7 +228,7 @@ func (r *Runner) finish(ctx context.Context, claim rom.JobClaim, lease rom.JobLe
 		persistErr = r.worker.Fail(ctx, lease, err)
 	}
 	if persistErr != nil {
-		if errors.Is(persistErr, rom.ErrLeaseLost) {
+		if isLeaseLost(persistErr) {
 			slog.Warn("download lease lost", "job", id, "error", persistErr)
 			return
 		}
@@ -251,7 +251,7 @@ func (r *Runner) heartbeat(lease *heldLease, downloaded, total *atomic.Int64, st
 				lease.set(renewed)
 				continue
 			}
-			if errors.Is(err, rom.ErrLeaseLost) {
+			if isLeaseLost(err) {
 				lost.Store(true)
 				slog.Warn("download lease lost", "job", lease.get().JobID(), "error", err)
 				cancel()
@@ -260,6 +260,11 @@ func (r *Runner) heartbeat(lease *heldLease, downloaded, total *atomic.Int64, st
 			slog.Warn("record download progress", "job", lease.get().JobID(), "error", err)
 		}
 	}
+}
+
+func isLeaseLost(err error) bool {
+	var leaseErr adapter.LeaseLostError
+	return errors.As(err, &leaseErr) && leaseErr.IsLeaseLost()
 }
 
 // heldLease is the lease a worker currently holds: every renewal replaces it.

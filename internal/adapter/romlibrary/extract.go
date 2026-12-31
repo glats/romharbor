@@ -64,13 +64,13 @@ func openArchive(limits extractLimits, archiveExt, archivePath string) ([]archiv
 	case ".7z":
 		return open7z(limits, archivePath)
 	}
-	return nil, func() {}, notRetryable(fmt.Errorf("romcatalog: unsupported archive format %q", archiveExt))
+	return nil, func() {}, notRetryable(fmt.Errorf("unsupported archive format %q", archiveExt))
 }
 
 func openZip(limits extractLimits, archivePath string) ([]archiveEntry, func(), error) {
 	r, err := zip.OpenReader(archivePath)
 	if err != nil {
-		return nil, nil, fmt.Errorf("romcatalog: open zip archive: %w", err)
+		return nil, nil, fmt.Errorf("open zip archive: %w", err)
 	}
 	if err := checkEntryCount(len(r.File), limits); err != nil {
 		_ = r.Close()
@@ -88,7 +88,7 @@ func openZip(limits extractLimits, archivePath string) ([]archiveEntry, func(), 
 func open7z(limits extractLimits, archivePath string) ([]archiveEntry, func(), error) {
 	r, err := sevenzip.OpenReader(archivePath)
 	if err != nil {
-		return nil, nil, fmt.Errorf("romcatalog: open 7z archive: %w", err)
+		return nil, nil, fmt.Errorf("open 7z archive: %w", err)
 	}
 	if err := checkEntryCount(len(r.File), limits); err != nil {
 		_ = r.Close()
@@ -105,7 +105,7 @@ func open7z(limits extractLimits, archivePath string) ([]archiveEntry, func(), e
 
 func checkEntryCount(n int, limits extractLimits) error {
 	if n > limits.entries {
-		return notRetryable(fmt.Errorf("romcatalog: archive holds more than %d entries: %w", limits.entries, errTooManyEntries))
+		return notRetryable(fmt.Errorf("archive holds more than %d entries: %w", limits.entries, errTooManyEntries))
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func extractEntry(ctx context.Context, limits extractLimits, entries []archiveEn
 	}
 	entry := entries[i]
 	if entry.size > uint64(limits.bytes) {
-		return "", "", notRetryable(fmt.Errorf("romcatalog: extract %s: larger than the %d byte cap: %w", entry.name, limits.bytes, errExtractTooLarge))
+		return "", "", notRetryable(fmt.Errorf("extract %s: larger than the %d byte cap: %w", entry.name, limits.bytes, errExtractTooLarge))
 	}
 	ext := path.Ext(entry.name)
 	romPath := filepath.Join(workDir, "rom"+ext)
@@ -135,13 +135,13 @@ func extractEntry(ctx context.Context, limits extractLimits, entries []archiveEn
 func writeEntry(ctx context.Context, entry archiveEntry, dst string, limit int64) (int64, error) {
 	rc, err := entry.open()
 	if err != nil {
-		return 0, fmt.Errorf("romcatalog: open %s in archive: %w", entry.name, err)
+		return 0, fmt.Errorf("open %s in archive: %w", entry.name, err)
 	}
 	defer func() { _ = rc.Close() }()
 
 	out, err := os.Create(dst)
 	if err != nil {
-		return 0, fmt.Errorf("romcatalog: create %s: %w", dst, err)
+		return 0, fmt.Errorf("create %s: %w", dst, err)
 	}
 	written, copyErr := copyCapped(ctx, out, rc, limit)
 	if copyErr == nil {
@@ -151,7 +151,7 @@ func writeEntry(ctx context.Context, entry archiveEntry, dst string, limit int64
 		copyErr = closeErr
 	}
 	if copyErr != nil {
-		return written, fmt.Errorf("romcatalog: extract %s: %w", entry.name, copyErr)
+		return written, fmt.Errorf("extract %s: %w", entry.name, copyErr)
 	}
 	return written, nil
 }

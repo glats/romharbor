@@ -116,7 +116,7 @@ func (c *logCapture) at(level slog.Level) []slog.Record {
 func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 	store, _ := openStore(t)
 	enqueuer := NewEnqueuer(store)
-	queue := &fakeQueue{JobStore: store, heartbeatErr: fmt.Errorf("update job 1: %w", rom.ErrLeaseLost)}
+	queue := &fakeQueue{JobStore: store, heartbeatErr: fmt.Errorf("update job 1: %w", sqlite.ErrLeaseLost)}
 	logs := &logCapture{}
 	started := make(chan struct{}, 1)
 	cancelled := make(chan struct{})
@@ -161,7 +161,7 @@ func TestALostLeaseCancelsTheInstallAndSkipsTheOutcome(t *testing.T) {
 func TestALostLeaseOnCompleteIsLoggedAndStopsTheWrites(t *testing.T) {
 	store, _ := openStore(t)
 	enqueuer := NewEnqueuer(store)
-	queue := &fakeQueue{JobStore: store, completeErr: fmt.Errorf("update job 1: %w", rom.ErrLeaseLost)}
+	queue := &fakeQueue{JobStore: store, completeErr: fmt.Errorf("update job 1: %w", sqlite.ErrLeaseLost)}
 	logs := &logCapture{}
 	prev := slog.Default()
 	slog.SetDefault(logs.logger())
@@ -210,7 +210,7 @@ func TestANotRetryableFailureFailsTheJobOnTheFirstAttempt(t *testing.T) {
 	assert.Zero(t, retries, "a permanent failure is not retried")
 	assert.Equal(t, 1, fails, "a permanent failure fails the job once")
 	state, attempts, _ := storedAttempts(t, path, job.ID())
-	assert.Equal(t, rom.JobFailed, state)
+	assert.Equal(t, rom.JobFailed.String(), state)
 	assert.Equal(t, 1, attempts, "the permanent failure ends the first attempt")
 }
 

@@ -3,6 +3,7 @@ package rom
 import (
 	"fmt"
 	"path"
+	"slices"
 )
 
 type Platform struct {
@@ -38,15 +39,15 @@ func WithPlatformName(name string) PlatformOption {
 }
 
 func WithPlatformCores(cores []string) PlatformOption {
-	return func(p *Platform) { p.cores = cores }
+	return func(p *Platform) { p.cores = slices.Clone(cores) }
 }
 
 func WithPlatformExtensions(extensions []string) PlatformOption {
-	return func(p *Platform) { p.extensions = extensions }
+	return func(p *Platform) { p.extensions = slices.Clone(extensions) }
 }
 
 func WithPlatformQueries(queries []string) PlatformOption {
-	return func(p *Platform) { p.queries = queries }
+	return func(p *Platform) { p.queries = slices.Clone(queries) }
 }
 
 func WithPlatformThumbnails(thumbnails string) PlatformOption {
@@ -56,9 +57,9 @@ func WithPlatformThumbnails(thumbnails string) PlatformOption {
 func (p Platform) Slug() string         { return p.slug }
 func (p Platform) Dir() string          { return p.dir }
 func (p Platform) Name() string         { return p.name }
-func (p Platform) Cores() []string      { return p.cores }
-func (p Platform) Extensions() []string { return p.extensions }
-func (p Platform) Queries() []string    { return p.queries }
+func (p Platform) Cores() []string      { return slices.Clone(p.cores) }
+func (p Platform) Extensions() []string { return slices.Clone(p.extensions) }
+func (p Platform) Queries() []string    { return slices.Clone(p.queries) }
 func (p Platform) Thumbnails() string   { return p.thumbnails }
 
 func (p Platform) LibraryFolder() string {
@@ -74,7 +75,7 @@ func (p Platform) Destination() (string, error) {
 		return "", ErrNoLibraryFolder
 	}
 	if !plainName(folder) {
-		return "", fmt.Errorf("romcatalog: the library folder %q is not a folder of the library: %w", folder, ErrOutsideLibrary)
+		return "", fmt.Errorf("the library folder %q is not a folder of the library: %w", folder, ErrOutsideLibrary)
 	}
 	return folder, nil
 }
@@ -239,9 +240,7 @@ var platforms = []Platform{
 }
 
 func Platforms() []Platform {
-	out := make([]Platform, len(platforms))
-	copy(out, platforms)
-	return out
+	return slices.Clone(platforms)
 }
 
 func PlatformBySlug(slug string) (Platform, bool) {

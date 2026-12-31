@@ -87,7 +87,7 @@ func resolveSet(entries []archiveEntry, index archiveEntry) ([]setPiece, error) 
 	paths := make(map[string]string, len(pieces))
 	for _, piece := range pieces {
 		if other, ok := paths[piece.path]; ok && other != piece.entry.name {
-			return nil, notRetryable(fmt.Errorf("romcatalog: %s and %s both land at %q", other, piece.entry.name, piece.path))
+			return nil, notRetryable(fmt.Errorf("%s and %s both land at %q", other, piece.entry.name, piece.path))
 		}
 		paths[piece.path] = piece.entry.name
 	}
@@ -103,7 +103,7 @@ func collectSet(lookup *archiveLookup, root string, entry archiveEntry, seen map
 	seen[entry.name] = true
 	rel, ok := relativeTo(root, entry.name)
 	if !ok {
-		return notRetryable(fmt.Errorf("romcatalog: %s lands outside the folder of the index", entry.name))
+		return notRetryable(fmt.Errorf("%s lands outside the folder of the index", entry.name))
 	}
 	*pieces = append(*pieces, setPiece{entry: entry, path: rel})
 	if !isIndexName(entry.name) {
@@ -118,17 +118,17 @@ func collectSet(lookup *archiveLookup, root string, entry archiveEntry, seen map
 		return err
 	}
 	if len(references) == 0 {
-		return notRetryable(fmt.Errorf("romcatalog: %s references no piece of the set", entry.name))
+		return notRetryable(fmt.Errorf("%s references no piece of the set", entry.name))
 	}
 	dir := path.Dir(entry.name)
 	for _, reference := range references {
 		name := normalizeReference(reference)
 		if !containedReference(name) {
-			return notRetryable(fmt.Errorf("romcatalog: %s references %q, which is outside the archive", entry.name, reference))
+			return notRetryable(fmt.Errorf("%s references %q, which is outside the archive", entry.name, reference))
 		}
 		piece, ok := lookup.resolve(dir, name)
 		if !ok {
-			return notRetryable(fmt.Errorf("romcatalog: %s references %q, which the archive does not hold", entry.name, reference))
+			return notRetryable(fmt.Errorf("%s references %q, which the archive does not hold", entry.name, reference))
 		}
 		if err := collectSet(lookup, root, piece, seen, pieces); err != nil {
 			return err
@@ -193,15 +193,15 @@ func containedReference(name string) bool {
 func readIndex(entry archiveEntry) ([]byte, error) {
 	rc, err := entry.open()
 	if err != nil {
-		return nil, fmt.Errorf("romcatalog: open %s in archive: %w", entry.name, err)
+		return nil, fmt.Errorf("open %s in archive: %w", entry.name, err)
 	}
 	defer func() { _ = rc.Close() }()
 	body, err := io.ReadAll(io.LimitReader(rc, maxIndexBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("romcatalog: read %s in archive: %w", entry.name, err)
+		return nil, fmt.Errorf("read %s in archive: %w", entry.name, err)
 	}
 	if len(body) > maxIndexBytes {
-		return nil, notRetryable(fmt.Errorf("romcatalog: extract %s: larger than the %d byte index cap: %w", entry.name, maxIndexBytes, errExtractTooLarge))
+		return nil, notRetryable(fmt.Errorf("extract %s: larger than the %d byte index cap: %w", entry.name, maxIndexBytes, errExtractTooLarge))
 	}
 	return body, nil
 }
@@ -216,7 +216,7 @@ func parseIndex(name string, body []byte) ([]string, error) {
 	case ".m3u":
 		return parseM3U(string(body)), nil
 	}
-	return nil, notRetryable(fmt.Errorf("romcatalog: unsupported index file %q", name))
+	return nil, notRetryable(fmt.Errorf("unsupported index file %q", name))
 }
 
 // parseCue reads the files a cue sheet lists.
@@ -240,7 +240,7 @@ func parseGDI(body string) ([]string, error) {
 		return nil, nil
 	}
 	if _, err := strconv.Atoi(lines[0]); err != nil {
-		return nil, fmt.Errorf("romcatalog: the GDI index does not start with a track count: %w", err)
+		return nil, fmt.Errorf("the GDI index does not start with a track count: %w", err)
 	}
 	var names []string
 	for _, line := range lines[1:] {
@@ -317,22 +317,22 @@ func splitFields(line string) []string {
 // keeping the paths the archive holds them under.
 func writeSet(ctx context.Context, limits extractLimits, pieces []setPiece, folder string) error {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
-		return fmt.Errorf("romcatalog: create %s: %w", folder, err)
+		return fmt.Errorf("create %s: %w", folder, err)
 	}
 	remaining := limits.bytes
 	for _, piece := range pieces {
 		dst := filepath.Join(folder, filepath.FromSlash(piece.path))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return fmt.Errorf("romcatalog: create %s: %w", filepath.Dir(dst), err)
+			return fmt.Errorf("create %s: %w", filepath.Dir(dst), err)
 		}
 		if remaining < 0 || piece.entry.size > uint64(remaining) {
-			return notRetryable(fmt.Errorf("romcatalog: extract %s: the set does not fit in the %d byte cap: %w", piece.entry.name, limits.bytes, errExtractTooLarge))
+			return notRetryable(fmt.Errorf("extract %s: the set does not fit in the %d byte cap: %w", piece.entry.name, limits.bytes, errExtractTooLarge))
 		}
 		written, err := writeEntry(ctx, piece.entry, dst, remaining)
 		remaining -= written
 		if err != nil {
 			if errors.Is(err, errExtractTooLarge) {
-				return notRetryable(fmt.Errorf("romcatalog: extract %s: the set does not fit in the %d byte cap: %w", piece.entry.name, limits.bytes, errExtractTooLarge))
+				return notRetryable(fmt.Errorf("extract %s: the set does not fit in the %d byte cap: %w", piece.entry.name, limits.bytes, errExtractTooLarge))
 			}
 			return err
 		}

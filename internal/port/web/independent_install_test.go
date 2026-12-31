@@ -72,14 +72,14 @@ func TestIndependentRequestCancellationInstall(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		job := getJob(t, jobs, "1")
-		if job.Status() == "done" {
+		if job.Status() == rom.JobDone {
 			b, err := os.ReadFile(filepath.Join(library.Root, filepath.FromSlash(job.Path())))
 			if err != nil || sha256.Sum256(b) != sha256.Sum256(payload) {
 				t.Fatal("installed payload mismatch", err)
 			}
 			break
 		}
-		if job.Status() == "failed" || time.Now().After(deadline) {
+		if job.Status() == rom.JobFailed || time.Now().After(deadline) {
 			t.Fatal(job)
 		}
 		time.Sleep(time.Millisecond)

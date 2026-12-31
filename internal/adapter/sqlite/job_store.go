@@ -23,6 +23,13 @@ const (
 	maxListRows     = 500
 )
 
+type leaseLostError struct{}
+
+func (leaseLostError) Error() string     { return "job lease lost" }
+func (leaseLostError) IsLeaseLost() bool { return true }
+
+var ErrLeaseLost error = leaseLostError{}
+
 type JobStore struct {
 	db  bob.Executor
 	Now func() time.Time
@@ -270,7 +277,7 @@ func (s *JobStore) Heartbeat(ctx context.Context, lease rom.JobLease, downloaded
 		 RETURNING lease_until`,
 		downloaded, total, total, until, number, lease.Until().UnixMilli(), now.UnixMilli())
 	if errors.Is(err, sql.ErrNoRows) {
-		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), rom.ErrLeaseLost)
+		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), ErrLeaseLost)
 	}
 	if err != nil {
 		return rom.JobLease{}, fmt.Errorf("update job %s: %w", lease.JobID(), err)
@@ -378,7 +385,7 @@ func (s *JobStore) updateLeased(ctx context.Context, lease rom.JobLease, stateme
 		return err
 	}
 	if rows == 0 {
-		return fmt.Errorf("update job %s: %w", lease.JobID(), rom.ErrLeaseLost)
+		return fmt.Errorf("update job %s: %w", lease.JobID(), ErrLeaseLost)
 	}
 	return nil
 }
@@ -399,7 +406,7 @@ func toJob(row *models.Job) rom.Job {
 		rom.WithJobID(strconv.FormatInt(row.ID, 10)),
 		rom.WithJobGameID(row.GameID),
 		rom.WithJobTitle(row.Title),
-		rom.WithJobStatus(row.Status),
+		rom.WithJobStatus(rom.JobStatus(row.Status)),
 		rom.WithJobDownloaded(row.Downloaded),
 		rom.WithJobTotal(row.Total),
 		rom.WithJobErrorMessage(row.Error),

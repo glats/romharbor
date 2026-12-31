@@ -40,11 +40,11 @@ func (p Platform) PlanInstall(file File) (InstallPlan, error) {
 		plan.archive = !AcceptsExtension(p.extensions, ext)
 		return plan, nil
 	case file.archive:
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: unsupported archive format for %s", file.name))
+		return InstallPlan{}, permanent(fmt.Errorf("unsupported archive format for %s", file.name))
 	case ext == "":
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s has no extension to install under", file.name))
+		return InstallPlan{}, permanent(fmt.Errorf("%s has no extension to install under", file.name))
 	case !AcceptsExtension(p.extensions, ext):
-		return InstallPlan{}, permanent(fmt.Errorf("romcatalog: %s is not a ROM for the %s library", file.name, folder))
+		return InstallPlan{}, permanent(fmt.Errorf("%s is not a ROM for the %s library", file.name, folder))
 	}
 	return plan, nil
 }
@@ -86,10 +86,10 @@ func SkipSet(index ExistingFile) bool {
 // library root itself, a parent folder and a nested path are refused.
 func LibraryPath(folder, name string) (string, error) {
 	if !plainName(folder) {
-		return "", fmt.Errorf("romcatalog: the library folder %q is not a folder of the library: %w", folder, ErrOutsideLibrary)
+		return "", fmt.Errorf("the library folder %q is not a folder of the library: %w", folder, ErrOutsideLibrary)
 	}
 	if !plainName(name) {
-		return "", fmt.Errorf("romcatalog: the file %q is not a file of the library: %w", name, ErrOutsideLibrary)
+		return "", fmt.Errorf("the file %q is not a file of the library: %w", name, ErrOutsideLibrary)
 	}
 	return folder + "/" + name, nil
 }

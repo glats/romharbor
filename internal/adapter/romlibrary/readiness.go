@@ -17,7 +17,7 @@ import (
 const undeclaredDiscCount = "The source did not declare how many discs this release has."
 
 func installedPlayStationJob(job rom.Job) bool {
-	return job.Status() == rom.JobDone && strings.HasPrefix(job.Path(), "psx/") && containedReference(job.Path()) && fs.ValidPath(job.Path())
+	return job.Status() == rom.JobDone && job.IsPlayStation() && containedReference(job.Path()) && fs.ValidPath(job.Path())
 }
 
 func (l *Library) InspectGame(ctx context.Context, job rom.Job) rom.GameReadiness {

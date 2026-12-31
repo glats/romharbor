@@ -397,7 +397,7 @@ func newContractHandler(t *testing.T) http.Handler {
 		rom.WithJobID("7"),
 		rom.WithJobGameID("fixture:one"),
 		rom.WithJobTitle("One"),
-		rom.WithJobStatus("done"),
+		rom.WithJobStatus(rom.JobDone),
 		rom.WithJobDownloaded(2048),
 		rom.WithJobTotal(2048),
 		rom.WithJobPath("snes/One.sfc"),

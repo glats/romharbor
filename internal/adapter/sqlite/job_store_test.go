@@ -273,11 +273,11 @@ func TestFinishedJobsRejectLateUpdatesWithALostLease(t *testing.T) {
 	require.NoError(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/a.nes", 10, false, false)))
 
 	_, err := store.Heartbeat(ctx, claim.Lease(), 1, 1, time.Minute)
-	assert.ErrorIs(t, err, rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/b.nes", 20, false, false)), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), time.Now()), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), rom.ErrLeaseLost)
-	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), rom.ErrLeaseLost)
+	assert.ErrorIs(t, err, ErrLeaseLost)
+	assert.ErrorIs(t, store.Complete(ctx, claim.Lease(), rom.NewInstallResult("/lib/b.nes", 20, false, false)), ErrLeaseLost)
+	assert.ErrorIs(t, store.Retry(ctx, claim.Lease(), errors.New("late"), time.Now()), ErrLeaseLost)
+	assert.ErrorIs(t, store.Fail(ctx, claim.Lease(), errors.New("late")), ErrLeaseLost)
+	assert.ErrorIs(t, store.Release(ctx, claim.Lease()), ErrLeaseLost)
 
 	got, _, _ := store.Get(ctx, claim.Job().ID())
 	assert.Equal(t, rom.JobDone, got.Status())
