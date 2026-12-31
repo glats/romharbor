@@ -21,10 +21,12 @@ into a library organized by platform. Run it on your own server and keep your li
   disc gets no playlist.
 - Cache listings locally to avoid fetching them on every visit.
 
-Archive.org is the default source. `dlarchive`, `homebrewhub` and `lolroms` are opt-in; `lolroms`
-requires search text except for the platforms whose console directory it browses (Atari Lynx).
+Archive.org is the default source. `dlarchive`, `homebrewhub`, `lolroms` and `retrobrews` are opt-in;
+`lolroms` requires search text except for the platforms whose console directory it browses (Atari Lynx).
 `homebrewhub` lists the Game Boy, Game Boy Color, Game Boy Advance and NES homebrew of
-[Homebrew Hub](https://hh.gbdev.io). Many of its entries declare no license; the log reports how many.
+[Homebrew Hub](https://hh.gbdev.io). `retrobrews` lists the NES, SNES, Mega Drive, Game Boy Advance,
+Game Boy Color and Atari 2600 homebrew of [RetroBrews](https://retrobrews.github.io). Most of these
+games declare no license; the log reports how many.
 Archive.org lists a curated, openly downloadable set of items for every platform: an item the
 site marks as access-restricted is refused and reported as a failed source instead of listing games
 that cannot be downloaded. The Nintendo Switch, PS Vita and N-Gage sets are small or homebrew-heavy.

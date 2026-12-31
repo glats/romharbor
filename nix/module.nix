@@ -49,6 +49,7 @@ in
           "dlarchive"
           "homebrewhub"
           "lolroms"
+          "retrobrews"
         ]
       );
       default = [ "archive.org" ];

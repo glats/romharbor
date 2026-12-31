@@ -115,6 +115,8 @@ func buildSources(list string) ([]adapter.RomSource, error) {
 			sources = append(sources, romsource.NewHomebrewHub(client))
 		case "lolroms":
 			sources = append(sources, romsource.NewLolRoms(client))
+		case "retrobrews":
+			sources = append(sources, romsource.NewRetroBrews(client))
 		default:
 			return nil, errors.New("unknown source: " + name)
 		}

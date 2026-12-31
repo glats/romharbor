@@ -18,6 +18,7 @@ func TestEverySourcePlatformIsADomainPlatform(t *testing.T) {
 		tables["archive.org"] = append(tables["archive.org"], slug)
 	}
 	tables["homebrewhub"] = NewHomebrewHub(nil).Platforms()
+	tables["retrobrews"] = NewRetroBrews(nil).Platforms()
 	for source, slugs := range tables {
 		for _, slug := range slugs {
 			if _, ok := catalog.PlatformBySlug(slug); !ok {

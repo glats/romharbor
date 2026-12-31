@@ -1,0 +1,41 @@
+openapi: 3.0.3
+info:
+  title: RetroBrews game lists (consumer-maintained)
+  version: 1.0.0
+  description: |
+    Consumer-maintained contract for the game list that each RetroBrews
+    repository keeps next to its ROMs. The files are read from the raw content
+    host of GitHub at a fixed commit. The shape is observed behavior, not an
+    upstream guarantee.
+servers:
+  - url: https://raw.githubusercontent.com
+paths:
+  /retrobrews/{repository}/{commit}/gamelist.xml:
+    get:
+      operationId: getGameList
+      summary: Read the game list of a repository
+      description: |
+        Returns an EmulationStation game list. The host declares it as plain text,
+        so ROMHarbor decodes the XML itself.
+      parameters:
+        - name: repository
+          in: path
+          required: true
+          description: Repository name, such as nes-games.
+          schema:
+            type: string
+        - name: commit
+          in: path
+          required: true
+          description: Full commit hash.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: EmulationStation game list.
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: Any other status. The adapter reports the HTTP status only.
