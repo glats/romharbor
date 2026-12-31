@@ -1,6 +1,6 @@
 # ADR 0005: Replace the global installGate in romlibrary with bounded or per-destination concurrency
 
-Status: 📝 PROPOSED
+Status: ✅ APPROVED & IMPLEMENTED
 Date: 2026-12-31
 
 ## Context

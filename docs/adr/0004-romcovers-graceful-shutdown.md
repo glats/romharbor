@@ -1,6 +1,6 @@
 # ADR 0004: Add graceful shutdown for background cover fetches in romcovers
 
-Status: 📝 PROPOSED
+Status: ✅ APPROVED & IMPLEMENTED
 Date: 2026-12-31
 
 ## Context

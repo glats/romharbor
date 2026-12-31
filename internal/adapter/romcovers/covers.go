@@ -46,6 +46,12 @@ type Store struct {
 
 	flights singleflight.Group
 
+	baseCtx context.Context
+	cancel  context.CancelFunc
+	lifeMu  sync.RWMutex
+	closed  bool
+	wg      sync.WaitGroup
+
 	pruneMu sync.Mutex
 	sized   bool
 	bytes   int64
@@ -75,16 +81,41 @@ func WithClock(now func() time.Time) Option {
 }
 
 func New(dir string, options ...Option) *Store {
+	baseCtx, cancel := context.WithCancel(context.Background())
 	s := &Store{
 		dir:      dir,
 		now:      time.Now,
 		maxBytes: defaultMaxBytes,
 		slots:    make(chan struct{}, upstreamSlots),
+		baseCtx:  baseCtx,
+		cancel:   cancel,
 	}
 	for _, option := range options {
 		option(s)
 	}
 	return s
+}
+
+func (s *Store) Shutdown(ctx context.Context) error {
+	s.lifeMu.Lock()
+	if !s.closed {
+		s.closed = true
+		s.cancel()
+	}
+	s.lifeMu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (s *Store) Cover(ctx context.Context, platformSlug, title string) (rom.Cover, error) {
@@ -149,11 +180,31 @@ func (s *Store) remembered(key string) error {
 }
 
 func (s *Store) share(ctx context.Context, key, upstream string) (rom.Cover, error) {
-	ch := s.flights.DoChan(key, func() (any, error) {
-		s.slots <- struct{}{}
-		defer func() { <-s.slots }()
+	s.lifeMu.RLock()
+	closed := s.closed
+	s.lifeMu.RUnlock()
+	if closed {
+		return rom.Cover{}, rom.ErrShuttingDown
+	}
 
-		fetchCtx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+	ch := s.flights.DoChan(key, func() (any, error) {
+		s.lifeMu.RLock()
+		if s.closed {
+			s.lifeMu.RUnlock()
+			return rom.Cover{}, rom.ErrShuttingDown
+		}
+		s.wg.Add(1)
+		s.lifeMu.RUnlock()
+		defer s.wg.Done()
+
+		select {
+		case s.slots <- struct{}{}:
+			defer func() { <-s.slots }()
+		case <-s.baseCtx.Done():
+			return rom.Cover{}, rom.ErrShuttingDown
+		}
+
+		fetchCtx, cancel := context.WithTimeout(s.baseCtx, fetchTimeout)
 		defer cancel()
 		return s.download(fetchCtx, key, upstream)
 	})
@@ -174,6 +225,9 @@ func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, 
 	}
 	stream, err := s.fetcher.Fetch(ctx, upstream, 0, "")
 	if err != nil {
+		if s.baseCtx.Err() != nil {
+			return rom.Cover{}, rom.ErrShuttingDown
+		}
 		var status adapter.HTTPStatusError
 		if errors.As(err, &status) && status.HTTPStatusCode() == notFoundStatus {
 			s.remember(key, markerMissing)
@@ -185,6 +239,9 @@ func (s *Store) download(ctx context.Context, key, upstream string) (rom.Cover, 
 	defer func() { _ = stream.Close() }()
 	data, err := io.ReadAll(io.LimitReader(stream, maxImageBytes+1))
 	if err != nil {
+		if s.baseCtx.Err() != nil {
+			return rom.Cover{}, rom.ErrShuttingDown
+		}
 		s.remember(key, markerUnavailable)
 		return rom.Cover{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
