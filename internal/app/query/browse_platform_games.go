@@ -5,6 +5,7 @@ import (
 
 	"app.ddd/internal/adapter"
 	"app.ddd/internal/common/decorator"
+	"app.ddd/internal/common/model"
 	"app.ddd/internal/domain/rom"
 )
 
@@ -14,22 +15,30 @@ type BrowsePlatformGames struct {
 	Limit    int
 }
 
-type BrowsePlatformGamesHandler decorator.QueryHandler[BrowsePlatformGames, rom.GamePage]
+type PaginatedGames struct {
+	Page          model.Paginator[rom.Game]
+	FailedSources []string
+}
+
+type BrowsePlatformGamesHandler decorator.QueryHandler[BrowsePlatformGames, PaginatedGames]
 
 type browsePlatformGamesQuery struct {
 	listings adapter.RomListings
 }
 
 func NewBrowsePlatformGamesHandler(listings adapter.RomListings, metric decorator.MetricsClient) BrowsePlatformGamesHandler {
-	return decorator.ApplyQueryDecorators[BrowsePlatformGames, rom.GamePage](browsePlatformGamesQuery{listings: listings}, metric)
+	return decorator.ApplyQueryDecorators[BrowsePlatformGames, PaginatedGames](browsePlatformGamesQuery{listings: listings}, metric)
 }
 
-func (q browsePlatformGamesQuery) Handle(ctx context.Context, query BrowsePlatformGames) (rom.GamePage, error) {
+func (q browsePlatformGamesQuery) Handle(ctx context.Context, query BrowsePlatformGames) (PaginatedGames, error) {
 	listing, err := q.listings.ObtainPlatformListing(ctx, query.Platform)
 	if err != nil {
-		return rom.GamePage{}, err
+		return PaginatedGames{}, err
 	}
-	return rom.NewGamePage(rom.Page(preferCompatible(listing.Games(), query.Platform), query.Offset, query.Limit), listing.FailedSources()), nil
+	return PaginatedGames{
+		Page:          model.PaginateOffset(preferCompatible(listing.Games(), query.Platform), query.Offset, query.Limit),
+		FailedSources: listing.FailedSources(),
+	}, nil
 }
 
 func preferCompatible(games []rom.Game, slug string) []rom.Game {

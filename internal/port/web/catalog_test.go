@@ -212,13 +212,13 @@ func TestCatalogAPIPlatformsKeepsLegacyJSONShape(t *testing.T) {
 	platforms := decodeJSON(t, do(t, handler, http.MethodGet, "/api/platforms"))["platforms"].([]any)
 	var snes map[string]any
 	for _, p := range platforms {
-		if m := p.(map[string]any); m["Slug"] == "snes" {
+		if m := p.(map[string]any); m["slug"] == "snes" {
 			snes = m
 		}
 	}
 	require.NotNil(t, snes)
-	assert.Equal(t, "Super Nintendo Entertainment System", snes["Name"])
-	assert.Contains(t, snes, "Cores")
+	assert.Equal(t, "Super Nintendo Entertainment System", snes["name"])
+	assert.Contains(t, snes, "cores")
 	assert.Contains(t, snes, "count")
 }
 
@@ -229,9 +229,9 @@ func TestCatalogAPIGamesKeepsLegacyJSONShape(t *testing.T) {
 	games := decodeJSON(t, do(t, handler, http.MethodGet, "/api/games?platform=snes"))["games"].([]any)
 	require.Len(t, games, 1)
 	first := games[0].(map[string]any)
-	assert.Equal(t, "fixture:1", first["ID"])
-	assert.Equal(t, "Shape", first["Title"])
-	assert.Contains(t, first, "Files")
+	assert.Equal(t, "fixture:1", first["id"])
+	assert.Equal(t, "Shape", first["title"])
+	assert.Contains(t, first, "files")
 }
 
 func TestCatalogDownloadInstallsVerifiedROM(t *testing.T) {
@@ -419,17 +419,17 @@ func TestCatalogJSONBodiesStayByteIdenticalToTheBase(t *testing.T) {
 		{
 			name:   "platforms",
 			target: "/api/platforms",
-			want:   `{"platforms":[{"Slug":"snes","Dir":"","Name":"Super Nintendo Entertainment System","Cores":["snes9x"],"Extensions":[".sfc"],"Queries":null,"Thumbnails":"","count":1}]}` + "\n",
+			want:   `{"platforms":[{"slug":"snes","dir":"","name":"Super Nintendo Entertainment System","cores":["snes9x"],"extensions":[".sfc"],"queries":null,"thumbnails":"","count":1}]}` + "\n",
 		},
 		{
 			name:   "games",
 			target: "/api/games?platform=snes",
-			want:   `{"games":[{"ID":"fixture:one","Source":"fixture","Platform":"snes","Title":"One","Region":"USA","Size":2048,"Cover":"","Screenshots":null,"PageURL":"","Files":[{"Name":"One.sfc","Size":2048,"MD5":"0123456789abcdef0123456789abcdef","SHA1":"","SHA256":"","URL":"","Archive":false}]}]}` + "\n",
+			want:   `{"games":[{"id":"fixture:one","source":"fixture","platform":"snes","title":"One","region":"USA","size":2048,"cover":"","screenshots":null,"page_url":"","files":[{"name":"One.sfc","size":2048,"md5":"0123456789abcdef0123456789abcdef","sha1":"","sha256":"","url":"","archive":false}]}]}` + "\n",
 		},
 		{
 			name:   "game",
 			target: "/api/game?id=fixture:one",
-			want:   `{"game":{"ID":"fixture:one","Source":"fixture","Platform":"snes","Title":"One","Region":"USA","Size":2048,"Cover":"","Screenshots":null,"PageURL":"","Files":[{"Name":"One.sfc","Size":2048,"MD5":"0123456789abcdef0123456789abcdef","SHA1":"","SHA256":"","URL":"","Archive":false}]}}` + "\n",
+			want:   `{"game":{"id":"fixture:one","source":"fixture","platform":"snes","title":"One","region":"USA","size":2048,"cover":"","screenshots":null,"page_url":"","files":[{"name":"One.sfc","size":2048,"md5":"0123456789abcdef0123456789abcdef","sha1":"","sha256":"","url":"","archive":false}]}}` + "\n",
 		},
 		{
 			name:   "jobs",

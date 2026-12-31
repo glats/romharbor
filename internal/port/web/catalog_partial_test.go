@@ -76,7 +76,7 @@ func TestCatalogAPIGamesNamesTheFailedSources(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	body := decodeJSON(t, rec)
 	require.Len(t, body["games"], 1)
-	assert.Equal(t, []any{"broken"}, body["failedSources"])
+	assert.Equal(t, []any{"broken"}, body["failed_sources"])
 }
 
 func TestCatalogAPIGamesOmitsTheFailedSourcesWhenEverySourceAnswers(t *testing.T) {
@@ -89,5 +89,5 @@ func TestCatalogAPIGamesOmitsTheFailedSourcesWhenEverySourceAnswers(t *testing.T
 	body := decodeJSON(t, rec)
 	require.Len(t, body, 1)
 	require.Len(t, body["games"], 1)
-	assert.NotContains(t, body, "failedSources")
+	assert.NotContains(t, body, "failed_sources")
 }

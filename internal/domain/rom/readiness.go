@@ -1,25 +1,37 @@
 package rom
 
-import "slices"
-
-type ReadinessStatus string
-
-const (
-	ReadinessComplete   ReadinessStatus = "complete"
-	ReadinessIncomplete ReadinessStatus = "incomplete"
-	ReadinessUnknown    ReadinessStatus = "unknown"
+import (
+	"fmt"
+	"slices"
 )
 
-func (s ReadinessStatus) String() string { return string(s) }
+type ReadinessStatus struct {
+	slug string
+}
 
-func (s ReadinessStatus) IsValid() bool {
-	switch s {
-	case ReadinessComplete, ReadinessIncomplete, ReadinessUnknown:
-		return true
+var (
+	ReadinessStatusUnknown = ReadinessStatus{}
+	ReadinessComplete      = ReadinessStatus{slug: "complete"}
+	ReadinessIncomplete    = ReadinessStatus{slug: "incomplete"}
+	ReadinessUnknown       = ReadinessStatus{slug: "unknown"}
+)
+
+func ReadinessStatusFromString(raw string) (ReadinessStatus, error) {
+	switch raw {
+	case ReadinessComplete.slug:
+		return ReadinessComplete, nil
+	case ReadinessIncomplete.slug:
+		return ReadinessIncomplete, nil
+	case ReadinessUnknown.slug:
+		return ReadinessUnknown, nil
 	default:
-		return false
+		return ReadinessStatusUnknown, fmt.Errorf("invalid readiness status %q", raw)
 	}
 }
+
+func (s ReadinessStatus) String() string { return s.slug }
+func (s ReadinessStatus) IsZero() bool   { return s == ReadinessStatusUnknown }
+func (s ReadinessStatus) IsValid() bool  { return !s.IsZero() }
 
 type GameReadiness struct {
 	status        ReadinessStatus

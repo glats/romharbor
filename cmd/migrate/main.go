@@ -13,7 +13,6 @@ import (
 	"github.com/joho/godotenv"
 
 	"app.ddd/internal/adapter/config"
-	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/common/logger"
 	"app.ddd/internal/service"
 )
@@ -65,10 +64,5 @@ func parseFlags(args []string, cfg config.Config, out io.Writer) (config.Config,
 }
 
 func run(ctx context.Context, cfg config.Config, rollback bool) error {
-	return service.RunMigration(ctx, func(ctx context.Context) error {
-		if rollback {
-			return sqlite.Rollback(ctx, cfg.Database.Path)
-		}
-		return sqlite.Migrate(ctx, cfg.Database.Path)
-	})
+	return service.RunMigration(ctx, cfg.Database.Path, rollback)
 }

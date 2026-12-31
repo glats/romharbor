@@ -269,6 +269,6 @@ func TestCatalogGameOfAnUnknownPlatformFailsWithoutExposingTheCause(t *testing.T
 	rec := do(t, handler, http.MethodGet, "/game/"+encodeGameID(game.ID()))
 
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
-	assert.NotContains(t, rec.Body.String(), rom.ErrNoLibraryFolder.Error())
-	assert.Contains(t, logs.String(), rom.ErrNoLibraryFolder.Error())
+	assert.NotContains(t, rec.Body.String(), rom.ErrUnknownPlatform.Error())
+	assert.Contains(t, logs.String(), rom.ErrUnknownPlatform.Error())
 }

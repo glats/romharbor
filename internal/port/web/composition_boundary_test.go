@@ -45,7 +45,8 @@ func TestCompositionReusesConfiguredCollaborators(t *testing.T) {
 		Platform: "snes", Limit: 1,
 	})
 	require.NoError(t, err)
-	require.Equal(t, rom.NewGamePage([]rom.Game{game}, nil), games)
+	require.Equal(t, []rom.Game{game}, games.Page.Items)
+	require.Empty(t, games.FailedSources)
 	err = application.Command.StartDownload.Handle(ctx, command.StartDownload{
 		GameID: "warm",
 	})
@@ -75,7 +76,7 @@ func TestSharedCompositionServesCachedCatalog(t *testing.T) {
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		require.Equal(t, http.StatusOK, response.Code, path)
 		if path == "/api/games?platform=snes" {
-			require.Contains(t, response.Body.String(), `"ID":"fixture:one"`)
+			require.Contains(t, response.Body.String(), `"id":"fixture:one"`)
 		}
 	}
 	file := filepath.Join(root, "snes.json")

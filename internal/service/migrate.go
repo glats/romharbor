@@ -1,7 +1,14 @@
 package service
 
-import "context"
+import (
+	"context"
 
-func RunMigration(ctx context.Context, run func(context.Context) error) error {
-	return run(ctx)
+	"app.ddd/internal/adapter/sqlite"
+)
+
+func RunMigration(ctx context.Context, dbPath string, rollback bool) error {
+	if rollback {
+		return sqlite.Rollback(ctx, dbPath)
+	}
+	return sqlite.Migrate(ctx, dbPath)
 }

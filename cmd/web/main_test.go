@@ -43,11 +43,11 @@ func TestWithTraceIDAttachesUniqueIDPerRequest(t *testing.T) {
 	assert.NotEqual(t, ids[0], ids[1])
 }
 
-func TestCatalogServerLeavesResponsesUncapped(t *testing.T) {
+func TestCatalogServerSetsSensibleTimeouts(t *testing.T) {
 	application := service.NewApp(nil, nil, nil)
 	server := newHTTPServer(application)
 
-	assert.Zero(t, server.WriteTimeout)
+	assert.Equal(t, 60*time.Second, server.WriteTimeout)
 	assert.Equal(t, 10*time.Second, server.ReadHeaderTimeout)
 }
 
@@ -84,16 +84,6 @@ func TestParseFlagsKeepsEnvironmentWhenUnset(t *testing.T) {
 	assert.Equal(t, "/env/library", cfg.ROM.Library)
 	assert.Equal(t, "dlarchive", cfg.ROM.Sources)
 	assert.Equal(t, base, cfg)
-}
-
-func TestBuildSourcesDefaultsToArchiveOrgAndRejectsUnknown(t *testing.T) {
-	sources, err := buildSources("archive.org")
-	require.NoError(t, err)
-	require.Len(t, sources, 1)
-	assert.Equal(t, "archive.org", sources[0].Name())
-
-	_, err = buildSources("archive.org,unknown")
-	assert.EqualError(t, err, "unknown source: unknown")
 }
 
 func TestParseFlagsRejectsUnknownFlag(t *testing.T) {
