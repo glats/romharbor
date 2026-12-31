@@ -75,7 +75,7 @@ func TestSharedCompositionServesCachedCatalog(t *testing.T) {
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		require.Equal(t, http.StatusOK, response.Code, path)
 		if path == "/api/games?platform=snes" {
-			require.Contains(t, response.Body.String(), `"ID":"fixture:one"`)
+			require.Contains(t, response.Body.String(), `"id":"fixture:one"`)
 		}
 	}
 	file := filepath.Join(root, "snes.json")

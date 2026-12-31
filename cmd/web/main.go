@@ -11,24 +11,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"sort"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
 
-	"app.ddd/internal/adapter"
 	"app.ddd/internal/adapter/config"
-	"app.ddd/internal/adapter/romcache"
-	"app.ddd/internal/adapter/romcovers"
-	"app.ddd/internal/adapter/romdownloads"
-	"app.ddd/internal/adapter/romfetch"
-	"app.ddd/internal/adapter/romlibrary"
-	"app.ddd/internal/adapter/romlistings"
-	"app.ddd/internal/adapter/romsource"
-	"app.ddd/internal/adapter/sqlite"
 	"app.ddd/internal/app"
 	"app.ddd/internal/common/logger"
 	"app.ddd/internal/common/trace"
@@ -38,7 +26,7 @@ import (
 
 const (
 	shutdownTimeout = 30 * time.Second
-	sourceTimeout   = time.Minute
+	writeTimeout    = 60 * time.Second
 )
 
 func main() {
@@ -64,13 +52,8 @@ func main() {
 		slog.Error("parse LOG_LEVEL", "level", cfg.Log.Level, "error", err)
 		os.Exit(1)
 	}
-	sources, err := buildSources(cfg.ROM.Sources)
-	if err != nil {
+	if err := service.ValidateSources(cfg.ROM.Sources); err != nil {
 		slog.Error("parse ROM sources", "sources", cfg.ROM.Sources, "error", err)
-		os.Exit(1)
-	}
-	if len(sources) == 0 {
-		slog.Error("no ROM sources enabled", "sources", cfg.ROM.Sources)
 		os.Exit(1)
 	}
 
@@ -107,51 +90,28 @@ func parseFlags(args []string, cfg config.Config, out io.Writer) (config.Config,
 }
 
 func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
-	schemaReady, err := sqlite.SchemaReady(ctx, cfg.Database.Path)
-	if err != nil {
-		return fmt.Errorf("check database schema: %w", err)
-	}
-	if !schemaReady {
-		return errors.New("database schema is not up to date; run cmd/migrate first")
-	}
-
-	db, err := sqlite.Open(ctx, cfg.Database.Path)
+	runtime, err := service.OpenWeb(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = db.Close() }()
-
-	sources, err := buildSources(cfg.ROM.Sources)
-	if err != nil {
-		return err
-	}
-	cache := romcache.New(cfg.ROM.Cache)
-	jobs := sqlite.NewJobStore(db)
-	covers := romcovers.New(filepath.Join(cfg.ROM.Cache, "covers"), romcovers.WithFetcher(romfetch.New(romfetch.NewClient(0))))
-	listings := romlistings.NewListings(sources, cache, cfg.ROM.CacheTTL, romlistings.WithCoverURLResolver(covers))
-	downloads := romdownloads.NewEnqueuer(jobs)
-	application := service.NewApp(listings, downloads, jobs,
-		service.WithCovers(covers),
-		service.WithGameInspector(jobs, romlibrary.New(cfg.ROM.Library)),
-	)
-	stopDownloads := func() error {
+	closeRuntime := func() error {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
-		return downloads.Shutdown(shutdownCtx)
+		return runtime.Close(shutdownCtx)
 	}
 	defer func() {
-		if err := stopDownloads(); err != nil {
+		if err := closeRuntime(); err != nil {
 			slog.Error("stop the download queue", "error", err)
 		}
 	}()
-	slog.Info("ROM sources ready", "sources", sourceNames(sources))
+	slog.Info("ROM sources ready", "sources", runtime.Sources)
 
 	listener, err := net.Listen("tcp", cfg.HTTP.Addr)
 	if err != nil {
 		return fmt.Errorf("listen on %q: %w", cfg.HTTP.Addr, err)
 	}
 
-	server := newHTTPServer(application)
+	server := newHTTPServer(runtime.App)
 
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
@@ -174,7 +134,7 @@ func run(ctx context.Context, cfg config.Config, ready func(net.Addr)) error {
 		return fmt.Errorf("serve: %w", err)
 	}
 
-	return stopDownloads()
+	return closeRuntime()
 }
 
 func newHTTPServer(application *app.Application) *http.Server {
@@ -182,7 +142,7 @@ func newHTTPServer(application *app.Application) *http.Server {
 		Handler:           withTraceID(web.NewHandler(application)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      0,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       2 * time.Minute,
 	}
 }
@@ -191,33 +151,4 @@ func withTraceID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(trace.AttachTraceIDToContext(r.Context())))
 	})
-}
-
-func sourceNames(sources []adapter.RomSource) []string {
-	names := make([]string, 0, len(sources))
-	for _, source := range sources {
-		names = append(names, source.Name())
-	}
-	sort.Strings(names)
-	return names
-}
-
-func buildSources(list string) ([]adapter.RomSource, error) {
-	client := romfetch.NewClient(sourceTimeout)
-	var sources []adapter.RomSource
-	for _, name := range strings.Split(list, ",") {
-		switch strings.TrimSpace(name) {
-		case "":
-			continue
-		case "archive.org", "archiveorg":
-			sources = append(sources, romsource.NewArchiveOrg(client))
-		case "dlarchive":
-			sources = append(sources, romsource.NewDlArchive(client))
-		case "lolroms":
-			sources = append(sources, romsource.NewLolRoms(client))
-		default:
-			return nil, errors.New("unknown source: " + name)
-		}
-	}
-	return sources, nil
 }

@@ -112,7 +112,7 @@ func TestIndependentSecurityAndLifecycle(t *testing.T) {
 	}
 	for _, platform := range []string{"", "snes"} {
 		w := independentRequest(h, "GET", "/api/games?platform="+platform, "")
-		if w.Code != 200 || !strings.Contains(w.Body.String(), `"ID":"ok"`) {
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"ok"`) {
 			t.Fatal(w.Code, w.Body.String())
 		}
 	}

@@ -15,14 +15,17 @@ type Command struct {
 }
 
 type Query struct {
-	ListPlatforms       query.ListPlatformsHandler
-	BrowsePlatformGames query.BrowsePlatformGamesHandler
-	SearchGames         query.SearchGamesHandler
-	SearchAllGames      query.SearchAllGamesHandler
-	ObtainGame          query.ObtainGameHandler
-	ListJobs            query.ListJobsHandler
-	ObtainJob           query.ObtainJobHandler
-	ObtainCover         query.ObtainCoverHandler
-	ObtainGameReadiness query.ObtainGameReadinessHandler
-	ObtainGameBundle    query.ObtainGameBundleHandler
+	ListPlatforms         query.ListPlatformsHandler
+	ListCatalogPlatforms  query.ListCatalogPlatformsHandler
+	ObtainPlatform        query.ObtainPlatformHandler
+	EvaluateCompatibility query.EvaluateCompatibilityHandler
+	BrowsePlatformGames   query.BrowsePlatformGamesHandler
+	SearchGames           query.SearchGamesHandler
+	SearchAllGames        query.SearchAllGamesHandler
+	ObtainGame            query.ObtainGameHandler
+	ListJobs              query.ListJobsHandler
+	ObtainJob             query.ObtainJobHandler
+	ObtainCover           query.ObtainCoverHandler
+	ObtainGameReadiness   query.ObtainGameReadinessHandler
+	ObtainGameBundle      query.ObtainGameBundleHandler
 }

@@ -104,3 +104,13 @@ func TestWithCoversWiresTheCoverQueryAndNothingElseDoes(t *testing.T) {
 	assert.Nil(t, NewApp(nil, nil, nil).Query.ObtainCover)
 	assert.NotNil(t, NewApp(nil, nil, nil, WithCovers(nil)).Query.ObtainCover)
 }
+
+func TestWithGameInspectorWiresReadinessAndBundleQueries(t *testing.T) {
+	base := NewApp(nil, nil, nil)
+	assert.Nil(t, base.Query.ObtainGameReadiness)
+	assert.Nil(t, base.Query.ObtainGameBundle)
+
+	wired := NewApp(nil, nil, nil, WithGameInspector(nil))
+	assert.NotNil(t, wired.Query.ObtainGameReadiness)
+	assert.NotNil(t, wired.Query.ObtainGameBundle)
+}

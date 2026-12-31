@@ -35,7 +35,7 @@ func TestVerifierPartialHTMLAndPaging(t *testing.T) {
 		w := independentRequest(h, "GET", p, "")
 		want := "Some sources did not respond: broken. Showing results from the others."
 		if strings.HasPrefix(p, "/api") {
-			want = `"failedSources":["broken"]`
+			want = `"failed_sources":["broken"]`
 		}
 		if w.Code != 200 || !strings.Contains(w.Body.String(), want) || strings.Contains(w.Body.String(), "PRIVATE-UPSTREAM") {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
