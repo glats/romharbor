@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <rect width="32" height="32" rx="7" fill="#162547"/>
+  <!-- Cartridge shell, recessed grip and stepped connector edge. -->
+  <path fill="#c3c8db" d="M7 11h18l3 3v11h-3v2H7v-2H4V14z"/>
+  <path fill="#a0a9c2" d="M4 23h24v2h-3v2H7v-2H4z"/>
+  <path fill="#51458d" d="M8 16h16v7H8z"/>
+  <path fill="none" stroke="#c8baff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m11 20.5 3-1.5 4 1.5 3-1.5"/>
+  <!-- Captain's cap: ivory crown, gold badge and navy visor. -->
+  <path fill="#fff2d8" d="M7 8c0-2 4-4.5 9-4.5S25 6 25 8l-2 3H9z"/>
+  <path fill="#162547" d="M8 10h16l3 2.5c-2 2-6 2.5-10 1.5L8 12.5z"/>
+  <circle cx="16" cy="8" r="1.6" fill="#bb7228"/>
+</svg>

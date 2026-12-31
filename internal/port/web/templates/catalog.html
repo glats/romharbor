@@ -32,7 +32,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/static/harbor-mark.svg">
 <script>
 (function () {
   var root = document.documentElement;
@@ -57,7 +57,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-bar">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">RH</span>ROMHarbor</a>
+    <a class="brand" href="/"><img class="brand-mark" src="/static/harbor-mark.svg" width="32" height="32" alt="">ROMHarbor</a>
     {{if .Platform}}
     <form class="search" role="search" method="get" action="/platform/{{.Platform.Slug}}">
       <label class="visually-hidden" for="catalog-search">Search in {{.Platform.Name}}</label>
